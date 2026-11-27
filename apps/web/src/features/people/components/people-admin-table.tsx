@@ -34,10 +34,7 @@ export function PeopleAdminTable() {
     type: parseAsStringEnum([...personType.options]),
     q: parseAsString.withDefault(""),
   });
-  const params = useMemo(
-    () => ({ limit: 30, type: filters.type, q: filters.q || null }),
-    [filters],
-  );
+  const params = useMemo(() => ({ type: filters.type, q: filters.q || null }), [filters]);
 
   const columns = useMemo<ColumnDef<PersonAdminRow, unknown>[]>(
     () => [

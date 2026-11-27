@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from "@eee/schemas";
 import type { Metadata } from "next";
 
 import { Container, PageHeader } from "@/components/shared/page-header";
@@ -13,7 +14,7 @@ export const revalidate = 300;
 
 export default async function ProjectsPage() {
   const [initialPage, areas] = await Promise.all([
-    listProjects({ limit: 12 }),
+    listProjects({ limit: DEFAULT_PAGE_SIZE }),
     listResearchAreas(),
   ]);
   const thisYear = new Date().getFullYear();

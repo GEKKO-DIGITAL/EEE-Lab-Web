@@ -65,7 +65,7 @@ const STATUS_TONE: Record<InviteRow["status"], string> = {
 
 export function InvitesPanel({ viewerRole }: { viewerRole: Role }) {
   const [open, setOpen] = useState(false);
-  const params = useMemo(() => ({ limit: 25 }), []);
+  const params = useMemo(() => ({}), []);
   const columns = useMemo<ColumnDef<InviteRow, unknown>[]>(
     () => [
       {

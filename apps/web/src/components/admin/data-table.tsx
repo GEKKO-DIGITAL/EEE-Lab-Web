@@ -9,6 +9,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,6 +37,7 @@ export function DataTable<T>({
   onRowClick,
   emptyMessage = "Nothing here yet.",
   dense,
+  sortable = true,
   className,
 }: {
   columns: ColumnDef<T, unknown>[];
@@ -45,14 +47,18 @@ export function DataTable<T>({
   onRowClick?: (row: T) => void;
   emptyMessage?: string;
   dense?: boolean;
+  /** Header sorting over the rows on screen. Off for lists whose order comes from the server. */
+  sortable?: boolean;
   className?: string;
 }) {
+  const router = useRouter();
   const [sorting, setSorting] = useState<SortingState>([]);
   const table = useReactTable({
     data,
     columns,
     state: { sorting },
     onSortingChange: setSorting,
+    enableSorting: sortable,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   });
@@ -128,7 +134,7 @@ export function DataTable<T>({
                     if ((e.target as HTMLElement).closest("a,button,[role=menuitem],[data-no-row]"))
                       return;
                     if (onRowClick) onRowClick(row.original);
-                    else if (href) window.location.assign(href);
+                    else if (href) router.push(href);
                   }}
                 >
                   {row.getVisibleCells().map((cell) => {

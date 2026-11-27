@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-export const PAGE_SIZES = [12, 24, 48] as const;
-export const DEFAULT_PAGE_SIZE = 24;
+/** Rows per page offered in every list. The first entry is the default. */
+export const PAGE_SIZES = [10, 20, 30, 50] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+export const DEFAULT_PAGE_SIZE: PageSize = 10;
 
 export const pageParams = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(DEFAULT_PAGE_SIZE),

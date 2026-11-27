@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { BookOpen } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, FileText } from "lucide-react";
 import { parseAsInteger, parseAsString, useQueryStates } from "nuqs";
 
 import {
@@ -12,12 +13,14 @@ import {
   type ResearchAreaPublic,
 } from "@eee/schemas";
 
+import type { ColumnDef } from "@/components/admin/data-table";
 import { PaperRow } from "@/components/cards/paper-row";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterChips } from "@/components/shared/filter-chips";
 import { PagedList } from "@/components/shared/paged-list";
 import { SearchInput } from "@/components/shared/search-input";
 import { RowListSkeleton } from "@/components/shared/skeletons";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -25,9 +28,78 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { joinNames } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
 
-const PAGE_SIZE = 20;
+const hrefFor = (p: PaperPublic) => `/papers/${p.id}`;
+
+const columns: ColumnDef<PaperPublic, unknown>[] = [
+  {
+    id: "year",
+    header: "Year",
+    cell: ({ row }) => <span className="num text-muted-foreground">{row.original.year}</span>,
+  },
+  {
+    id: "title",
+    header: "Title",
+    cell: ({ row }) => (
+      <div className="min-w-0 max-w-2xl">
+        <Link
+          href={hrefFor(row.original)}
+          className="hover:text-primary line-clamp-2 font-medium leading-snug"
+        >
+          {row.original.title}
+        </Link>
+        <p className="text-muted-foreground truncate text-xs md:hidden">
+          {joinNames(row.original.authorNames, 3)}
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "authors",
+    header: "Authors",
+    cell: ({ row }) => (
+      <span className="text-muted-foreground block max-w-[16rem] truncate">
+        {joinNames(row.original.authorNames, 3)}
+      </span>
+    ),
+    meta: { className: "hidden md:table-cell" },
+  },
+  {
+    id: "venue",
+    header: "Venue",
+    cell: ({ row }) => (
+      <span className="text-muted-foreground block max-w-[14rem] truncate italic">
+        {row.original.venue ?? ""}
+      </span>
+    ),
+    meta: { className: "hidden lg:table-cell" },
+  },
+  {
+    id: "type",
+    header: "Type",
+    cell: ({ row }) => (
+      <Badge
+        variant="outline"
+        className="num h-5 rounded px-1.5 text-[10px] uppercase tracking-wider"
+      >
+        {PAPER_TYPE_LABEL[row.original.type]}
+      </Badge>
+    ),
+  },
+  {
+    id: "pdf",
+    header: "",
+    cell: ({ row }) =>
+      row.original.hasPdf ? (
+        <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
+          <FileText className="size-3.5" /> PDF
+        </span>
+      ) : null,
+    meta: { className: "hidden sm:table-cell" },
+  },
+];
 
 export function PapersBrowser({
   initialPage,
@@ -53,7 +125,6 @@ export function PapersBrowser({
       year: f.year ?? null,
       type: f.type || null,
       area: f.area || null,
-      limit: PAGE_SIZE,
     }),
     [f],
   );
@@ -116,6 +187,9 @@ export function PapersBrowser({
         params={params}
         initialPage={initialPage}
         pristine={pristine}
+        columns={columns}
+        rowHref={hrefFor}
+        gridLabel="List"
         className="bg-card rounded-xl border px-4"
         renderItem={(p) => <PaperRow key={p.id} paper={p} />}
         skeleton={<RowListSkeleton count={10} />}

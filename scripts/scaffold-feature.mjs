@@ -461,21 +461,48 @@ create(
   `"use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { Inbox } from "lucide-react";
 
 import type { Page, ${n.ps}Public } from "@eee/schemas";
 
+import type { ColumnDef } from "@/components/admin/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PagedList } from "@/components/shared/paged-list";
 import { CardGridSkeleton } from "@/components/shared/skeletons";
+import { formatDate } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
 
 import { ${n.ps}Card } from "./${ks}-card";
 
-const PAGE_SIZE = 12;
-
 export function ${n.pp}Browser({ initialPage }: { initialPage: Page<${n.ps}Public> }) {
-  const params = useMemo(() => ({ limit: PAGE_SIZE }), []);
+  const params = useMemo(() => ({}), []);
+  const columns = useMemo<ColumnDef<${n.ps}Public, unknown>[]>(
+    () => [
+      {
+        id: "title",
+        header: "Title",
+        cell: ({ row }) => (
+          <Link
+            href={\`/${kp}/\${row.original.slug}\`}
+            className="hover:text-primary block max-w-xl truncate font-medium"
+          >
+            {row.original.title}
+          </Link>
+        ),
+      },
+      {
+        id: "published",
+        header: "Published",
+        cell: ({ row }) => (
+          <span className="num text-muted-foreground text-xs">
+            {formatDate(row.original.publishedAt)}
+          </span>
+        ),
+      },
+    ],
+    [],
+  );
   return (
     <PagedList<${n.ps}Public>
       queryKey={keys.${n.cp}.list(params)}
@@ -483,6 +510,8 @@ export function ${n.pp}Browser({ initialPage }: { initialPage: Page<${n.ps}Publi
       params={params}
       initialPage={initialPage}
       pristine
+      columns={columns}
+      rowHref={(item) => \`/${kp}/\${item.slug}\`}
       className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
       renderItem={(item) => <${n.ps}Card key={item.id} item={item} />}
       skeleton={<CardGridSkeleton count={6} />}
@@ -727,7 +756,7 @@ export function ${n.pp}AdminTable({
   const [filters, setFilters] = useQueryStates({
     status: parseAsStringEnum([...publishStatus.options]),
   });
-  const params = useMemo(() => ({ limit: 30, status: filters.status }), [filters]);
+  const params = useMemo(() => ({ status: filters.status }), [filters]);
   const qc = useQueryClient();
   const router = useRouter();
   const run = async (
@@ -929,6 +958,8 @@ create(
   `apps/web/src/app/(public)/${kp}/page.tsx`,
   `import type { Metadata } from "next";
 
+import { DEFAULT_PAGE_SIZE } from "@eee/schemas";
+
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { ${n.pp}Browser } from "@/features/${kp}/components/${kp}-browser";
 import { list${n.pp} } from "@/features/${kp}/${kp}.repo";
@@ -940,7 +971,7 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function ${n.pp}Page() {
-  const initialPage = await list${n.pp}({ limit: 12 });
+  const initialPage = await list${n.pp}({ limit: DEFAULT_PAGE_SIZE });
   return (
     <Container className="flex flex-col gap-8 py-10 sm:py-14">
       <PageHeader
@@ -957,20 +988,23 @@ export default async function ${n.pp}Page() {
 
 create(
   `apps/web/src/app/(public)/${kp}/loading.tsx`,
-  `import { Container } from "@/components/shared/page-header";
-import { CardGridSkeleton, PageHeaderSkeleton } from "@/components/shared/skeletons";
+  `import { PublicListSkeleton } from "@/components/shared/skeletons";
 
 export default function Loading() {
-  return (
-    <Container className="flex flex-col gap-8 py-10 sm:py-14">
-      <PageHeaderSkeleton />
-      <CardGridSkeleton count={6} />
-    </Container>
-  );
+  return <PublicListSkeleton filters={false} />;
 }
 `,
 );
 
+create(
+  `apps/web/src/app/(public)/${kp}/[slug]/loading.tsx`,
+  `import { PublicDetailSkeleton } from "@/components/shared/skeletons";
+
+export default function Loading() {
+  return <PublicDetailSkeleton />;
+}
+`,
+);
 create(
   `apps/web/src/app/(public)/${kp}/[slug]/page.tsx`,
   `import type { Metadata } from "next";
@@ -1116,6 +1150,17 @@ export default async function Edit${n.ps}Page({ params }: { params: Promise<{ id
 `,
 );
 
+for (const dir of ["new", "[id]"]) {
+  create(
+    `apps/web/src/app/portal/admin/${kp}/${dir}/loading.tsx`,
+    `import { PortalFormPageSkeleton } from "@/components/shared/skeletons";
+
+export default function Loading() {
+  return <PortalFormPageSkeleton />;
+}
+`,
+  );
+}
 /* ------------------------------------------------------------------ *
  * Registry patches (existing files)
  * ------------------------------------------------------------------ */

@@ -44,7 +44,7 @@ Goal: professional, snappy, a little instrument-panel. Subtle EEE vibe, never gi
 
 - Loading: skeleton that matches the final layout (`components/shared/skeletons.tsx`), via `loading.tsx` or `<Suspense fallback>`. No spinners for page content.
 - Empty: `EmptyState` with a next action. Error: friendly message (see `security-and-errors.mdc`).
-- Lists: cursor pagination with `PagedList` / `LoadMore` (TanStack Query infinite). Filters live in the URL via `nuqs`. Never fetch "all".
+- Lists: table first. Give `PagedList` a `columns` array (and `rowHref`) and it renders a `DataTable` by default with a Table/Grid toggle (`ViewToggle`, `?view=grid`; use `gridLabel="List"` when the alternative is a stacked list). Pagination is `PaginationBar` (10/20/30/50, default 10). Filters live in the URL via `nuqs`. Never fetch "all".
 
 ## Accessibility
 

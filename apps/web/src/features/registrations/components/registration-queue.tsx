@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { MEMBER_ROLES, ROLE_LABEL, type MemberRole } from "@eee/rbac";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { LoadMore } from "@/components/shared/load-more";
+import { PaginationBar } from "@/components/shared/pagination-bar";
 import { PersonPicker, type PickedPerson } from "@/components/shared/person-picker";
 import { RowListSkeleton } from "@/components/shared/skeletons";
 import { ProfileIcon, profileKindOf } from "@/components/eee/profile-icon";
@@ -37,25 +37,29 @@ import {
   rejectRegistrationAction,
 } from "@/features/registrations/actions";
 import type { RegistrationRow } from "@/features/registrations/service";
-import { flatten, useInfiniteList } from "@/hooks/use-infinite-list";
+import { usePageSize } from "@/hooks/use-list-state";
+import { usePager } from "@/hooks/use-pager";
 import { formatRelative } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
 import { cn } from "@/lib/utils";
 
+const NO_FILTERS = {};
+
 export function RegistrationQueue({ focus }: { focus?: string | null }) {
-  const queryKey = keys.admin.registrations({});
-  const query = useInfiniteList<RegistrationRow>({
-    queryKey,
+  const [pageSize, setPageSize] = usePageSize();
+  const pager = usePager<RegistrationRow>({
+    queryKey: keys.admin.registrations({}),
     path: "/api/admin/registrations",
-    params: { limit: 20 },
+    params: NO_FILTERS,
+    pageSize,
   });
-  const rows = flatten(query.data);
+  const rows = pager.items;
   const [active, setActive] = useState<{ row: RegistrationRow; mode: "approve" | "reject" } | null>(
     null,
   );
 
-  if (query.isPending) return <RowListSkeleton count={5} />;
-  if (rows.length === 0)
+  if (pager.isPending) return <RowListSkeleton count={5} />;
+  if (rows.length === 0 && !pager.hasPrev)
     return (
       <EmptyState
         icon={UserCheck}
@@ -123,10 +127,16 @@ export function RegistrationQueue({ focus }: { focus?: string | null }) {
           ))}
         </CardContent>
       </Card>
-      <LoadMore
-        hasMore={!!query.hasNextPage}
-        loading={query.isFetchingNextPage}
-        onLoad={() => void query.fetchNextPage()}
+      <PaginationBar
+        pageIndex={pager.pageIndex}
+        pageSize={pageSize}
+        range={pager.range}
+        hasPrev={pager.hasPrev}
+        hasNext={pager.hasNext}
+        busy={pager.isFetching}
+        onPrev={pager.prev}
+        onNext={pager.next}
+        onPageSize={setPageSize}
       />
       {active?.mode === "approve" ? (
         <ApproveDialog row={active.row} onClose={() => setActive(null)} />

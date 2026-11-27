@@ -63,7 +63,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
   });
   const [dialog, setDialog] = useState<Dialogs>(null);
   const params = useMemo(
-    () => ({ limit: 25, role: filters.role, status: filters.status, email: filters.email || null }),
+    () => ({ role: filters.role, status: filters.status, email: filters.email || null }),
     [filters],
   );
   const queryKey = keys.admin.accounts(params);

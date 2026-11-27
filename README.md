@@ -40,7 +40,7 @@ Only what the product needs, taken from the GEKKO DIGITAL tech stack guide:
 | Styling / UI   | Tailwind CSS v4, shadcn/ui (Radix primitives), Lucide icons, `next-themes`, `sonner` toasts, `cmdk`           |
 | Animation      | `motion` (Framer Motion, `LazyMotion` + `m.*`) with an Astryx / Aceternity-style layer in `components/astryx` |
 | Type           | Space Grotesk (headings), Geist (body), JetBrains Mono (IDs, numbers, `// labels`), via Fontsource / `geist`  |
-| Data on client | TanStack Query (infinite cursor lists), TanStack Table (admin lists), `nuqs` (URL-synced filters)             |
+| Data on client | TanStack Query (cursor pages), TanStack Table (tables), `nuqs` (URL-synced filters, `?size=`, `?view=`)       |
 | Forms          | React Hook Form + Zod (schemas shared with the server through `@eee/schemas`)                                 |
 | Backend        | Firebase Firestore + Storage via **firebase-admin** (server only); Firebase Auth client SDK for sign-in only  |
 | Sessions       | HttpOnly JWT cookie signed with `jose` (HS256), custom claims mirrored into the token                         |
@@ -174,7 +174,7 @@ Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `users`, `papers`, `eve
 - `people` is the public identity (students, alumni, teachers, staff) and is decoupled from `users` (login accounts). A person may exist without an account; an account links to at most one person via `userUid`.
 - Every entity stores both `createdAt`/`updatedAt` ISO strings and a stable **human slug** (`people/<slug>`, `events/<slug>`); the UI and URLs never expose Firestore document ids or uids. Admin tables show student IDs, emails and names instead.
 - **Search without a search service**: `@eee/search` projects each public entity into a `searchDocs/{type_id}` document with `tokens[]` built from first/last/full name prefixes, student ID (exact and prefix), and title/keyword tokens. Queries are a single `array-contains` on the normalised token, ordered by a per-type `rank`, with cursor pagination; the command palette (Ctrl+K) and `/search` use the same route. Per-list filters (type, year, status, …) live in the URL via `nuqs`.
-- **Cursor pagination**: every list API returns `{ ok: true, data: { items, nextCursor } }` where the cursor is an opaque base64 of the ordering fields. TanStack Query's `useInfiniteQuery` consumes it; admin tables use the same cursors.
+- **Cursor pagination**: every list API returns `{ ok: true, data: { items, nextCursor } }` where the cursor is an opaque base64 of the ordering fields. The client turns cursors into numbered pages (`usePager`: cursor stack, next page prefetched). Page size is 10 by default with 10 / 20 / 30 / 50 choices (`?size=`); there are no totals, so the bar shows the visible range and page number. Lists open as a table and offer a grid view (`?view=grid`).
 - **Caching**: public pages are RSC-cached and tagged (`people`, `papers`, …); admin and member actions call `revalidateTag` after writes.
 - Indexes are derived from the queries in `features/*/*.repo.ts` and live in `firebase/firestore.indexes.json`.
 

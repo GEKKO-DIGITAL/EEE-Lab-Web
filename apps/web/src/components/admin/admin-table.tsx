@@ -3,11 +3,12 @@
 import type { QueryKey } from "@tanstack/react-query";
 
 import { DataTable, type ColumnDef } from "@/components/admin/data-table";
-import { LoadMore } from "@/components/shared/load-more";
-import { flatten, useInfiniteList } from "@/hooks/use-infinite-list";
+import { PaginationBar } from "@/components/shared/pagination-bar";
+import { usePageSize } from "@/hooks/use-list-state";
+import { usePager } from "@/hooks/use-pager";
 import type { ListParams } from "@/lib/query/fetcher";
 
-/** Cursor-paginated admin table backed by a `/api/admin/*` route. */
+/** Cursor-paginated admin table (10, 20, 30 or 50 rows per page) backed by a `/api/admin/*` route. */
 export function AdminTable<T extends { id: string }>({
   queryKey,
   path,
@@ -21,6 +22,7 @@ export function AdminTable<T extends { id: string }>({
 }: {
   queryKey: QueryKey;
   path: string;
+  /** Filters only. Page size and cursor are managed here. */
   params: ListParams;
   columns: ColumnDef<T, unknown>[];
   rowHref?: (row: T) => string | null;
@@ -29,34 +31,43 @@ export function AdminTable<T extends { id: string }>({
   toolbar?: React.ReactNode;
   dense?: boolean;
 }) {
-  const query = useInfiniteList<T>({ queryKey, path, params });
-  const rows = flatten(query.data);
+  const [pageSize, setPageSize] = usePageSize();
+  const pager = usePager<T>({ queryKey, path, params, pageSize });
   return (
     <div className="flex flex-col gap-4">
       {toolbar}
       <div
-        className={query.isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}
+        className={pager.isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}
+        aria-busy={pager.isFetching}
       >
         <DataTable
           columns={columns}
-          data={rows}
-          loading={query.isPending || query.isFetchingNextPage}
+          data={pager.items}
+          loading={pager.isPending}
           rowHref={rowHref}
           onRowClick={onRowClick}
           emptyMessage={emptyMessage}
           dense={dense}
         />
       </div>
-      {query.isError ? (
+      {pager.isError ? (
         <p className="text-muted-foreground text-center text-sm">
-          We couldn't load this list. Please try again.
+          We couldn&apos;t load this list. Please try again.
         </p>
       ) : null}
-      <LoadMore
-        hasMore={!!query.hasNextPage}
-        loading={query.isFetchingNextPage}
-        onLoad={() => void query.fetchNextPage()}
-      />
+      {pager.items.length > 0 || pager.hasPrev ? (
+        <PaginationBar
+          pageIndex={pager.pageIndex}
+          pageSize={pageSize}
+          range={pager.range}
+          hasPrev={pager.hasPrev}
+          hasNext={pager.hasNext}
+          busy={pager.isFetching}
+          onPrev={pager.prev}
+          onNext={pager.next}
+          onPageSize={setPageSize}
+        />
+      ) : null}
     </div>
   );
 }

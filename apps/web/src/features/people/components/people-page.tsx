@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from "@eee/schemas";
 import Link from "next/link";
 
 import { isMember } from "@eee/rbac";
@@ -15,7 +16,7 @@ export async function PeoplePage({ segment }: { segment: PeopleSegment }) {
   const type = PEOPLE_SEGMENTS[segment];
   const viewer = await getViewer();
   const [initialPage, batches, areas] = await Promise.all([
-    listPeople({ type, limit: 24, includeMembersOnly: isMember(viewer?.role) }),
+    listPeople({ type, limit: DEFAULT_PAGE_SIZE, includeMembersOnly: isMember(viewer?.role) }),
     type === "teacher" ? Promise.resolve([]) : listBatches(type),
     listResearchAreas(),
   ]);

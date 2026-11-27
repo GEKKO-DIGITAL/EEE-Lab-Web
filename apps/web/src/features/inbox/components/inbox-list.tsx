@@ -1,16 +1,18 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { parseAsStringEnum, useQueryState } from "nuqs";
 import { Inbox, Mail, MailOpen } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterChips } from "@/components/shared/filter-chips";
-import { LoadMore } from "@/components/shared/load-more";
+import { PaginationBar } from "@/components/shared/pagination-bar";
 import { RowListSkeleton } from "@/components/shared/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { flatten, useInfiniteList } from "@/hooks/use-infinite-list";
+import { usePageSize } from "@/hooks/use-list-state";
+import { usePager } from "@/hooks/use-pager";
 import { formatRelative } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
 import { cn } from "@/lib/utils";
@@ -23,13 +25,15 @@ export function InboxList() {
     "filter",
     parseAsStringEnum([...FILTERS]).withDefault("inbox"),
   );
-  const params = { filter, limit: 25 };
-  const query = useInfiniteList<InboxRow>({
+  const [pageSize, setPageSize] = usePageSize();
+  const params = useMemo(() => ({ filter }), [filter]);
+  const pager = usePager<InboxRow>({
     queryKey: keys.admin.inbox(params),
     path: "/api/admin/inbox",
     params,
+    pageSize,
   });
-  const rows = flatten(query.data);
+  const rows = pager.items;
 
   return (
     <div className="flex flex-col gap-4">
@@ -43,9 +47,9 @@ export function InboxList() {
         ]}
         allLabel={null}
       />
-      {query.isPending ? (
+      {pager.isPending ? (
         <RowListSkeleton count={6} />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && !pager.hasPrev ? (
         <EmptyState
           icon={Inbox}
           title={
@@ -104,11 +108,19 @@ export function InboxList() {
           </CardContent>
         </Card>
       )}
-      <LoadMore
-        hasMore={!!query.hasNextPage}
-        loading={query.isFetchingNextPage}
-        onLoad={() => void query.fetchNextPage()}
-      />
+      {!pager.isPending && (rows.length > 0 || pager.hasPrev) ? (
+        <PaginationBar
+          pageIndex={pager.pageIndex}
+          pageSize={pageSize}
+          range={pager.range}
+          hasPrev={pager.hasPrev}
+          hasNext={pager.hasNext}
+          busy={pager.isFetching}
+          onPrev={pager.prev}
+          onNext={pager.next}
+          onPageSize={setPageSize}
+        />
+      ) : null}
     </div>
   );
 }

@@ -44,6 +44,38 @@ test.describe("public site", () => {
     await expect(page.getByText(/no one matches/i)).toHaveCount(0);
   });
 
+  test("lists default to a 10-row table with page sizes and a grid option", async ({ page }) => {
+    await page.goto("/people/students");
+    const rows = page.locator("main table tbody tr");
+    await expect(rows).toHaveCount(10);
+    await expect(page.getByText(/Page 1/)).toBeVisible();
+
+    // Next / Previous move between pages without changing the URL filters.
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.getByText(/Page 2/)).toBeVisible();
+    await expect(rows.first()).toBeVisible();
+    await page.getByRole("button", { name: "Previous page" }).click();
+    await expect(page.getByText(/Page 1/)).toBeVisible();
+
+    // Rows per page: 10 (default), 20, 30, 50. The choice lives in the URL.
+    await page.getByRole("combobox", { name: /rows per page/i }).click();
+    await expect(page.getByRole("option")).toHaveText(["10", "20", "30", "50"]);
+    await page.getByRole("option", { name: "20" }).click();
+    await expect(page).toHaveURL(/size=20/);
+    await expect(rows).toHaveCount(20);
+
+    // Grid is one click away; table is the default.
+    await page.getByRole("radio", { name: "Grid view" }).click();
+    await expect(page).toHaveURL(/view=grid/);
+    await expect(page.locator("main table")).toHaveCount(0);
+    await page.getByRole("radio", { name: "Table view" }).click();
+    await expect(page.locator("main table")).toHaveCount(1);
+
+    // Privacy: no internal identifiers in the visible text.
+    const text = await page.locator("main").innerText();
+    expect(text).not.toMatch(/demo-|pending-\d|eyJ[\w-]{10,}/);
+  });
+
   test("people are role-coloured profile icons, never photos", async ({ page }) => {
     const colorOf = async (kind: string) =>
       page
@@ -66,6 +98,27 @@ test.describe("public site", () => {
     const alumni = await colorOf("alumni");
 
     expect(new Set([student, teacher, alumni]).size).toBe(3);
+  });
+
+  test("page changes give feedback: first load is calm, later navigation animates", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    // The first paint is never animated (keeps the initial load fast).
+    await expect(page.locator(".animate-page-in")).toHaveCount(0);
+    // Open a page from the "More" group via a direct link on the landing page.
+    await page.getByRole("link", { name: /all faculty/i }).click();
+    await expect(page).toHaveURL(/\/people\/teachers/);
+    await expect(page.locator("main .animate-page-in")).toHaveCount(1);
+    // The route trace finishes and hides itself once the page has rendered.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const bar = document.querySelector("div.fixed.top-0 > div.bg-primary");
+          return bar ? getComputedStyle(bar).opacity : "missing";
+        }),
+      )
+      .toBe("0");
   });
 
   test("unknown routes show the friendly 404", async ({ page }) => {

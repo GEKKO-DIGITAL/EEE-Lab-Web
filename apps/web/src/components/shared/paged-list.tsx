@@ -1,30 +1,45 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { QueryKey } from "@tanstack/react-query";
 
 import type { Page } from "@eee/schemas";
 
-import { LoadMore } from "@/components/shared/load-more";
-import { flatten, useInfiniteList } from "@/hooks/use-infinite-list";
+import { DataTable, type ColumnDef } from "@/components/admin/data-table";
+import { PaginationBar } from "@/components/shared/pagination-bar";
+import { ViewToggle } from "@/components/shared/view-toggle";
+import { usePageSize, useViewMode } from "@/hooks/use-list-state";
+import { usePager } from "@/hooks/use-pager";
 import type { ListParams } from "@/lib/query/fetcher";
 import { cn } from "@/lib/utils";
 
 type Props<T extends { id: string }> = {
   queryKey: QueryKey;
   path: string;
+  /** Filters only. Page size and cursor are managed here. */
   params: ListParams;
-  /** Server-rendered first page; only applied when `pristine` so filters refetch. */
+  /** Server-rendered first page (`DEFAULT_PAGE_SIZE` rows); used only when `pristine`. */
   initialPage?: Page<T>;
   pristine: boolean;
+  /** Grid / list view of one item. */
   renderItem: (item: T, index: number) => React.ReactNode;
+  /** Shown while the grid / list view loads. */
   skeleton: React.ReactNode;
   empty: React.ReactNode;
-  /** Wrapper for items (grid or list). */
+  /** Wrapper classes for the grid / list view. */
   className?: string;
   as?: "div" | "ul";
+  /** When set, a table view becomes the default and a Table | Grid toggle appears. */
+  columns?: ColumnDef<T, unknown>[];
+  rowHref?: (item: T) => string | null;
+  /** Name of the non-table view: "Grid" (cards) or "List" (stacked rows). */
+  gridLabel?: "Grid" | "List";
 };
 
-/** Cursor-paginated list: RSC first page → TanStack infinite query with stale-while-filter. */
+/**
+ * Cursor-paginated list: server-rendered first page, then numbered pages with a
+ * rows-per-page picker (10, 20, 30, 50). Table by default, grid on request.
+ */
 export function PagedList<T extends { id: string }>({
   queryKey,
   path,
@@ -36,35 +51,81 @@ export function PagedList<T extends { id: string }>({
   empty,
   className,
   as = "div",
+  columns,
+  rowHref,
+  gridLabel = "Grid",
 }: Props<T>) {
-  const query = useInfiniteList<T>({
-    queryKey,
-    path,
-    params,
-    initialPage: pristine ? initialPage : undefined,
-  });
-  const items = flatten(query.data);
+  const [pageSize, setPageSize] = usePageSize();
+  const [view, setView] = useViewMode();
+  const pager = usePager<T>({ queryKey, path, params, pageSize, initialPage, pristine });
+  const mode = columns ? view : "grid";
   const Wrapper = as;
 
-  if (query.isPending) return <>{skeleton}</>;
-  if (items.length === 0) return <>{empty}</>;
+  // After Next / Previous, bring the top of the list back into view.
+  const root = useRef<HTMLDivElement>(null);
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    const el = root.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
+  }, [pager.pageIndex]);
+
+  const showEmpty = !pager.isPending && pager.items.length === 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      <Wrapper
-        className={cn("transition-opacity", query.isPlaceholderData && "opacity-60", className)}
-        aria-busy={query.isFetching}
-      >
-        {items.map((item, i) => renderItem(item, i))}
-      </Wrapper>
-      <LoadMore
-        hasMore={!!query.hasNextPage}
-        loading={query.isFetchingNextPage}
-        onLoad={() => void query.fetchNextPage()}
-      />
-      {query.isError ? (
+    <div ref={root} className="flex scroll-mt-20 flex-col gap-4">
+      {columns ? (
+        <div className="flex justify-end">
+          <ViewToggle value={view} onChange={setView} gridLabel={gridLabel} />
+        </div>
+      ) : null}
+
+      {showEmpty ? (
+        empty
+      ) : mode === "table" && columns ? (
+        <div
+          className={cn("transition-opacity", pager.isPlaceholderData && "opacity-60")}
+          aria-busy={pager.isFetching}
+        >
+          <DataTable
+            columns={columns}
+            data={pager.items}
+            loading={pager.isPending}
+            rowHref={rowHref}
+            sortable={false}
+          />
+        </div>
+      ) : pager.isPending ? (
+        skeleton
+      ) : (
+        <Wrapper
+          className={cn("transition-opacity", pager.isPlaceholderData && "opacity-60", className)}
+          aria-busy={pager.isFetching}
+        >
+          {pager.items.map((item, i) => renderItem(item, i))}
+        </Wrapper>
+      )}
+
+      {!pager.isPending && !showEmpty ? (
+        <PaginationBar
+          pageIndex={pager.pageIndex}
+          pageSize={pageSize}
+          range={pager.range}
+          hasPrev={pager.hasPrev}
+          hasNext={pager.hasNext}
+          busy={pager.isFetching}
+          onPrev={pager.prev}
+          onNext={pager.next}
+          onPageSize={setPageSize}
+        />
+      ) : null}
+
+      {pager.isError ? (
         <p className="text-muted-foreground text-center text-sm">
-          We couldn't load more right now. Please try again.
+          We couldn&apos;t load this list right now. Please try again.
         </p>
       ) : null}
     </div>

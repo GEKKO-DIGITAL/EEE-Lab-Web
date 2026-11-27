@@ -38,7 +38,7 @@ export function NewsAdminTable({
   const [filters, setFilters] = useQueryStates({
     status: parseAsStringEnum([...publishStatus.options]),
   });
-  const params = useMemo(() => ({ limit: 30, status: filters.status }), [filters]);
+  const params = useMemo(() => ({ status: filters.status }), [filters]);
   const qc = useQueryClient();
   const router = useRouter();
   const done = (msg: string) => {

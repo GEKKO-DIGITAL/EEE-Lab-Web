@@ -23,6 +23,7 @@ export const CACHE_TAGS = {
   projects: "projects",
   achievements: "achievements",
   gallery: "gallery",
+  zzzThings: "zzzThings",
 } as const;
 
 const DEFAULT_STATS: PublicStats = {

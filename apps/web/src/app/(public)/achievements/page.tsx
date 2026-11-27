@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from "@eee/schemas";
 import type { Metadata } from "next";
 
 import { Container, PageHeader } from "@/components/shared/page-header";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export const revalidate = 600;
 
 export default async function AchievementsPage() {
-  const initialPage = await listAchievements({ limit: 20 });
+  const initialPage = await listAchievements({ limit: DEFAULT_PAGE_SIZE });
   return (
     <Container className="flex flex-col gap-8 py-10 sm:py-14" size="lg">
       <PageHeader

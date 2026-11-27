@@ -66,7 +66,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export function AchievementsAdmin() {
-  const params = useMemo(() => ({ limit: 30 }), []);
+  const params = useMemo(() => ({}), []);
   const [editing, setEditing] = useState<AchievementAdminRow | "new" | null>(null);
   const columns = useMemo<ColumnDef<AchievementAdminRow, unknown>[]>(
     () => [

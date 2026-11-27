@@ -22,7 +22,7 @@ export function EventsAdminTable() {
   const [filters, setFilters] = useQueryStates({
     status: parseAsStringEnum([...publishStatus.options]),
   });
-  const params = useMemo(() => ({ limit: 30, status: filters.status }), [filters]);
+  const params = useMemo(() => ({ status: filters.status }), [filters]);
   const columns = useMemo<ColumnDef<EventAdminRow, unknown>[]>(
     () => [
       {

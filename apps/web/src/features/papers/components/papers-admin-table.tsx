@@ -24,10 +24,7 @@ export function PapersAdminTable() {
     status: parseAsStringEnum([...publishStatus.options]),
     q: parseAsString.withDefault(""),
   });
-  const params = useMemo(
-    () => ({ limit: 30, status: filters.status, q: filters.q || null }),
-    [filters],
-  );
+  const params = useMemo(() => ({ status: filters.status, q: filters.q || null }), [filters]);
   const columns = useMemo<ColumnDef<PaperAdminRow, unknown>[]>(
     () => [
       {

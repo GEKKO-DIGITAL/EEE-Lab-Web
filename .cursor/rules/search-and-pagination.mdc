@@ -16,8 +16,8 @@ alwaysApply: false
 
 ## Cursor pagination
 
-- Every list is cursor-based: `{ items, nextCursor }`, opaque base64 cursors (`lib/db/cursor.ts`). **No offset pagination, no "load everything".** Default page 12–24, max 50.
+- Every list is cursor-based: `{ items, nextCursor }`, opaque base64 cursors (`lib/db/cursor.ts`). **No offset pagination, no "load everything".** Page sizes are `PAGE_SIZES` = 10, 20, 30, 50 from `@eee/schemas`; the default is `DEFAULT_PAGE_SIZE` (10). The API max stays 100.
 - Order by a stable key plus a tiebreaker (`createdAt`, then `id`) so cursors are deterministic.
 - Add the composite index in `firebase/firestore.indexes.json` for every new `where + orderBy`.
-- Client: `useInfiniteQuery` + `LoadMore` / `PagedList`; keep filter state in the URL (`nuqs`) and reset cursors when filters change. Show skeleton rows while fetching.
+- Client: `usePager` (`hooks/use-pager.ts`) shows numbered pages over cursors (a cursor stack, next page prefetched) and `PaginationBar` renders rows-per-page + Previous/Next. `PagedList` (public) and `AdminTable` (admin) already wire both. Page size lives in `?size=` (`usePageSize`), filters in the URL (`nuqs`); changing a filter or the size resets to page 1. Server pages seed page 1 with `limit: DEFAULT_PAGE_SIZE`. Never pass `limit` from a client list; the pager owns it. Show skeleton rows while fetching.
 - Aggregate numbers (counts on landing/admin) come from the `stats` document, not from counting collections at request time.

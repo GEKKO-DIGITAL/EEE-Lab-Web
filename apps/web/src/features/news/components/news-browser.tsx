@@ -1,19 +1,22 @@
 "use client";
 
 import { useMemo } from "react";
-import { Newspaper } from "lucide-react";
+import Link from "next/link";
+import { Newspaper, Pin } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 
 import { newsKind, type NewsPublic, type Page } from "@eee/schemas";
 
+import type { ColumnDef } from "@/components/admin/data-table";
 import { NewsCard } from "@/components/cards/news-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterChips } from "@/components/shared/filter-chips";
 import { PagedList } from "@/components/shared/paged-list";
 import { CardGridSkeleton } from "@/components/shared/skeletons";
+import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
 
-const PAGE_SIZE = 12;
 const KIND_LABEL: Record<NewsPublic["kind"], string> = {
   news: "News",
   notice: "Notices",
@@ -34,11 +37,66 @@ export function NewsBrowser({
     { kind: parseAsString.withDefault(""), audience: parseAsString.withDefault("") },
     { history: "replace", shallow: true },
   );
-  const params = useMemo(
-    () => ({ kind: f.kind || null, audience: f.audience || null, limit: PAGE_SIZE }),
-    [f],
-  );
+  const params = useMemo(() => ({ kind: f.kind || null, audience: f.audience || null }), [f]);
   const pristine = !f.kind && !f.audience;
+
+  const columns = useMemo<ColumnDef<NewsPublic, unknown>[]>(
+    () => [
+      {
+        id: "title",
+        header: "Title",
+        cell: ({ row }) => (
+          <Link
+            href={`${hrefBase}/${row.original.slug}`}
+            className="hover:text-primary flex min-w-0 max-w-xl items-center gap-1.5 font-medium"
+          >
+            {row.original.pinned ? <Pin className="text-copper size-3.5 shrink-0" /> : null}
+            <span className="truncate">{row.original.title}</span>
+          </Link>
+        ),
+      },
+      {
+        id: "kind",
+        header: "Kind",
+        cell: ({ row }) => (
+          <Badge
+            variant="outline"
+            className="num h-5 rounded px-1.5 text-[10px] uppercase tracking-wider"
+          >
+            {row.original.kind}
+          </Badge>
+        ),
+      },
+      ...(showAudience
+        ? [
+            {
+              id: "audience",
+              header: "Audience",
+              cell: ({ row }) => <span className="capitalize">{row.original.audience}</span>,
+              meta: { className: "hidden md:table-cell" },
+            } satisfies ColumnDef<NewsPublic, unknown>,
+          ]
+        : []),
+      {
+        id: "published",
+        header: "Published",
+        cell: ({ row }) => (
+          <span className="num text-muted-foreground whitespace-nowrap text-xs">
+            {formatDate(row.original.publishedAt)}
+          </span>
+        ),
+      },
+      {
+        id: "author",
+        header: "Author",
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">{row.original.authorName ?? ""}</span>
+        ),
+        meta: { className: "hidden lg:table-cell" },
+      },
+    ],
+    [hrefBase, showAudience],
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -71,6 +129,8 @@ export function NewsBrowser({
         params={params}
         initialPage={initialPage}
         pristine={pristine}
+        columns={columns}
+        rowHref={(n) => `${hrefBase}/${n.slug}`}
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
         renderItem={(n) => <NewsCard key={n.id} item={n} href={`${hrefBase}/${n.slug}`} />}
         skeleton={<CardGridSkeleton count={6} />}

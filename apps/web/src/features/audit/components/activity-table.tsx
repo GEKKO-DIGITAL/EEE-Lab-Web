@@ -48,7 +48,7 @@ export function ActivityTable() {
     action: parseAsString.withDefault(""),
   });
   const params = useMemo(
-    () => ({ limit: 50, action: filters.action || null, area: filters.area || null }),
+    () => ({ action: filters.action || null, area: filters.area || null }),
     [filters],
   );
 

@@ -1,3 +1,4 @@
+import { Container } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -119,6 +120,135 @@ export function TableSkeleton({ rows = 8, cols = 5 }: { rows?: number; cols?: nu
         >
           {Array.from({ length: cols }, (_, c) => (
             <Skeleton key={c} className={cn("h-4", c === 0 ? "w-11/12" : "w-2/3")} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Whole-route skeletons: what `loading.tsx` files render so every page
+ * change shows the shape of the destination instantly.
+ * ------------------------------------------------------------------ */
+
+const PUBLIC_WRAP = "flex flex-col gap-8 py-10 sm:py-14";
+
+export function PublicListSkeleton({
+  variant = "cards",
+  filters = true,
+}: {
+  variant?: "cards" | "rows" | "people";
+  filters?: boolean;
+}) {
+  return (
+    <Container className={PUBLIC_WRAP}>
+      <PageHeaderSkeleton />
+      {filters ? <Skeleton className="h-10 w-full max-w-md" /> : null}
+      {variant === "people" ? (
+        <PeopleGridSkeleton count={12} />
+      ) : variant === "rows" ? (
+        <RowListSkeleton count={10} />
+      ) : (
+        <CardGridSkeleton count={6} />
+      )}
+    </Container>
+  );
+}
+
+function DetailBodySkeleton() {
+  return (
+    <>
+      <Skeleton className="h-4 w-24" />
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-3 w-32" />
+        <Skeleton className="h-10 w-11/12" />
+        <Skeleton className="h-5 w-2/3" />
+      </div>
+      <Skeleton className="aspect-[16/9] w-full rounded-2xl" />
+      <div className="flex flex-col gap-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className={cn("h-4", i % 3 === 2 ? "w-3/5" : "w-full")} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function PublicDetailSkeleton() {
+  return (
+    <Container size="md" className={PUBLIC_WRAP}>
+      <DetailBodySkeleton />
+    </Container>
+  );
+}
+
+export function PortalDetailSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+      <DetailBodySkeleton />
+    </div>
+  );
+}
+
+export function PublicFormSkeleton() {
+  return (
+    <Container size="md" className={PUBLIC_WRAP}>
+      <PageHeaderSkeleton />
+      <div className="bg-card flex flex-col gap-5 rounded-xl border p-6">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex flex-col gap-2">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className={cn("w-full", i === 3 ? "h-28" : "h-10")} />
+          </div>
+        ))}
+        <Skeleton className="h-10 w-32" />
+      </div>
+    </Container>
+  );
+}
+
+function PortalHeadSkeleton() {
+  return (
+    <div className="flex flex-col gap-2">
+      <Skeleton className="h-7 w-56" />
+      <Skeleton className="h-4 w-80 max-w-full" />
+    </div>
+  );
+}
+
+export function PortalListSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <PortalHeadSkeleton />
+      <Skeleton className="h-9 w-full max-w-md" />
+      <CardGridSkeleton count={6} />
+    </div>
+  );
+}
+
+export function PortalTablePageSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <PortalHeadSkeleton />
+      <Skeleton className="h-9 w-full max-w-md" />
+      <TableSkeleton rows={10} cols={4} />
+    </div>
+  );
+}
+
+export function PortalFormPageSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <PortalHeadSkeleton />
+      {Array.from({ length: 2 }, (_, s) => (
+        <div key={s} className="bg-card flex flex-col gap-5 rounded-xl border p-6">
+          <Skeleton className="h-4 w-28" />
+          {Array.from({ length: s === 0 ? 3 : 2 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-2">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className={cn("w-full", s === 0 && i === 2 ? "h-28" : "h-10")} />
+            </div>
           ))}
         </div>
       ))}

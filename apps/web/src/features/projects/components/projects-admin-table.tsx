@@ -48,7 +48,7 @@ export function ProjectsAdminTable() {
   const [filters, setFilters] = useQueryStates({
     status: parseAsStringEnum([...projectStatus.options]),
   });
-  const params = useMemo(() => ({ limit: 30, status: filters.status }), [filters]);
+  const params = useMemo(() => ({ status: filters.status }), [filters]);
   const qc = useQueryClient();
   const router = useRouter();
   const run = async (

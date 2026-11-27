@@ -47,7 +47,7 @@ export function OpportunitiesAdminTable() {
   const [filters, setFilters] = useQueryStates({
     status: parseAsStringEnum([...opportunityStatus.options]).withDefault("review"),
   });
-  const params = useMemo(() => ({ limit: 30, status: filters.status }), [filters]);
+  const params = useMemo(() => ({ status: filters.status }), [filters]);
   const qc = useQueryClient();
   const router = useRouter();
   const run = async (status: OpportunityStatus, id: string, msg: string) => {
