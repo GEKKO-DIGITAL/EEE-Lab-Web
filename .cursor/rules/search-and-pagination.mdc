@@ -1,0 +1,23 @@
+---
+description: Search tokens and cursor pagination rules for lists and repos
+globs: packages/search/**,apps/web/src/features/**/*.repo.ts,apps/web/src/lib/db/**,apps/web/src/lib/api/**,apps/web/src/features/search/**
+alwaysApply: false
+---
+
+# Search and pagination
+
+## Search
+
+- People look things up by **first name, last name, full name, student ID** (never by Firebase id). Keep that true for every new searchable entity.
+- Tokens come from `@eee/search` (`buildPersonTokens`, `buildTextTokens`); `*ToSearchDoc(doc, now)` projects a public entity into `searchDocs/{type_id}`.
+- Only **public/visible** content may be projected. Drafts, private people and pending accounts are never indexed.
+- Student IDs are searchable by members only on member-facing screens; public search shows names.
+- New entity checklist: schema → `*ToSearchDoc` → `SEARCH_SOURCES` in functions → repo writes project inline → test in `search.test.ts`.
+
+## Cursor pagination
+
+- Every list is cursor-based: `{ items, nextCursor }`, opaque base64 cursors (`lib/db/cursor.ts`). **No offset pagination, no "load everything".** Default page 12–24, max 50.
+- Order by a stable key plus a tiebreaker (`createdAt`, then `id`) so cursors are deterministic.
+- Add the composite index in `firebase/firestore.indexes.json` for every new `where + orderBy`.
+- Client: `useInfiniteQuery` + `LoadMore` / `PagedList`; keep filter state in the URL (`nuqs`) and reset cursors when filters change. Show skeleton rows while fetching.
+- Aggregate numbers (counts on landing/admin) come from the `stats` document, not from counting collections at request time.

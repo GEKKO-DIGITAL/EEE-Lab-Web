@@ -1,0 +1,35 @@
+{
+  "name": "@eee/functions",
+  "version": "0.1.0",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests",
+    "serve": "pnpm build && firebase emulators:start --only functions --config ../../firebase/firebase.json",
+    "deploy": "firebase deploy --only functions --config ../../firebase/firebase.json"
+  },
+  "dependencies": {
+    "@eee/rbac": "workspace:*",
+    "@eee/schemas": "workspace:*",
+    "@eee/search": "workspace:*",
+    "firebase-admin": "^13.5.0",
+    "firebase-functions": "^6.4.0",
+    "nanoid": "^5.1.6",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eee/config": "workspace:*",
+    "@types/node": "^22.18.8",
+    "esbuild": "^0.25.10",
+    "eslint": "^9.39.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

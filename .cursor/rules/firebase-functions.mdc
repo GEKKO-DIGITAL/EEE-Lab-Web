@@ -1,0 +1,16 @@
+---
+description: Cloud Functions, Firestore rules/indexes and emulator conventions
+globs: apps/functions/**,firebase/**
+alwaysApply: false
+---
+
+# Functions and Firebase config
+
+- Functions are 2nd gen (`firebase-functions/v2`), region `asia-south1`, Node 22, bundled by `apps/functions/build.mjs`. The one v1 trigger is `onAuthUserDeleted` (Auth triggers are v1 only).
+- Export new functions from `src/index.ts`; `index.test.ts` asserts the exact export list, so update it deliberately.
+- Triggers are **idempotent** (retries happen) and tiny. Heavy loops page through data and use `commitInChunks` (≤ 400 ops per batch).
+- Counters: `bumpStat(key, ±1)`; `recomputeStatsHourly` self-heals drift and audits it.
+- Background writes that matter get `writeSystemAudit` with the synthetic "System" actor.
+- Retention is enforced by scheduled purge (ISO-string dates cannot use native TTL).
+- Rules stay deny-all; indexes are edited in `firestore.indexes.json` and validated in CI. Emulators need Java 21+; without Java use `DATA_SOURCE=memory`.
+- Deploy: `pnpm firebase:deploy:rules`, `pnpm firebase:deploy:functions`. Never put service-account keys in the repo.

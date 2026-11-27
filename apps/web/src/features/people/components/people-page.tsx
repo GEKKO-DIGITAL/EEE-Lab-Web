@@ -1,0 +1,52 @@
+import Link from "next/link";
+
+import { isMember } from "@eee/rbac";
+
+import { Container, PageHeader } from "@/components/shared/page-header";
+import { getViewer } from "@/lib/auth/session";
+import { listBatches, listPeople } from "@/features/people/people.repo";
+import { listResearchAreas } from "@/features/research/research.repo";
+import { cn } from "@/lib/utils";
+
+import { PEOPLE_COPY, PEOPLE_SEGMENTS, type PeopleSegment } from "../params";
+import { PeopleDirectory } from "./people-directory";
+
+export async function PeoplePage({ segment }: { segment: PeopleSegment }) {
+  const type = PEOPLE_SEGMENTS[segment];
+  const viewer = await getViewer();
+  const [initialPage, batches, areas] = await Promise.all([
+    listPeople({ type, limit: 24, includeMembersOnly: isMember(viewer?.role) }),
+    type === "teacher" ? Promise.resolve([]) : listBatches(type),
+    listResearchAreas(),
+  ]);
+  const copy = PEOPLE_COPY[segment];
+
+  return (
+    <Container className="flex flex-col gap-8 py-10 sm:py-14">
+      <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
+      <nav aria-label="People sections" className="flex gap-1 border-b">
+        {(Object.keys(PEOPLE_SEGMENTS) as PeopleSegment[]).map((s) => (
+          <Link
+            key={s}
+            href={`/people/${s}`}
+            aria-current={s === segment ? "page" : undefined}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
+              s === segment
+                ? "border-primary text-foreground"
+                : "text-muted-foreground hover:text-foreground border-transparent",
+            )}
+          >
+            {PEOPLE_COPY[s].title}
+          </Link>
+        ))}
+      </nav>
+      <PeopleDirectory
+        type={type}
+        initialPage={initialPage}
+        batches={batches}
+        areas={type === "alumni" ? [] : areas}
+      />
+    </Container>
+  );
+}

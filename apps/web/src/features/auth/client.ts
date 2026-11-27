@@ -1,0 +1,70 @@
+"use client";
+
+import type { ActionResult } from "@/lib/errors/action-result";
+
+/** Browser helpers for the auth API. Firebase SDK is loaded lazily on demand. */
+
+export async function exchangeIdToken(
+  idToken: string,
+  signUp?: unknown,
+  invite?: string,
+): Promise<ActionResult<{ redirectTo: string }>> {
+  const { getAppCheckToken, APP_CHECK_HEADER } = await import("@/lib/firebase/app-check.client");
+  const appCheck = await getAppCheckToken();
+  const res = await fetch("/api/auth/session", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(appCheck ? { [APP_CHECK_HEADER]: appCheck } : {}),
+    },
+    body: JSON.stringify({ idToken, signUp, invite }),
+  });
+  return (await res.json()) as ActionResult<{ redirectTo: string }>;
+}
+
+export async function demoSignIn(role: string): Promise<ActionResult<{ redirectTo: string }>> {
+  const res = await fetch("/api/auth/demo", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  return (await res.json()) as ActionResult<{ redirectTo: string }>;
+}
+
+export async function signOutEverywhere() {
+  try {
+    const { getFirebaseAuth, hasFirebaseClientConfig } = await import("@/lib/firebase/client");
+    if (hasFirebaseClientConfig()) {
+      const { signOut } = await import("firebase/auth");
+      await signOut(getFirebaseAuth());
+    }
+  } catch {
+    /* ignore: cookie clearing is what matters */
+  }
+  await fetch("/api/auth/session", { method: "DELETE" });
+}
+
+/** Map Firebase Auth error codes to calm, user-facing copy. */
+export function friendlyAuthError(code: string | undefined): string {
+  switch (code) {
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "That email and password don't match.";
+    case "auth/email-already-in-use":
+      return "An account with this email already exists. Try signing in instead.";
+    case "auth/weak-password":
+      return "Please choose a longer password (at least 8 characters).";
+    case "auth/invalid-email":
+      return "That doesn't look like a valid email address.";
+    case "auth/too-many-requests":
+      return "Too many attempts. Please wait a moment and try again.";
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "The sign-in window was closed before finishing.";
+    case "auth/network-request-failed":
+      return "We couldn't reach the sign-in service. Check your connection and try again.";
+    default:
+      return "We couldn't sign you in just now. Please try again.";
+  }
+}

@@ -1,0 +1,146 @@
+import { z } from "zod";
+
+import {
+  baseDoc,
+  docId,
+  email,
+  linksSchema,
+  longText,
+  mediumText,
+  shortText,
+  slug,
+  storagePath,
+  yearSchema,
+} from "./common";
+
+export const personType = z.enum(["student", "alumni", "teacher", "staff"]);
+export type PersonType = z.infer<typeof personType>;
+
+export const personVisibility = z.enum(["public", "members", "hidden"]);
+export type PersonVisibility = z.infer<typeof personVisibility>;
+
+export const teacherDesignations = [
+  "Professor",
+  "Associate Professor",
+  "Assistant Professor",
+  "Lecturer",
+  "Adjunct Faculty",
+  "Professor Emeritus",
+] as const;
+
+/** `people/{personId}` — unified directory for students, alumni, teachers, staff. */
+export const personSchema = baseDoc.extend({
+  slug,
+  type: personType,
+  firstName: shortText,
+  lastName: shortText,
+  fullName: shortText,
+  /** Lower-cased variants for ordering and equality filters. */
+  firstNameLower: z.string(),
+  lastNameLower: z.string(),
+  fullNameLower: z.string(),
+  /** "lastname firstname" lower-cased: the stable sort key for directories. */
+  sortName: z.string(),
+  studentId: z.string().trim().max(40).nullable().default(null),
+  /** Normalised id (digits/letters only) for exact match lookups. */
+  studentIdNorm: z.string().nullable().default(null),
+  batch: z.string().trim().max(20).nullable().default(null),
+  session: z.string().trim().max(20).nullable().default(null),
+  graduationYear: yearSchema.nullable().default(null),
+  designation: z.string().trim().max(80).nullable().default(null),
+  /** Alumni: where they are now. */
+  currentPosition: z.string().trim().max(160).nullable().default(null),
+  currentOrganization: z.string().trim().max(160).nullable().default(null),
+  researchAreaIds: z.array(docId).default([]),
+  researchAreaNames: z.array(z.string()).default([]),
+  interests: z.array(z.string().trim().max(60)).max(20).default([]),
+  headline: mediumText.nullable().default(null),
+  bio: longText.nullable().default(null),
+  photoPath: storagePath.nullable().default(null),
+  links: linksSchema.default({}),
+  /** Institutional email shown publicly for teachers only. */
+  publicEmail: email.nullable().default(null),
+  paperCount: z.number().int().min(0).default(0),
+  projectCount: z.number().int().min(0).default(0),
+  visibility: personVisibility.default("public"),
+  /** Linked account uid, if the person has signed up. */
+  userUid: z.string().nullable().default(null),
+  /** Display priority for teachers (lower first). */
+  rank: z.number().int().default(100),
+  searchTokens: z.array(z.string()).default([]),
+});
+export type Person = z.infer<typeof personSchema>;
+
+/** `people/{id}/private/contact` — never in a public DTO. */
+export const personPrivateContactSchema = z.object({
+  phone: z.string().trim().max(32).nullable().default(null),
+  personalEmail: email.nullable().default(null),
+  address: z.string().trim().max(300).nullable().default(null),
+  emergencyContact: z.string().trim().max(160).nullable().default(null),
+});
+export type PersonPrivateContact = z.infer<typeof personPrivateContactSchema>;
+
+/** Fields editable by the person themself. */
+export const personSelfUpdateInput = z.object({
+  headline: mediumText.optional(),
+  bio: longText.optional(),
+  interests: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+  links: linksSchema.optional(),
+  currentPosition: z.string().trim().max(160).optional(),
+  currentOrganization: z.string().trim().max(160).optional(),
+  phone: z.string().trim().max(32).optional(),
+  personalEmail: email.optional().or(z.literal("")),
+});
+export type PersonSelfUpdateInput = z.infer<typeof personSelfUpdateInput>;
+
+/** Admin create/update. */
+export const personAdminInput = z.object({
+  type: personType,
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().min(1).max(80),
+  studentId: z.string().trim().max(40).optional().or(z.literal("")),
+  batch: z.string().trim().max(20).optional().or(z.literal("")),
+  session: z.string().trim().max(20).optional().or(z.literal("")),
+  graduationYear: yearSchema.optional().nullable(),
+  designation: z.string().trim().max(80).optional().or(z.literal("")),
+  currentPosition: z.string().trim().max(160).optional().or(z.literal("")),
+  currentOrganization: z.string().trim().max(160).optional().or(z.literal("")),
+  researchAreaIds: z.array(docId).max(6).default([]),
+  interests: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+  headline: mediumText.optional().or(z.literal("")),
+  bio: longText.optional().or(z.literal("")),
+  publicEmail: email.optional().or(z.literal("")),
+  visibility: personVisibility.default("public"),
+  rank: z.coerce.number().int().min(0).max(999).default(100),
+});
+export type PersonAdminInput = z.infer<typeof personAdminInput>;
+
+/** Public projection. */
+export const personPublicSchema = personSchema.pick({
+  id: true,
+  slug: true,
+  type: true,
+  firstName: true,
+  lastName: true,
+  fullName: true,
+  batch: true,
+  session: true,
+  graduationYear: true,
+  designation: true,
+  currentPosition: true,
+  currentOrganization: true,
+  researchAreaIds: true,
+  researchAreaNames: true,
+  interests: true,
+  headline: true,
+  bio: true,
+  links: true,
+  publicEmail: true,
+  paperCount: true,
+  projectCount: true,
+  rank: true,
+});
+export type PersonPublic = z.infer<typeof personPublicSchema>;
+
+/** Members see student ids; public does not. */
+export type PersonMember = PersonPublic & { studentId: string | null };

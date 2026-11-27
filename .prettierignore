@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+lib
+.turbo
+pnpm-lock.yaml
+samples
+firebase/.emulator-data
+coverage
+playwright-report

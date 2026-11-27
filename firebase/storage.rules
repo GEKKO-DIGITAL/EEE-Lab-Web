@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Deny-all by design.
+//
+// Uploads happen through short-lived signed URLs minted by the server
+// (`lib/storage.ts`), and public files are served from a `public/` prefix via
+// signed read URLs or the CDN. The client SDK is never used for Storage.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

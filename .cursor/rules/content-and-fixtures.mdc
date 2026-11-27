@@ -1,0 +1,16 @@
+---
+description: Dummy content, fixtures and seed rules. Original EEE-flavoured text, nothing from samples
+globs: apps/web/src/lib/fixtures/**,apps/web/scripts/**,packages/config/**,apps/web/src/config/**
+alwaysApply: false
+---
+
+# Content and fixtures
+
+- **Never take copy, markup, CSS or assets from `samples/`.** Everything is original.
+- Fixtures are deterministic (`generateDataset(seed)`), shared by `DATA_SOURCE=memory`, `pnpm seed`, and e2e tests. Keep ids and ordering stable so tests do not flake.
+- Prose comes from `lib/fixtures/copy.ts` (`eeeCopy(f)`): EEE-flavoured sentences (converters, grids, MIMO, ECG patches). **No lorem ipsum.** Extend the phrase banks there when you need variety.
+- Names and student IDs follow local patterns (`2025-1-60-123`); emails use `@university.edu`-style placeholders. No real people, real companies' private data, or real contact details.
+- People have no photos (fixtures set `photoPath`/`photoURL` to null; the UI draws `ProfileIcon`). Event/news/project/gallery covers may use remote placeholder URLs. Never commit copyrighted images.
+- Site-wide copy lives in `packages/config` / `apps/web/src/config`. Editable-by-admin copy (hero, tagline) is read from `settings/site` with a sensible default.
+- Voice: plain, confident, lightly technical. English only today, but keep strings out of deep logic so i18n can be added later.
+- After changing fixtures: run `pnpm test` and `pnpm test:e2e`, and `pnpm seed -- --dry-run` to see counts.

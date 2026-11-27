@@ -1,0 +1,26 @@
+---
+description: Roles, permissions, sign-up/invite model and session rules
+globs: packages/rbac/**,apps/web/src/lib/auth/**,apps/web/src/features/auth/**,apps/web/src/features/accounts/**,apps/web/src/features/invites/**,apps/web/src/features/registrations/**,apps/web/src/middleware.ts
+alwaysApply: false
+---
+
+# RBAC and auth
+
+Roles (ladder): `pending 0 < student = alumni 10 < teacher 20 < admin 30 < superadmin 40 < masteradmin 50`.
+
+- Add a capability by adding a `Permission` to `packages/rbac/src/permissions.ts` (`<resource>:<verb>`), its minimum role in `MIN_ROLE`, and a case in `rbac.test.ts`. Do not scatter `role === "admin"` checks.
+- Server: `await requirePermission("papers:publish")` (or `requireRole`). UI: `can(role, perm)` only to **hide**, never to protect.
+- Route access is decided by `packages/rbac/src/route-policy.ts` (`decideRoute`) used in middleware. Add new portal areas there.
+- An actor may act only on accounts they `outrank`. Role assignment is limited by `assignableRoles(actor)`.
+
+## Sign-up model
+
+- Students/alumni self-register, land as `pending`, an admin approves (Admin → Registrations) and links a `people` record.
+- Teachers/admins/superadmins join only by invite (single-use, hashed token, expiring, link shown once).
+- First `masteradmin` comes from `pnpm bootstrap:masteradmin`.
+
+## Sessions
+
+- Firebase Auth signs in; the server exchanges the ID token at `/api/auth/session` for an HttpOnly JWT (`jose`, HS256).
+- Changing a role, suspending, or "sign out everywhere" must bump `sessionVersion`.
+- `AUTH_MODE=demo` is dev/e2e only and is disabled when `NODE_ENV=production`.

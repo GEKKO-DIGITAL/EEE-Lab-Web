@@ -1,0 +1,74 @@
+import { z } from "zod";
+
+import { docId, email, isoDate } from "./common";
+
+export const roleSchema = z.enum([
+  "pending",
+  "student",
+  "alumni",
+  "teacher",
+  "admin",
+  "superadmin",
+  "masteradmin",
+]);
+export type RoleValue = z.infer<typeof roleSchema>;
+
+export const userStatus = z.enum(["pending", "active", "suspended", "rejected"]);
+export type UserStatus = z.infer<typeof userStatus>;
+
+export const authProvider = z.enum(["password", "google"]);
+
+/** `users/{uid}` — account record keyed by Firebase Auth UID. */
+export const userSchema = z.object({
+  uid: z.string().min(1),
+  tenantId: z.string(),
+  email,
+  emailVerified: z.boolean().default(false),
+  displayName: z.string().trim().min(1).max(120),
+  photoURL: z.string().url().nullable().default(null),
+  role: roleSchema,
+  status: userStatus,
+  personId: docId.nullable().default(null),
+  providers: z.array(authProvider).default([]),
+  /** What the user requested at sign-up (admin confirms or changes). */
+  requestedRole: z.enum(["student", "alumni", "teacher"]).nullable().default(null),
+  requestedStudentId: z.string().trim().max(40).nullable().default(null),
+  requestedBatch: z.string().trim().max(20).nullable().default(null),
+  note: z.string().trim().max(600).nullable().default(null),
+  /** Bumped to invalidate every session for this account. */
+  sessionVersion: z.number().int().min(0).default(0),
+  lastLoginAt: isoDate.nullable().default(null),
+  approvedAt: isoDate.nullable().default(null),
+  approvedBy: z.string().nullable().default(null),
+  createdAt: isoDate,
+  updatedAt: isoDate,
+});
+export type User = z.infer<typeof userSchema>;
+
+export const signUpInput = z.object({
+  displayName: z.string().trim().min(2).max(120),
+  requestedRole: z.enum(["student", "alumni"]),
+  requestedStudentId: z.string().trim().min(3).max(40),
+  requestedBatch: z.string().trim().min(1).max(20),
+  note: z.string().trim().max(600).optional(),
+});
+export type SignUpInput = z.infer<typeof signUpInput>;
+
+/** Safe projection sent to the browser. Never includes uid-derived secrets. */
+export const sessionUserSchema = z.object({
+  uid: z.string(),
+  email,
+  displayName: z.string(),
+  photoURL: z.string().nullable(),
+  role: roleSchema,
+  status: userStatus,
+  personId: z.string().nullable(),
+});
+export type SessionUser = z.infer<typeof sessionUserSchema>;
+
+/** What layout chrome (header, menus) needs to know about the viewer — no identifiers. */
+/** What the header needs to draw the account menu. No photo: users are shown as a role-coloured profile icon. */
+export type ViewerChip = Pick<SessionUser, "displayName" | "email" | "role">;
+export function toViewerChip(v: SessionUser): ViewerChip {
+  return { displayName: v.displayName, email: v.email, role: v.role };
+}

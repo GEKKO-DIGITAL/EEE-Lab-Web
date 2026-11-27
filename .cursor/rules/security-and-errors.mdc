@@ -1,0 +1,43 @@
+---
+description: Security, privacy and user-facing error rules (no ids/tokens in UI, friendly errors, headers, limits)
+alwaysApply: true
+---
+
+# Security and errors
+
+## What users may never see
+
+- Firebase uids, document ids, `sessionVersion`, provider ids, ID tokens, invite tokens (after creation), stack traces, SDK error messages, raw `error.message`, emulator hints.
+- Build UI from **DTOs** (`ViewerChip`, `AccountRow`, `*Public`) that omit those fields. Admin tables show names, emails, student IDs, roles, never ids. Search and links use slugs.
+- No `console.*` in UI paths; log on the server only (`console.error/warn/info` allowed in server code, lint blocks `console.log`).
+- No toast, banner or dialog written for developers. Copy is for students, teachers and staff.
+
+## Errors
+
+```ts
+// server: throw typed errors; wrap actions
+export const approveAction = safeAction(async (input) => {
+  const actor = await requirePermission("registrations:review");
+  if (!found) throw new AppError("not-found");          // copy comes from lib/errors/messages.ts
+  return { ok: true as const };
+});
+```
+
+- Always `AppError(code)` or `fail(code)`; add new codes to `lib/errors/app-error.ts` **and** `messages.ts` (title + description in plain language, no jargon).
+- Clients show `result.error.title/description` via toast or inline. Unknown failures render the generic friendly message.
+- Segment `error.tsx`, `not-found.tsx` and `/forbidden` already exist: use `notFound()` / `forbidden` flows instead of custom error text.
+- `/api/*` returns JSON envelopes with 401/403/429, never HTML.
+
+## Protection layers (keep all of them)
+
+1. `middleware.ts`: route policy from `@eee/rbac`, CSP nonce, JSON 401/403 for APIs.
+2. Guards in every action/handler: `requireUser`, `requireMember`, `requireRole`, `requirePermission`. Never trust the UI to hide things.
+3. Zod validation on every input; reject unknown keys with `.strict()` where it matters.
+4. Rate limits: `enforceRateLimit(req, bucket)` / `assertRateLimit(bucket, key)` for `auth`, `signup`, `contact`, `search`, `upload`. New public write endpoints need a bucket.
+5. App Check header `x-firebase-appcheck` on auth/contact flows (`verifyAppCheck`).
+6. Security headers and CSP live in `middleware.ts`/`next.config.ts`. Inline scripts must use the request nonce. Do not loosen `script-src`.
+7. Audit every admin mutation with `writeAudit` (actor shown by display name).
+
+## Secrets
+
+Only `NEXT_PUBLIC_*` reaches the browser. Read env through `@/env` (t3-env). Demo auth (`AUTH_MODE=demo`) must stay impossible in production.

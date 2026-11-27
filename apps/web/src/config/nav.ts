@@ -1,0 +1,281 @@
+import type { Permission, Role } from "@eee/rbac";
+
+export type NavItem = {
+  label: string;
+  href: string;
+  description?: string;
+  /** Lucide icon name (resolved in the component). */
+  icon?: string;
+  children?: NavItem[];
+};
+
+export const PUBLIC_NAV: NavItem[] = [
+  {
+    label: "People",
+    href: "/people",
+    children: [
+      {
+        label: "Faculty",
+        href: "/people/teachers",
+        description: "Professors, lecturers and adjunct faculty",
+        icon: "graduation-cap",
+      },
+      {
+        label: "Students",
+        href: "/people/students",
+        description: "Current undergraduate and graduate students",
+        icon: "users",
+      },
+      {
+        label: "Alumni",
+        href: "/people/alumni",
+        description: "Graduates and where they are now",
+        icon: "briefcase",
+      },
+    ],
+  },
+  { label: "Research", href: "/research" },
+  { label: "Publications", href: "/papers" },
+  { label: "Events", href: "/events" },
+  { label: "News", href: "/news" },
+  {
+    label: "More",
+    href: "#",
+    children: [
+      {
+        label: "Student projects",
+        href: "/projects",
+        description: "Theses, capstones and showcased projects",
+        icon: "flask-conical",
+      },
+      {
+        label: "Achievements",
+        href: "/achievements",
+        description: "Awards, grants and recognitions",
+        icon: "award",
+      },
+      { label: "Gallery", href: "/gallery", description: "Life in the department", icon: "image" },
+      {
+        label: "Contact",
+        href: "/contact",
+        description: "Get in touch with the office",
+        icon: "mail",
+      },
+    ],
+  },
+];
+
+export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
+  {
+    heading: "Department",
+    items: [
+      { label: "Research areas", href: "/research" },
+      { label: "Faculty", href: "/people/teachers" },
+      { label: "Publications", href: "/papers" },
+      { label: "Achievements", href: "/achievements" },
+    ],
+  },
+  {
+    heading: "Community",
+    items: [
+      { label: "Students", href: "/people/students" },
+      { label: "Alumni", href: "/people/alumni" },
+      { label: "Student projects", href: "/projects" },
+      { label: "Events", href: "/events" },
+    ],
+  },
+  {
+    heading: "Connect",
+    items: [
+      { label: "News & notices", href: "/news" },
+      { label: "Gallery", href: "/gallery" },
+      { label: "Contact", href: "/contact" },
+      { label: "Member portal", href: "/portal" },
+    ],
+  },
+];
+
+export type PortalNavItem = {
+  label: string;
+  href: string;
+  icon: string;
+  /** Shown only when the role holds this permission (if set). */
+  permission?: Permission;
+  /** Exact-match highlighting (for index routes). */
+  exact?: boolean;
+  badgeKey?: "pendingRegistrations" | "unreadMessages" | "reviewQueue";
+};
+
+export type PortalNavGroup = { heading: string; items: PortalNavItem[]; minRole?: Role };
+
+/** Progressive disclosure: groups appear as the role allows. */
+export const PORTAL_NAV: PortalNavGroup[] = [
+  {
+    heading: "Overview",
+    items: [
+      { label: "Dashboard", href: "/portal", icon: "layout-dashboard", exact: true },
+      {
+        label: "My profile",
+        href: "/portal/profile",
+        icon: "user-round",
+        permission: "profile:edit-own",
+      },
+      {
+        label: "Directory",
+        href: "/portal/directory",
+        icon: "users",
+        permission: "directory:view-members",
+      },
+    ],
+  },
+  {
+    heading: "Activity",
+    items: [
+      { label: "Events", href: "/portal/events", icon: "calendar", permission: "events:register" },
+      {
+        label: "News & notices",
+        href: "/portal/news",
+        icon: "newspaper",
+        permission: "news:view-members",
+      },
+      {
+        label: "My projects",
+        href: "/portal/projects",
+        icon: "flask-conical",
+        permission: "projects:submit",
+      },
+      {
+        label: "Opportunities",
+        href: "/portal/opportunities",
+        icon: "briefcase",
+        permission: "opportunities:apply",
+      },
+    ],
+  },
+  {
+    heading: "Teaching",
+    minRole: "teacher",
+    items: [
+      {
+        label: "Project reviews",
+        href: "/portal/teach/reviews",
+        icon: "clipboard-check",
+        permission: "projects:review",
+        badgeKey: "reviewQueue",
+      },
+      {
+        label: "My papers",
+        href: "/portal/teach/papers",
+        icon: "book-open",
+        permission: "papers:create",
+      },
+      {
+        label: "My events",
+        href: "/portal/teach/events",
+        icon: "calendar-plus",
+        permission: "events:create",
+      },
+    ],
+  },
+  {
+    heading: "Administration",
+    minRole: "admin",
+    items: [
+      { label: "Admin overview", href: "/portal/admin", icon: "gauge", exact: true },
+      {
+        label: "Registrations",
+        href: "/portal/admin/registrations",
+        icon: "user-check",
+        permission: "registrations:review",
+        badgeKey: "pendingRegistrations",
+      },
+      { label: "People", href: "/portal/admin/people", icon: "contact", permission: "people:edit" },
+      {
+        label: "Papers",
+        href: "/portal/admin/papers",
+        icon: "book-open",
+        permission: "papers:edit-any",
+      },
+      {
+        label: "Events",
+        href: "/portal/admin/events",
+        icon: "calendar",
+        permission: "events:edit-any",
+      },
+      { label: "News", href: "/portal/admin/news", icon: "newspaper", permission: "news:publish" },
+      {
+        label: "Projects",
+        href: "/portal/admin/projects",
+        icon: "flask-conical",
+        permission: "projects:delete",
+      },
+      {
+        label: "Achievements",
+        href: "/portal/admin/achievements",
+        icon: "award",
+        permission: "achievements:manage",
+      },
+      {
+        label: "Gallery",
+        href: "/portal/admin/gallery",
+        icon: "image",
+        permission: "gallery:manage",
+      },
+      {
+        label: "Opportunities",
+        href: "/portal/admin/opportunities",
+        icon: "briefcase",
+        permission: "opportunities:moderate",
+      },
+      {
+        label: "Inbox",
+        href: "/portal/admin/inbox",
+        icon: "inbox",
+        permission: "inbox:view",
+        badgeKey: "unreadMessages",
+      },
+      {
+        label: "Activity log",
+        href: "/portal/admin/activity",
+        icon: "scroll-text",
+        permission: "audit:view",
+      },
+    ],
+  },
+  {
+    heading: "System",
+    minRole: "superadmin",
+    items: [
+      {
+        label: "Accounts & roles",
+        href: "/portal/admin/accounts",
+        icon: "shield-check",
+        permission: "accounts:view",
+      },
+      {
+        label: "Invitations",
+        href: "/portal/admin/invites",
+        icon: "mail-plus",
+        permission: "invites:create",
+      },
+      {
+        label: "Research areas",
+        href: "/portal/admin/research-areas",
+        icon: "network",
+        permission: "research:manage",
+      },
+      {
+        label: "Site settings",
+        href: "/portal/admin/settings",
+        icon: "settings",
+        permission: "settings:edit",
+      },
+      {
+        label: "Data & export",
+        href: "/portal/admin/system",
+        icon: "database",
+        permission: "data:export",
+      },
+    ],
+  },
+];

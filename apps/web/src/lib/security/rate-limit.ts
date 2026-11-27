@@ -1,0 +1,87 @@
+import "server-only";
+
+import { NextResponse, type NextRequest } from "next/server";
+
+import { env } from "@/env";
+import { fail } from "@/lib/errors/action-result";
+
+type Bucket = "auth" | "contact" | "search" | "upload" | "signup";
+
+const LIMITS: Record<Bucket, { tokens: number; window: `${number} ${"s" | "m" | "h"}` }> = {
+  auth: { tokens: 10, window: "1 m" },
+  signup: { tokens: 5, window: "10 m" },
+  contact: { tokens: 3, window: "10 m" },
+  search: { tokens: 60, window: "1 m" },
+  upload: { tokens: 20, window: "10 m" },
+};
+
+type Limiter = { limit: (key: string) => Promise<{ success: boolean; reset: number }> };
+const limiters = new Map<Bucket, Limiter>();
+
+/** In-memory fallback for local dev and single-instance deployments. */
+function memoryLimiter(tokens: number, windowMs: number): Limiter {
+  const hits = new Map<string, number[]>();
+  return {
+    async limit(key) {
+      const now = Date.now();
+      const arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+      arr.push(now);
+      hits.set(key, arr);
+      if (hits.size > 10_000) hits.clear();
+      return { success: arr.length <= tokens, reset: now + windowMs };
+    },
+  };
+}
+
+function windowToMs(w: string) {
+  const [n, unit] = w.split(" ");
+  const mult = unit === "h" ? 3_600_000 : unit === "m" ? 60_000 : 1000;
+  return Number(n) * mult;
+}
+
+async function getLimiter(bucket: Bucket): Promise<Limiter> {
+  const cached = limiters.get(bucket);
+  if (cached) return cached;
+  const cfg = LIMITS[bucket];
+  let limiter: Limiter;
+  if (env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
+    const [{ Ratelimit }, { Redis }] = await Promise.all([import("@upstash/ratelimit"), import("@upstash/redis")]);
+    const rl = new Ratelimit({
+      redis: new Redis({ url: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN }),
+      limiter: Ratelimit.slidingWindow(cfg.tokens, cfg.window),
+      prefix: `eee:rl:${bucket}`,
+      analytics: false,
+    });
+    limiter = { limit: (key) => rl.limit(key) };
+  } else {
+    limiter = memoryLimiter(cfg.tokens, windowToMs(cfg.window));
+  }
+  limiters.set(bucket, limiter);
+  return limiter;
+}
+
+export function clientIp(req: NextRequest | Request) {
+  const h = req.headers;
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? "anonymous";
+}
+
+/** Returns a 429 response when limited, otherwise null. */
+export async function enforceRateLimit(req: NextRequest | Request, bucket: Bucket, key = clientIp(req)) {
+  const limiter = await getLimiter(bucket);
+  const { success, reset } = await limiter.limit(key);
+  if (success) return null;
+  return NextResponse.json(fail("rate-limited"), {
+    status: 429,
+    headers: { "Retry-After": String(Math.max(1, Math.ceil((reset - Date.now()) / 1000))) },
+  });
+}
+
+/** Same check for server actions (throws instead of returning a Response). */
+export async function assertRateLimit(bucket: Bucket, key: string) {
+  const limiter = await getLimiter(bucket);
+  const { success } = await limiter.limit(key);
+  if (!success) {
+    const { AppError } = await import("@/lib/errors/app-error");
+    throw new AppError("rate-limited");
+  }
+}

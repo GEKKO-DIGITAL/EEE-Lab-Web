@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+
+import { ResearchCard } from "@/components/cards/research-card";
+import { Container, PageHeader } from "@/components/shared/page-header";
+import { listResearchAreas } from "@/features/research/research.repo";
+
+export const metadata: Metadata = {
+  title: "Research areas",
+  description:
+    "The department's research groups, from power systems to biomedical instrumentation.",
+};
+export const revalidate = 600;
+
+export default async function ResearchPage() {
+  const areas = await listResearchAreas();
+  return (
+    <Container className="flex flex-col gap-8 py-10 sm:py-14">
+      <PageHeader
+        eyebrow="Research"
+        title="Research areas"
+        description="Each group brings together faculty, students and alumni around a set of problems. Open an area to see its people, publications and student projects."
+      />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        {areas.map((a) => (
+          <ResearchCard key={a.id} area={a} />
+        ))}
+      </div>
+    </Container>
+  );
+}

@@ -1,0 +1,40 @@
+"use client";
+
+import { useState } from "react";
+import { Menu } from "lucide-react";
+
+import { ROLE_LABEL } from "@eee/rbac";
+import type { ViewerChip } from "@eee/schemas";
+
+import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { UserMenu } from "@/components/layout/user-menu";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+
+import { PortalSidebar, type PortalBadges } from "./portal-sidebar";
+
+export function PortalTopbar({ viewer, badges }: { viewer: ViewerChip; badges: PortalBadges }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <header className="glass sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-4 lg:px-6">
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger asChild>
+          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation">
+            <Menu className="size-5" />
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="left" className="w-72 p-0">
+          <SheetTitle className="sr-only">Portal navigation</SheetTitle>
+          <PortalSidebar role={viewer.role} badges={badges} onNavigate={() => setOpen(false)} />
+        </SheetContent>
+      </Sheet>
+      <span className="num bg-accent text-accent-foreground hidden rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wider sm:inline">
+        {ROLE_LABEL[viewer.role]}
+      </span>
+      <div className="ml-auto flex items-center gap-1.5">
+        <ThemeToggle />
+        <UserMenu viewer={viewer} />
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,20 @@
+---
+description: TypeScript, React, Next.js App Router and feature-folder conventions
+globs: **/*.ts,**/*.tsx
+alwaysApply: false
+---
+
+# Code conventions
+
+- TypeScript **strict** with `noUncheckedIndexedAccess`: handle `undefined` from indexing. No `any`; no `// @ts-ignore` (use `@ts-expect-error` with a reason, rarely).
+- Imports: `@/…` alias inside `apps/web`; workspace packages as `@eee/schemas|rbac|search|config`. Group: node/react/next, external, `@eee/*`, `@/…`, relative. `import type` for types.
+- **RSC by default.** Add `"use client"` only for state, effects, browser APIs, or motion. Keep client files leaf-like. Server-only modules (`*.repo.ts`, `lib/firebase/admin.ts`, `lib/auth/session.ts`) must never be imported by client code.
+- Feature folder shape: `features/<name>/{<name>.repo.ts, actions.ts, params.ts, components/}`. Shared Zod schemas go in `packages/schemas`, not in features.
+- Mutations: Server Actions wrapped in `safeAction`, returning `ActionResult`. Reads for lists: `/api/*` routes using `createListHandler` / `createAdminListHandler` + TanStack Query `useInfiniteQuery`.
+- Forms: React Hook Form + `zodResolver` with the **shared** schema; show field errors from `fieldErrors`. Disable submit while pending.
+- URL state with `nuqs` parsers in `params.ts`. Client-only UI state stays in component state (add Zustand only when state truly must be shared across distant components).
+- Env: only through `@/env`. Never read `process.env` in feature code (client-visible `NEXT_PUBLIC_*` reads in dedicated client modules are the exception).
+- Styling: Tailwind utilities with `cn()`; classes sorted by `prettier-plugin-tailwindcss`. No inline styles except CSS variables or motion values.
+- Names: components `PascalCase`, hooks `useThing`, files `kebab-case`, constants `SCREAMING_SNAKE` only for true constants.
+- Comments explain **why** (constraints, tradeoffs), not what. No dead code, no TODO without an owner.
+- Pagination, loading, empty and error states are part of the feature, not follow-ups.

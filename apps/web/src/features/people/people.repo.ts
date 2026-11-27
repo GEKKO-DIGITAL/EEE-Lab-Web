@@ -1,0 +1,234 @@
+import "server-only";
+
+import { queryTokens } from "@eee/search";
+import {
+  COLLECTIONS,
+  type Page,
+  type Person,
+  type PersonMember,
+  type PersonPrivateContact,
+  type PersonPublic,
+  type PersonRef,
+  type PersonType,
+} from "@eee/schemas";
+
+import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
+
+export type PeopleListParams = {
+  type: PersonType;
+  batch?: string | null;
+  researchAreaId?: string | null;
+  q?: string | null;
+  limit: number;
+  cursor?: string | null;
+  /** Include members-only profiles (signed-in viewers). */
+  includeMembersOnly?: boolean;
+};
+
+const ORDER_BY_NAME: OrderBy[] = [["sortName", "asc"]];
+const ORDER_TEACHERS: OrderBy[] = [
+  ["rank", "asc"],
+  ["sortName", "asc"],
+];
+
+async function peopleCol() {
+  const db = await getDb();
+  return db.collection<Person>(COLLECTIONS.people);
+}
+
+export async function toPublic(p: Person): Promise<PersonPublic> {
+  return {
+    id: p.id,
+    slug: p.slug,
+    type: p.type,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    fullName: p.fullName,
+    batch: p.batch,
+    session: p.session,
+    graduationYear: p.graduationYear,
+    designation: p.designation,
+    currentPosition: p.currentPosition,
+    currentOrganization: p.currentOrganization,
+    researchAreaIds: p.researchAreaIds,
+    researchAreaNames: p.researchAreaNames,
+    interests: p.interests,
+    headline: p.headline,
+    bio: p.bio,
+    links: p.links,
+    publicEmail: p.publicEmail,
+    paperCount: p.paperCount,
+    projectCount: p.projectCount,
+    rank: p.rank,
+  };
+}
+
+export async function toMember(p: Person): Promise<PersonMember> {
+  return { ...(await toPublic(p)), studentId: p.studentId };
+}
+
+export function toRef(p: Person): PersonRef {
+  return { personId: p.id, name: p.fullName, slug: p.slug };
+}
+
+/**
+ * Directory listing. One indexed query; search uses the token index on the
+ * same collection so filters and search compose.
+ */
+export async function listPeople(params: PeopleListParams): Promise<Page<PersonPublic>> {
+  const col = await peopleCol();
+  const where: Where[] = [["type", "==", params.type]];
+  if (params.includeMembersOnly) where.push(["visibility", "in", ["public", "members"]]);
+  else where.push(["visibility", "==", "public"]);
+  if (params.batch) where.push(["batch", "==", params.batch]);
+  if (params.researchAreaId)
+    where.push(["researchAreaIds", "array-contains", params.researchAreaId]);
+
+  const orderBy = params.type === "teacher" ? ORDER_TEACHERS : ORDER_BY_NAME;
+
+  if (params.q && params.q.trim().length >= 1) {
+    const { primary, fallback } = queryTokens(params.q);
+    // array-contains can appear once per query; search replaces the research-area filter.
+    const w = where.filter(([f]) => f !== "researchAreaIds");
+    let rows = await col.query(
+      pageSpec(
+        { where: [...w, ["searchTokens", "array-contains", primary]], orderBy: ORDER_BY_NAME },
+        params.limit,
+        params.cursor,
+      ),
+    );
+    if (rows.length === 0 && fallback && !params.cursor) {
+      rows = await col.query(
+        pageSpec(
+          { where: [...w, ["searchTokens", "array-contains", fallback]], orderBy: ORDER_BY_NAME },
+          params.limit,
+          null,
+        ),
+      );
+    }
+    const page = toPage(rows, params.limit, ORDER_BY_NAME);
+    return { ...page, items: await Promise.all(page.items.map(toPublic)) };
+  }
+
+  const rows = await col.query(pageSpec({ where, orderBy }, params.limit, params.cursor));
+  const page = toPage(rows, params.limit, orderBy);
+  return { ...page, items: await Promise.all(page.items.map(toPublic)) };
+}
+
+export async function getPersonBySlug(slug: string): Promise<Person | null> {
+  const col = await peopleCol();
+  const rows = await col.query({ where: [["slug", "==", slug]], limit: 1 });
+  return rows[0] ?? null;
+}
+
+export async function getPersonById(id: string): Promise<Person | null> {
+  const col = await peopleCol();
+  return col.get(id);
+}
+
+export async function getPeopleByIds(ids: string[]): Promise<Person[]> {
+  if (ids.length === 0) return [];
+  const col = await peopleCol();
+  const unique = [...new Set(ids)];
+  const out: Person[] = [];
+  for (let i = 0; i < unique.length; i += 30)
+    out.push(...(await col.getMany(unique.slice(i, i + 30))));
+  return out;
+}
+
+export async function getPersonByStudentId(studentIdNorm: string): Promise<Person | null> {
+  const col = await peopleCol();
+  const rows = await col.query({ where: [["studentIdNorm", "==", studentIdNorm]], limit: 1 });
+  return rows[0] ?? null;
+}
+
+export async function getPrivateContact(personId: string): Promise<PersonPrivateContact | null> {
+  const col = await peopleCol();
+  const row = await col
+    .sub<PersonPrivateContact & { id: string }>(personId, "private")
+    .get("contact");
+  if (!row) return null;
+  const { id: _id, ...rest } = row;
+  return rest;
+}
+
+export async function setPrivateContact(personId: string, data: PersonPrivateContact) {
+  const col = await peopleCol();
+  await col.sub<PersonPrivateContact & { id: string }>(personId, "private").set("contact", data);
+}
+
+export async function savePerson(person: Person) {
+  const col = await peopleCol();
+  await col.set(person.id, person);
+}
+
+export async function updatePerson(id: string, data: Partial<Person>) {
+  const col = await peopleCol();
+  const db = await getDb();
+  await col.update(id, { ...data, updatedAt: db.now() });
+}
+
+export async function linkPersonToUser(personId: string, uid: string) {
+  await updatePerson(personId, { userUid: uid });
+}
+
+export async function unlinkPersonFromUser(personId: string) {
+  await updatePerson(personId, { userUid: null });
+}
+
+export async function getPersonByUserUid(uid: string): Promise<Person | null> {
+  const col = await peopleCol();
+  const rows = await col.query({ where: [["userUid", "==", uid]], limit: 1 });
+  return rows[0] ?? null;
+}
+
+export async function deletePerson(id: string) {
+  const col = await peopleCol();
+  await col.delete(id);
+}
+
+/** Distinct batches for filter chips: derived from a bounded query per type. */
+export async function listBatches(type: PersonType): Promise<string[]> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [["type", "==", type]],
+    orderBy: [["batch", "desc"]],
+    limit: 500,
+  });
+  return [...new Set(rows.map((r) => r.batch).filter((b): b is string => !!b))].sort((a, b) =>
+    b.localeCompare(a),
+  );
+}
+
+/** Featured faculty for the landing page. */
+export async function listFeaturedTeachers(limit = 6): Promise<PersonPublic[]> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [
+      ["type", "==", "teacher"],
+      ["visibility", "==", "public"],
+    ],
+    orderBy: ORDER_TEACHERS,
+    limit,
+  });
+  return Promise.all(rows.map(toPublic));
+}
+
+export async function listPeopleAdmin(params: {
+  type?: PersonType | null;
+  q?: string | null;
+  limit: number;
+  cursor?: string | null;
+}): Promise<Page<Person>> {
+  const col = await peopleCol();
+  const where: Where[] = [];
+  if (params.type) where.push(["type", "==", params.type]);
+  if (params.q && params.q.trim()) {
+    const { primary } = queryTokens(params.q);
+    where.push(["searchTokens", "array-contains", primary]);
+  }
+  const rows = await col.query(
+    pageSpec({ where, orderBy: ORDER_BY_NAME }, params.limit, params.cursor),
+  );
+  return toPage(rows, params.limit, ORDER_BY_NAME);
+}

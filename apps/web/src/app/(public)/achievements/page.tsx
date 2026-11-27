@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+
+import { Container, PageHeader } from "@/components/shared/page-header";
+import { listAchievements } from "@/features/achievements/achievements.repo";
+import { AchievementsBrowser } from "@/features/achievements/components/achievements-browser";
+
+export const metadata: Metadata = {
+  title: "Achievements",
+  description: "Awards, grants, competition wins and recognitions earned by our people.",
+};
+export const revalidate = 600;
+
+export default async function AchievementsPage() {
+  const initialPage = await listAchievements({ limit: 20 });
+  return (
+    <Container className="flex flex-col gap-8 py-10 sm:py-14" size="lg">
+      <PageHeader
+        eyebrow="Recognition"
+        title="Achievements"
+        description="Awards, grants, scholarships and competition results earned by students, alumni and faculty."
+      />
+      <AchievementsBrowser initialPage={initialPage} />
+    </Container>
+  );
+}

@@ -1,0 +1,39 @@
+import { redirect } from "next/navigation";
+
+import { toViewerChip } from "@eee/schemas";
+
+import { PortalSidebar, type PortalBadges } from "@/components/layout/portal-sidebar";
+import { PortalTopbar } from "@/components/layout/portal-topbar";
+import { getPortalBadges } from "@/features/portal/badges";
+import { getViewer } from "@/lib/auth/session";
+
+export default async function PortalLayout({ children }: { children: React.ReactNode }) {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/sign-in");
+
+  // Pending users get a minimal shell without the sidebar.
+  if (viewer.role === "pending") {
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <PortalTopbar viewer={toViewerChip(viewer)} badges={{}} />
+        <main className="flex-1">{children}</main>
+      </div>
+    );
+  }
+
+  const badges: PortalBadges = await getPortalBadges(viewer);
+
+  return (
+    <div className="flex min-h-dvh">
+      <aside className="bg-sidebar sticky top-0 hidden h-dvh w-64 shrink-0 border-r lg:block">
+        <PortalSidebar role={viewer.role} badges={badges} />
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PortalTopbar viewer={toViewerChip(viewer)} badges={badges} />
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8 2xl:px-14">
+          <div className="mx-auto w-full max-w-[1680px]">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}

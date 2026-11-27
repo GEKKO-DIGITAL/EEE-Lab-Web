@@ -1,0 +1,52 @@
+---
+description: UI design system. Tokens, fonts, full-width layout, EEE motifs, loading states, themes, accessibility
+globs: apps/web/src/**/*.tsx,apps/web/src/**/*.css
+alwaysApply: false
+---
+
+# UI design system
+
+Goal: professional, snappy, a little instrument-panel. Subtle EEE vibe, never gimmicky.
+
+## Building blocks
+
+- Primitives: shadcn/ui in `components/ui` (Radix). Do not fork them for one-off looks; compose.
+- Icons: Lucide only (`components/icons` maps stored icon names).
+- EEE motifs in `components/eee`: `Waveform`, `CircuitGrid`, `TraceDivider`, `MultimeterStat`, `ScopePanel`, `ProfileIcon`, `Logo`. Reuse before inventing.
+- Animated layer: `components/astryx` (see `motion-astryx.mdc`).
+- Lists/cards/skeletons: `components/cards`, `components/shared`. Match existing spacing.
+
+## Tokens, never raw colours
+
+- Use semantic tokens from `styles/tokens.css` (`bg-background`, `text-muted-foreground`, `border`, `bg-card`, `text-primary`, `text-copper`, `text-trace`, `bg-surface`). No hex, no `bg-blue-500`.
+- Light and dark must both be eye-friendly (soft contrast, no pure black/white). Check both before finishing.
+- Radius via `rounded-lg/xl/2xl` tokens. Use `.press` on buttons, `.glass` for sticky bars.
+
+## People are never photos
+
+- Show every student, alumnus, teacher, staff member and account with `ProfileIcon` (`components/eee/profile-icon.tsx`). No `<Image>`/`<img>`/avatar photos of people, no uploaded or provider (Google) pictures, no stock faces.
+- The hue encodes the kind: student blue, alumni teal, teacher copper, staff green, admin violet, super admin rose, master admin gold, pending slate (`--role-*` tokens). Pass `kind` from the person `type` or account `role` (`profileKindOf`). New kinds need a token pair (light + dark) and a `data-kind` rule in `globals.css`.
+- Use `fill` for cards/headers, `size` for chips. Add `title` only when the kind is not stated in nearby text.
+
+## Type
+
+- Display/headings: **Space Grotesk** (`font-display`, applied to `h1-h3` globally). Body: Geist. Numbers, IDs, years, labels: **JetBrains Mono** via `.num`.
+- Section labels use `.eyebrow` (renders as `// LABEL`). Do not hand-roll uppercase tracking spans.
+- Copy has a light engineer's voice ("currently researching", "Δφ 120°", "Live · 3-phase"), plain, no hype, no emojis.
+
+## Layout: edge to edge on big screens
+
+- Page width comes from `Container` (`max-w-[1800px]`, padding `px-4 sm:px-6 lg:px-10 2xl:px-16`). The header, footer and portal use the same measure. Do not add `max-w-7xl mx-auto` wrappers inside pages.
+- Constrain **text**, not pages: prose `max-w-2xl/3xl`, forms `max-w-xl`. Grids grow columns: cards `sm:2 lg:3 2xl:4`, people `3 → 4 → xl:5 → 2xl:6`.
+- Verify at 360, 768, 1280, 1920 and 2560 px.
+
+## States (mandatory for every data view)
+
+- Loading: skeleton that matches the final layout (`components/shared/skeletons.tsx`), via `loading.tsx` or `<Suspense fallback>`. No spinners for page content.
+- Empty: `EmptyState` with a next action. Error: friendly message (see `security-and-errors.mdc`).
+- Lists: cursor pagination with `PagedList` / `LoadMore` (TanStack Query infinite). Filters live in the URL via `nuqs`. Never fetch "all".
+
+## Accessibility
+
+- Visible focus ring, labels on inputs, one `h1` per page, heading levels in order (footer group labels are `<p>`, not headings), `aria-label` on icon-only buttons, 4.5:1 contrast. Decorative visuals get `aria-hidden`.
+- Respect `prefers-reduced-motion` (global CSS + `MotionConfig`).

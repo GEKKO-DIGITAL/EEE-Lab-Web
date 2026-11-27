@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+
+import { NewsCard } from "@/components/cards/news-card";
+import { Container, PageHeader } from "@/components/shared/page-header";
+import { NewsBrowser } from "@/features/news/components/news-browser";
+import { listNews, listPinnedNews } from "@/features/news/news.repo";
+
+export const metadata: Metadata = {
+  title: "News & notices",
+  description: "Announcements, notices and stories from the department.",
+};
+export const revalidate = 300;
+
+export default async function NewsPage() {
+  const [pinned, initialPage] = await Promise.all([
+    listPinnedNews(null, 2),
+    listNews({ role: null, limit: 12 }),
+  ]);
+  return (
+    <Container className="flex flex-col gap-8 py-10 sm:py-14">
+      <PageHeader
+        eyebrow="Updates"
+        title="News & notices"
+        description="Announcements, notices and stories from the department. Members see additional notices in their portal."
+      />
+      {pinned.length > 0 ? (
+        <section aria-label="Pinned" className="grid gap-4 lg:grid-cols-2">
+          {pinned.map((n) => (
+            <NewsCard key={n.id} item={n} />
+          ))}
+        </section>
+      ) : null}
+      <NewsBrowser initialPage={initialPage} />
+    </Container>
+  );
+}

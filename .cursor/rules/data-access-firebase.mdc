@@ -1,0 +1,45 @@
+---
+description: Firebase data access rules. Admin SDK only, repo pattern, Zod schemas, Firestore modelling
+globs: apps/web/src/**/*.ts,apps/web/src/**/*.tsx,apps/functions/src/**/*.ts,firebase/**
+alwaysApply: false
+---
+
+# Data access: Admin SDK only
+
+## The rule
+
+- CRUD happens **only on the server** (Server Components, Server Actions, Route Handlers, scripts, Cloud Functions) through `firebase-admin`.
+- Never import `firebase/firestore` or `firebase/storage` anywhere. The only client Firebase import allowed is `firebase/auth` (sign-in and ID token), in `lib/firebase/client.ts` and `features/auth/**`.
+- `firebase/firestore.rules` and `storage.rules` stay **deny-all**. CI fails on `allow ... if true`.
+- Client components never receive Firestore data directly: they call a Server Action or a `/api/*` list route that returns `ActionResult` / `{ ok, data: { items, nextCursor } }`.
+
+## Repo pattern (per feature)
+
+`features/<name>/<name>.repo.ts` is the only place that touches `Db`. It exports typed functions and returns DTOs.
+
+```ts
+// good: goes through the Db abstraction (works for memory + firestore)
+const c = db.collection<Paper>(COLLECTIONS.papers);
+const rows = await c.query({ where: [["status", "==", "published"]], orderBy: [["year", "desc"]], limit });
+
+// bad: raw SDK or client SDK in feature code
+import { getFirestore } from "firebase/firestore";
+```
+
+- Use `COLLECTIONS` from `@eee/schemas`; never hard-code collection names.
+- Validate every input with the Zod schema from `@eee/schemas` **on the server** (client validation is only UX).
+- Writes that must be atomic use `db.transaction` / `db.batch`. Set `createdAt`/`updatedAt` as ISO strings via `db.now()`.
+- After a write: `revalidateTag(...)` for the affected public cache, `writeAudit(...)` for admin mutations, and keep the `searchDocs` projection in step (`@eee/search`).
+
+## Modelling
+
+- Denormalise for read patterns (embedded `{ personId, name, slug }` refs). Cloud Functions fan out renames.
+- Stable human slugs for URLs. Doc ids are internal only.
+- Single tenant (`tenantId: "eee"`) but keep the field on every document.
+- Every new query needs a matching entry in `firebase/firestore.indexes.json`.
+- Long text fields get index exemptions; do not index bodies.
+
+## Scripts and functions
+
+- Scripts (`apps/web/scripts`) and Functions use Admin SDK with ADC/service account, never a browser SDK.
+- Functions must be idempotent (triggers can retry). Use `docOf`, `commitInChunks`, `bumpStat`.

@@ -1,0 +1,38 @@
+---
+description: Project map, commands, boundaries and definition of done for the EEE platform
+alwaysApply: true
+---
+
+# EEE platform: read this first
+
+Public site + member portal + admin CMS for a Department of Electrical & Electronic Engineering.
+Stack follows `GEKKO DIGITAL TECHSTACK.pdf`; what we actually use is listed in the root `README.md`.
+
+## Layout
+
+- `apps/web`: Next.js 15 App Router (RSC first). `src/app` routes, `src/features/<domain>` code, `src/lib` infra, `src/components` UI.
+- `apps/functions`: Cloud Functions (triggers + schedules), esbuild bundle, Node 22.
+- `packages/schemas` (Zod, the single source of truth) · `rbac` · `search` · `config` (site copy, nav).
+- `firebase/`: deny-all rules, indexes, emulator config. `docs/adr/`: decisions. `.cursor/rules/`: you are here.
+
+## Hard boundaries (never cross)
+
+- **Do not read from, copy from, import from, or imitate `samples/`.** It is out of scope. Write original dummy content.
+- **Do not edit `.cursor/plans/*`** (approved plans are read-only).
+- **No client-side Firestore/Storage.** All CRUD runs on the server via the Admin SDK (see `data-access-firebase.mdc`).
+- Never show uids, doc ids, tokens, stack traces or developer errors in UI or toasts (see `security-and-errors.mdc`).
+- Never commit `.env*` (except `.env.example`) or service-account JSON.
+
+## Commands (run from repo root, pnpm only)
+
+`pnpm dev` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm test:e2e` · `pnpm format` · `pnpm build` ·
+`pnpm seed -- --dry-run` · `pnpm emulators` · `pnpm bootstrap:masteradmin` ·
+`pnpm scaffold:feature <plural-name>` (new modules: always use it, see `feature-module.mdc`).
+
+## Definition of done
+
+1. `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` all pass (CI runs exactly this, plus build and e2e).
+2. New behaviour has a test (unit for pure logic, Playwright for a user flow).
+3. Loading, empty, error and mobile + wide-desktop states exist for every new screen; light and dark both look right.
+4. README / ADR updated when you change architecture, env vars, roles, collections or scripts.
+5. Conventional commit message with a scope from `commitlint.config.mjs` (`feat(web): ...`).

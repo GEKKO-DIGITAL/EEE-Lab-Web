@@ -1,0 +1,74 @@
+import { buildPersonTokens, normalize, normalizeId } from "@eee/search";
+import type { Person, PersonAdminInput } from "@eee/schemas";
+
+import { newId, slugWithSuffix } from "@/lib/ids";
+
+/** Fields derived from names and ids. Re-run whenever names change. */
+export function derivePersonFields(p: Pick<Person, "firstName" | "lastName" | "studentId"> & { publicEmail?: string | null }) {
+  const fullName = `${p.firstName} ${p.lastName}`.replace(/\s+/g, " ").trim();
+  const firstNameLower = normalize(p.firstName);
+  const lastNameLower = normalize(p.lastName);
+  return {
+    fullName,
+    firstNameLower,
+    lastNameLower,
+    fullNameLower: normalize(fullName),
+    sortName: `${lastNameLower} ${firstNameLower}`.trim(),
+    studentIdNorm: p.studentId ? normalizeId(p.studentId) : null,
+    searchTokens: buildPersonTokens({
+      firstName: p.firstName,
+      lastName: p.lastName,
+      studentId: p.studentId ?? null,
+      email: p.publicEmail ?? null,
+    }),
+  };
+}
+
+const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+
+/** Build a complete Person document from an admin input payload. */
+export function buildPersonDoc(
+  input: PersonAdminInput,
+  ctx: { now: string; by: string | null; researchAreaNames: string[]; id?: string; existing?: Person },
+): Person {
+  const id = ctx.id ?? ctx.existing?.id ?? newId();
+  const studentId = blank(input.studentId);
+  const derived = derivePersonFields({
+    firstName: input.firstName,
+    lastName: input.lastName,
+    studentId,
+    publicEmail: blank(input.publicEmail),
+  });
+  return {
+    id,
+    tenantId: ctx.existing?.tenantId ?? "eee",
+    createdAt: ctx.existing?.createdAt ?? ctx.now,
+    updatedAt: ctx.now,
+    createdBy: ctx.existing?.createdBy ?? ctx.by,
+    slug: ctx.existing?.slug ?? slugWithSuffix(derived.fullName),
+    type: input.type,
+    firstName: input.firstName.trim(),
+    lastName: input.lastName.trim(),
+    ...derived,
+    studentId,
+    batch: blank(input.batch),
+    session: blank(input.session),
+    graduationYear: input.graduationYear ?? null,
+    designation: blank(input.designation),
+    currentPosition: blank(input.currentPosition),
+    currentOrganization: blank(input.currentOrganization),
+    researchAreaIds: input.researchAreaIds,
+    researchAreaNames: ctx.researchAreaNames,
+    interests: input.interests,
+    headline: blank(input.headline),
+    bio: blank(input.bio),
+    photoPath: ctx.existing?.photoPath ?? null,
+    links: ctx.existing?.links ?? {},
+    publicEmail: blank(input.publicEmail),
+    paperCount: ctx.existing?.paperCount ?? 0,
+    projectCount: ctx.existing?.projectCount ?? 0,
+    visibility: input.visibility,
+    userUid: ctx.existing?.userUid ?? null,
+    rank: input.rank,
+  };
+}

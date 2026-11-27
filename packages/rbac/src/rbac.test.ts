@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  assignableRoles,
+  atLeast,
+  can,
+  decideRoute,
+  homeFor,
+  outranks,
+  permissionsOf,
+} from "./index";
+
+describe("roles", () => {
+  it("orders privilege levels", () => {
+    expect(atLeast("admin", "teacher")).toBe(true);
+    expect(atLeast("teacher", "admin")).toBe(false);
+    expect(atLeast("alumni", "student")).toBe(true);
+    expect(atLeast(null, "pending")).toBe(false);
+  });
+
+  it("limits who can assign what", () => {
+    expect(assignableRoles("admin")).toEqual(["student", "alumni", "teacher"]);
+    expect(assignableRoles("superadmin")).toContain("admin");
+    expect(assignableRoles("superadmin")).not.toContain("superadmin");
+    expect(assignableRoles("teacher")).toEqual([]);
+  });
+
+  it("outranks strictly, except masteradmin", () => {
+    expect(outranks("admin", "admin")).toBe(false);
+    expect(outranks("superadmin", "admin")).toBe(true);
+    expect(outranks("masteradmin", "masteradmin")).toBe(true);
+  });
+});
+
+describe("permissions", () => {
+  it("branches student vs alumni", () => {
+    expect(can("student", "projects:submit")).toBe(true);
+    expect(can("alumni", "projects:submit")).toBe(false);
+    expect(can("alumni", "opportunities:post")).toBe(true);
+    expect(can("student", "opportunities:post")).toBe(false);
+    expect(can("student", "news:view-alumni")).toBe(false);
+    expect(can("alumni", "news:view-students")).toBe(false);
+  });
+
+  it("reserves destructive permissions for masteradmin", () => {
+    expect(can("superadmin", "data:hard-delete")).toBe(false);
+    expect(can("masteradmin", "data:hard-delete")).toBe(true);
+    expect(can("superadmin", "accounts:grant-superadmin")).toBe(false);
+  });
+
+  it("gives pending nothing", () => {
+    expect(permissionsOf("pending")).toEqual([]);
+  });
+});
+
+describe("route policy", () => {
+  it("resolves decisions", () => {
+    expect(decideRoute("/people", null)).toBe("public");
+    expect(decideRoute("/portal", null)).toBe("sign-in");
+    expect(decideRoute("/portal", "pending")).toBe("pending");
+    expect(decideRoute("/portal/pending", "pending")).toBe("allow");
+    expect(decideRoute("/portal/admin", "teacher")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/settings", "admin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/settings/", "superadmin")).toBe("allow");
+    expect(decideRoute("/portal/admin/system/export", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/system/export", "masteradmin")).toBe("allow");
+  });
+
+  it("routes users home by role", () => {
+    expect(homeFor("pending")).toBe("/portal/pending");
+    expect(homeFor("student")).toBe("/portal");
+    expect(homeFor("admin")).toBe("/portal/admin");
+  });
+});

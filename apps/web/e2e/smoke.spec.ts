@@ -1,0 +1,197 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function demoSignIn(page: Page, role: string) {
+  const res = await page.request.post("/api/auth/demo", { data: { role } });
+  expect(res.ok()).toBeTruthy();
+}
+
+test.describe("public site", () => {
+  test("landing page renders key sections", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /research areas|one department/i }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /all faculty/i })).toBeVisible();
+    // No internal identifiers leak into the page.
+    const html = await page.content();
+    expect(html).not.toMatch(/demo-(student|admin|teacher)/);
+  });
+
+  test("landing runs edge to edge on wide screens and shows the animated layer", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("/");
+    const header = await page.locator("header > div").first().boundingBox();
+    expect(header?.width ?? 0).toBeGreaterThan(1700);
+    await expect(page.getByText(/currently researching/i)).toBeVisible();
+    // Scroll reveals settle: the research grid becomes visible once scrolled to.
+    await page.getByRole("heading", { name: /one department/i }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("heading", { name: /one department/i })).toBeVisible();
+  });
+
+  test("people directory searches by name and paginates", async ({ page }) => {
+    await page.goto("/people/students");
+    await expect(page.getByRole("heading", { name: "Students" })).toBeVisible();
+    const cards = page
+      .locator("main a[href^='/people/']")
+      .filter({ hasNot: page.getByRole("navigation") });
+    await expect(cards.first()).toBeVisible();
+    await page.getByRole("searchbox").fill("sadia");
+    await expect(page).toHaveURL(/q=sadia/);
+    await expect(page.getByText(/Sadia/).first()).toBeVisible();
+    await expect(page.getByText(/no one matches/i)).toHaveCount(0);
+  });
+
+  test("people are role-coloured profile icons, never photos", async ({ page }) => {
+    const colorOf = async (kind: string) =>
+      page
+        .locator(`main [data-kind="${kind}"]`)
+        .first()
+        .evaluate((el) => getComputedStyle(el).color);
+
+    await page.goto("/people/students");
+    await expect(page.locator('main [data-kind="student"]').first()).toBeVisible();
+    await expect(page.locator("main img")).toHaveCount(0);
+    const student = await colorOf("student");
+
+    await page.goto("/people/teachers");
+    await expect(page.locator('main [data-kind="teacher"]').first()).toBeVisible();
+    await expect(page.locator("main img")).toHaveCount(0);
+    const teacher = await colorOf("teacher");
+
+    await page.goto("/people/alumni");
+    await expect(page.locator('main [data-kind="alumni"]').first()).toBeVisible();
+    const alumni = await colorOf("alumni");
+
+    expect(new Set([student, teacher, alumni]).size).toBe(3);
+  });
+
+  test("unknown routes show the friendly 404", async ({ page }) => {
+    const res = await page.goto("/this/does/not/exist");
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: /couldn't find that page/i })).toBeVisible();
+  });
+});
+
+test.describe("auth + RBAC", () => {
+  test("anonymous users are redirected from the portal", async ({ page }) => {
+    await page.goto("/portal");
+    await expect(page).toHaveURL(/\/sign-in/);
+  });
+
+  test("student lands on the dashboard and cannot open admin", async ({ page }) => {
+    await demoSignIn(page, "student");
+    await page.goto("/portal");
+    await expect(
+      page.getByRole("heading", { name: /good (morning|afternoon|evening)/i }),
+    ).toBeVisible();
+    const res = await page.goto("/portal/admin");
+    expect(res?.status()).toBe(403);
+    await expect(page.getByRole("heading", { name: /don't have access/i })).toBeVisible();
+  });
+
+  test("admin sees the admin overview with queue badges", async ({ page }) => {
+    await demoSignIn(page, "admin");
+    await page.goto("/portal/admin");
+    await expect(page.getByRole("heading", { name: "Admin overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /registration requests/i })).toBeVisible();
+    // Sidebar on desktop, "Review all" on mobile — either way the queue is one tap away.
+    await expect(page.locator('main a[href^="/portal/admin/registrations"]').first()).toBeVisible();
+  });
+
+  test("pending applicants are held on the pending screen", async ({ page }) => {
+    await demoSignIn(page, "pending");
+    await page.goto("/portal/events");
+    await expect(page).toHaveURL(/\/portal\/pending/);
+    await expect(
+      page.getByRole("heading", { name: /being reviewed|one more step/i }),
+    ).toBeVisible();
+  });
+
+  test("teacher is refused by admin APIs, not just admin pages", async ({ page }) => {
+    await demoSignIn(page, "teacher");
+    for (const path of [
+      "/api/admin/accounts",
+      "/api/admin/registrations",
+      "/api/admin/export?collection=people",
+    ]) {
+      const res = await page.request.get(path);
+      expect(res.status(), path).toBe(403);
+      const body = (await res.json()) as { ok: boolean; error?: { description?: string } };
+      expect(body.ok).toBe(false);
+      // Error payloads carry friendly copy only — no stack traces or internals.
+      expect(JSON.stringify(body)).not.toMatch(/at .*\.ts|node_modules|Error:/);
+    }
+  });
+});
+
+test.describe("contact", () => {
+  test("visitor can send a message and sees a calm confirmation", async ({ page }) => {
+    await page.goto("/contact");
+    await page.getByLabel(/your name/i).fill("Playwright Visitor");
+    await page.getByLabel(/^email/i).fill("visitor@example.com");
+    await page.getByLabel(/^subject/i).fill("Smoke test enquiry");
+    await page
+      .getByLabel(/^message/i)
+      .fill("Checking that the contact form reaches the inbox end-to-end.");
+    await page.getByRole("button", { name: /send/i }).click();
+    await expect(page.getByRole("heading", { name: /message sent/i })).toBeVisible();
+  });
+});
+
+test.describe("admin CMS", () => {
+  test("admin approves a registration and the new profile is searchable", async ({ page }) => {
+    await demoSignIn(page, "admin");
+    await page.goto("/portal/admin/registrations");
+    await expect(page.getByRole("heading", { name: /registration/i }).first()).toBeVisible();
+    const first = page.getByRole("button", { name: /^approve/i }).first();
+    await expect(first).toBeVisible();
+    await first.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: /^approve/i }).click();
+    await expect(page.getByText(/approved as/i).first()).toBeVisible();
+    // Nothing rendered to the admin exposes account UIDs or tokens.
+    const visible = await page.locator("body").innerText();
+    expect(visible).not.toMatch(/pending-\d|demo-admin|eyJ[A-Za-z0-9_-]{20,}/);
+  });
+
+  test("superadmin creates a staff invite and the link is shown once", async ({ page }) => {
+    await demoSignIn(page, "superadmin");
+    await page.goto("/portal/admin/invites");
+    await page.getByRole("button", { name: /new invite/i }).click();
+    const dialog = page.getByRole("dialog");
+    const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@university.edu`;
+    await dialog.getByLabel(/email/i).fill(email);
+    await dialog.getByRole("button", { name: /create invite/i }).click();
+    await expect(page.getByRole("heading", { name: /invite ready/i })).toBeVisible();
+    await expect(page.getByText(/\/invite\//)).toBeVisible();
+    await page.getByRole("button", { name: /done/i }).click();
+    await expect(page.getByRole("cell", { name: email })).toBeVisible();
+    // Once dismissed the raw token is gone from the page.
+    expect(await page.content()).not.toMatch(/\/invite\/[A-Za-z0-9_-]{16,}/);
+  });
+
+  test("superadmin edits site settings and the public hero updates", async ({ page }) => {
+    await demoSignIn(page, "superadmin");
+    await page.goto("/portal/admin/settings");
+    const stamp = `Smoke ${Date.now()}`;
+    await page.getByLabel(/^headline/i).fill(stamp);
+    await page.getByRole("button", { name: /save settings/i }).click();
+    await expect(page.getByText(/saved/i).first()).toBeVisible();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(stamp);
+  });
+
+  test("masteradmin export streams CSV with internal fields stripped", async ({ page }) => {
+    await demoSignIn(page, "masteradmin");
+    const res = await page.request.get("/api/admin/export?collection=accounts&format=csv");
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("text/csv");
+    const header = (await res.text()).split("\n")[0] ?? "";
+    expect(header).toContain("email");
+    expect(header).not.toMatch(/sessionVersion|providers|photoURL/);
+  });
+});

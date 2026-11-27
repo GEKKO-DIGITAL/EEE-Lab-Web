@@ -1,0 +1,84 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import type { SignUpInput } from "@eee/schemas";
+
+import { exchangeIdToken, friendlyAuthError } from "@/features/auth/client";
+
+type Mode = "sign-in" | "sign-up";
+
+/**
+ * Wraps the Firebase client SDK flows (email/password + Google) and the
+ * ID-token → session exchange. All errors are translated to user-facing copy.
+ */
+export function useFirebaseAuth(mode: Mode, opts: { invite?: string } = {}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<null | "email" | "google">(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const finish = useCallback(
+    async (idToken: string, signUp?: SignUpInput) => {
+      const result = await exchangeIdToken(idToken, signUp, opts.invite);
+      if (!result.ok) {
+        setError(result.error.description);
+        return;
+      }
+      router.replace(result.data.redirectTo);
+      router.refresh();
+    },
+    [router, opts.invite],
+  );
+
+  const withEmail = useCallback(
+    async (
+      email: string,
+      password: string,
+      signUp?: SignUpInput,
+      options: { mode?: Mode; displayName?: string } = {},
+    ) => {
+      const effective = options.mode ?? mode;
+      setBusy("email");
+      setError(null);
+      try {
+        const { getFirebaseAuth } = await import("@/lib/firebase/client");
+        const { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } =
+          await import("firebase/auth");
+        const auth = getFirebaseAuth();
+        const cred =
+          effective === "sign-up"
+            ? await createUserWithEmailAndPassword(auth, email, password)
+            : await signInWithEmailAndPassword(auth, email, password);
+        const displayName = options.displayName ?? signUp?.displayName;
+        if (effective === "sign-up" && displayName) await updateProfile(cred.user, { displayName });
+        await finish(await cred.user.getIdToken(true), signUp);
+      } catch (e) {
+        setError(friendlyAuthError((e as { code?: string })?.code));
+      } finally {
+        setBusy(null);
+      }
+    },
+    [finish, mode],
+  );
+
+  const withGoogle = useCallback(
+    async (signUp?: SignUpInput) => {
+      setBusy("google");
+      setError(null);
+      try {
+        const { getFirebaseAuth, googleProvider } = await import("@/lib/firebase/client");
+        const { signInWithPopup } = await import("firebase/auth");
+        const cred = await signInWithPopup(getFirebaseAuth(), googleProvider);
+        await finish(await cred.user.getIdToken(true), signUp);
+      } catch (e) {
+        setError(friendlyAuthError((e as { code?: string })?.code));
+      } finally {
+        setBusy(null);
+      }
+    },
+    [finish],
+  );
+
+  return { busy, error, setError, withEmail, withGoogle };
+}

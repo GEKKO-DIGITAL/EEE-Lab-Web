@@ -1,0 +1,68 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ExternalLink, Trash2 } from "lucide-react";
+
+import { can } from "@eee/rbac";
+
+import { ConfirmAction } from "@/components/admin/confirm-action";
+import { PortalPageHeader } from "@/components/shared/portal-page";
+import { Button } from "@/components/ui/button";
+import { getUserByUid } from "@/features/auth/users.repo";
+import { deletePersonAction } from "@/features/people/admin-actions";
+import { PersonForm } from "@/features/people/components/person-form";
+import { PrivateContactForm } from "@/features/people/components/private-contact-form";
+import { getPersonById, getPrivateContact } from "@/features/people/people.repo";
+import { listResearchAreas } from "@/features/research/research.repo";
+import { requirePermission } from "@/lib/auth/guards";
+
+export const metadata: Metadata = { title: "Edit person" };
+
+export default async function EditPersonPage({ params }: { params: Promise<{ id: string }> }) {
+  const viewer = await requirePermission("people:edit");
+  const { id } = await params;
+  const person = await getPersonById(id);
+  if (!person) notFound();
+  const canPrivate = can(viewer.role, "directory:view-private-contact");
+  const [areas, contact, account] = await Promise.all([
+    listResearchAreas(),
+    canPrivate ? getPrivateContact(id) : null,
+    person.userUid ? getUserByUid(person.userUid) : null,
+  ]);
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <PortalPageHeader
+        title={person.fullName}
+        description={
+          account
+            ? `Linked to account ${account.email}`
+            : "Not linked to an account yet. Linking happens when a member is approved or from Accounts."
+        }
+        action={
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/people/${person.slug}`} target="_blank">
+                <ExternalLink className="size-4" /> Public profile
+              </Link>
+            </Button>
+            {can(viewer.role, "people:delete") ? (
+              <ConfirmAction
+                action={() => deletePersonAction({ id: person.id })}
+                title={`Delete ${person.fullName}?`}
+                description="This removes the directory profile and unlinks any account. Papers and projects that credit this person must be reassigned first."
+                confirmLabel="Delete profile"
+                successMessage="Profile deleted"
+                variant="destructive"
+              >
+                <Trash2 className="size-4" /> Delete
+              </ConfirmAction>
+            ) : null}
+          </div>
+        }
+      />
+      <PersonForm person={person} areas={areas} backHref="/portal/admin/people" />
+      {canPrivate ? <PrivateContactForm personId={person.id} contact={contact} /> : null}
+    </div>
+  );
+}

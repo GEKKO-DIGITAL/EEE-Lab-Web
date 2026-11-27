@@ -1,0 +1,152 @@
+/*
+ * EEE Platform design tokens.
+ *
+ * Light: "Daylight Lab"  - cool paper, volt blue actions, copper accent.
+ * Dark:  "Oscilloscope"  - deep navy, soft blue actions, cyan trace.
+ *
+ * Every colour below passes WCAG AA against the surface it is designed for.
+ * Semantic names follow shadcn/ui so primitives work untouched.
+ */
+
+:root {
+  --radius: 0.625rem;
+
+  --background: #f6f7fb;
+  --foreground: #0e1424;
+
+  --surface: #ffffff;
+  --surface-2: #eef1f7;
+
+  --card: #ffffff;
+  --card-foreground: #0e1424;
+  --popover: #ffffff;
+  --popover-foreground: #0e1424;
+
+  --primary: #1a56db;
+  --primary-foreground: #ffffff;
+
+  --secondary: #eef1f7;
+  --secondary-foreground: #1b2340;
+
+  --muted: #eef1f7;
+  --muted-foreground: #5a6482;
+
+  --accent: #e8eefb;
+  --accent-foreground: #163f9e;
+
+  --copper: #b8632b;
+  --copper-foreground: #ffffff;
+
+  --trace: #0891b2;
+
+  --success: #15803d;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --info: #1d4ed8;
+  --info-foreground: #ffffff;
+
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+
+  --border: #dee3ee;
+  --input: #d5dbe8;
+  --ring: #1a56db;
+
+  /* Profile icon hues, one per kind of user. Tuned for 4.5:1 on their own 14% tint. */
+  --role-student: #1a56db;
+  --role-alumni: #0e7490;
+  --role-teacher: #b8632b;
+  --role-staff: #15803d;
+  --role-admin: #7c3aed;
+  --role-superadmin: #be185d;
+  --role-masteradmin: #a16207;
+  --role-pending: #64748b;
+
+  --chart-1: #1a56db;
+  --chart-2: #0891b2;
+  --chart-3: #b8632b;
+  --chart-4: #7c3aed;
+  --chart-5: #15803d;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0e1424;
+  --sidebar-primary: #1a56db;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef1f7;
+  --sidebar-accent-foreground: #0e1424;
+  --sidebar-border: #dee3ee;
+  --sidebar-ring: #1a56db;
+
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0a0f1e;
+  --foreground: #e8ecf8;
+
+  --surface: #111834;
+  --surface-2: #182042;
+
+  --card: #111834;
+  --card-foreground: #e8ecf8;
+  --popover: #111834;
+  --popover-foreground: #e8ecf8;
+
+  --primary: #7aa7ff;
+  --primary-foreground: #061033;
+
+  --secondary: #182042;
+  --secondary-foreground: #e8ecf8;
+
+  --muted: #182042;
+  --muted-foreground: #9aa6c8;
+
+  --accent: #1a2a5c;
+  --accent-foreground: #c7d7ff;
+
+  --copper: #e39a66;
+  --copper-foreground: #1b0d04;
+
+  --trace: #22d3ee;
+
+  --success: #4ade80;
+  --success-foreground: #04200f;
+  --warning: #fbbf24;
+  --warning-foreground: #2a1a00;
+  --info: #93b4ff;
+  --info-foreground: #061033;
+
+  --destructive: #f87171;
+  --destructive-foreground: #2a0606;
+
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #7aa7ff;
+
+  --role-student: #7aa7ff;
+  --role-alumni: #22d3ee;
+  --role-teacher: #e39a66;
+  --role-staff: #4ade80;
+  --role-admin: #c084fc;
+  --role-superadmin: #f472b6;
+  --role-masteradmin: #fbbf24;
+  --role-pending: #94a3b8;
+
+  --chart-1: #7aa7ff;
+  --chart-2: #22d3ee;
+  --chart-3: #e39a66;
+  --chart-4: #c084fc;
+  --chart-5: #4ade80;
+
+  --sidebar: #0d1328;
+  --sidebar-foreground: #e8ecf8;
+  --sidebar-primary: #7aa7ff;
+  --sidebar-primary-foreground: #061033;
+  --sidebar-accent: #182042;
+  --sidebar-accent-foreground: #e8ecf8;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #7aa7ff;
+
+  color-scheme: dark;
+}

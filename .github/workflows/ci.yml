@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SKIP_ENV_VALIDATION: "1"
+  DATA_SOURCE: memory
+  AUTH_MODE: demo
+  NEXT_PUBLIC_AUTH_MODE: demo
+  SESSION_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  verify:
+    name: Lint · Typecheck · Unit tests · Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Upload Next build (for e2e)
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-build
+          path: apps/web/.next
+          retention-days: 1
+          if-no-files-found: error
+
+  e2e:
+    name: Playwright smoke
+    runs-on: ubuntu-latest
+    needs: verify
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: next-build
+          path: apps/web/.next
+      - run: pnpm --filter @eee/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+
+  rules:
+    name: Firebase rules & indexes syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node -e "JSON.parse(require('fs').readFileSync('firebase/firestore.indexes.json','utf8')); JSON.parse(require('fs').readFileSync('firebase/firebase.json','utf8')); console.log('json ok')"
+      - name: Rules must stay deny-all
+        run: |
+          for f in firebase/firestore.rules firebase/storage.rules; do
+            if grep -Eq "allow (read|write|get|list|create|update|delete)[^;]*if +true" "$f"; then
+              echo "::error file=$f::permissive rule found; all access must go through the Admin SDK"; exit 1
+            fi
+          done
+          echo "rules ok"

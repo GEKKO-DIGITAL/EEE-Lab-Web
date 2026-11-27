@@ -1,0 +1,160 @@
+"use server";
+
+import { revalidatePath, revalidateTag } from "next/cache";
+import { z } from "zod";
+
+import { personToSearchDoc } from "@eee/search";
+import { personAdminInput, personPrivateContactSchema } from "@eee/schemas";
+
+import { writeAudit } from "@/features/audit/audit.repo";
+import { getUserByUid, updateUser } from "@/features/auth/users.repo";
+import { fanOutPersonRename } from "@/features/people/fanout";
+import {
+  deletePerson,
+  getPersonById,
+  getPersonByStudentId,
+  getPrivateContact,
+  savePerson,
+  setPrivateContact,
+} from "@/features/people/people.repo";
+import { getResearchAreasByIds } from "@/features/research/research.repo";
+import { upsertSearchDoc } from "@/features/search/search.repo";
+import { CACHE_TAGS } from "@/features/site/site.repo";
+import { requirePermission, requestMeta } from "@/lib/auth/guards";
+import { buildPersonDoc } from "@/lib/domain/person";
+import { AppError, blocked } from "@/lib/errors/app-error";
+import { safeAction } from "@/lib/errors/action-result";
+
+const saveInput = z.object({ id: z.string().min(1).optional(), data: personAdminInput });
+
+function invalidate(slug?: string) {
+  revalidateTag(CACHE_TAGS.people);
+  revalidateTag(CACHE_TAGS.stats);
+  revalidatePath("/portal/admin/people");
+  if (slug) revalidatePath(`/people/${slug}`);
+}
+
+export async function savePersonAction(raw: unknown) {
+  return safeAction("people.save", async () => {
+    const input = saveInput.parse(raw);
+    const actor = await requirePermission(input.id ? "people:edit" : "people:create");
+    const existing = input.id ? await getPersonById(input.id) : undefined;
+    if (input.id && !existing) throw new AppError("not-found", "Profile");
+    const now = new Date().toISOString();
+
+    const areas = await getResearchAreasByIds(input.data.researchAreaIds);
+    const person = buildPersonDoc(input.data, {
+      now,
+      by: actor.uid,
+      researchAreaNames: areas.map((a) => a.name),
+      existing: existing ?? undefined,
+    });
+
+    if (person.studentIdNorm) {
+      const clash = await getPersonByStudentId(person.studentIdNorm);
+      if (clash && clash.id !== person.id)
+        throw new AppError("validation", undefined, {
+          fieldErrors: { studentId: `Already used by ${clash.fullName}` },
+        });
+    }
+
+    await savePerson(person);
+    await upsertSearchDoc(personToSearchDoc(person, now));
+    if (existing && existing.fullName !== person.fullName) await fanOutPersonRename(person);
+
+    await writeAudit({
+      actor,
+      action: existing ? "person.update" : "person.create",
+      targetType: "person",
+      targetId: person.id,
+      targetLabel: person.fullName,
+      diff: existing ? diffOf(existing, person) : null,
+      ...(await requestMeta()),
+    });
+    invalidate(person.slug);
+    if (existing && existing.fullName !== person.fullName) {
+      revalidateTag(CACHE_TAGS.papers);
+      revalidateTag(CACHE_TAGS.events);
+      revalidateTag(CACHE_TAGS.projects);
+      revalidateTag(CACHE_TAGS.achievements);
+      revalidateTag(CACHE_TAGS.research);
+    }
+    return { id: person.id, slug: person.slug };
+  });
+}
+
+export async function savePrivateContactAction(raw: unknown) {
+  return safeAction("people.savePrivateContact", async () => {
+    const actor = await requirePermission("directory:view-private-contact");
+    const { id, data } = z
+      .object({ id: z.string().min(1), data: personPrivateContactSchema })
+      .parse(raw);
+    const person = await getPersonById(id);
+    if (!person) throw new AppError("not-found", "Profile");
+    const clean = Object.fromEntries(
+      Object.entries(data).map(([k, v]) => [
+        k,
+        typeof v === "string" && v.trim() ? v.trim() : null,
+      ]),
+    );
+    await setPrivateContact(id, personPrivateContactSchema.parse(clean));
+    await writeAudit({
+      actor,
+      action: "person.update-private-contact",
+      targetType: "person",
+      targetId: id,
+      targetLabel: person.fullName,
+      ...(await requestMeta()),
+    });
+  });
+}
+
+export async function deletePersonAction(raw: unknown) {
+  return safeAction("people.delete", async () => {
+    const actor = await requirePermission("people:delete");
+    const { id } = z.object({ id: z.string().min(1) }).parse(raw);
+    const person = await getPersonById(id);
+    if (!person) throw new AppError("not-found", "Profile");
+    if (person.paperCount > 0 || person.projectCount > 0)
+      throw blocked(
+        `${person.fullName} is credited on ${person.paperCount} paper(s) and ${person.projectCount} project(s). Set visibility to Hidden instead of deleting.`,
+      );
+    if (person.userUid) {
+      const user = await getUserByUid(person.userUid);
+      if (user) await updateUser(user.uid, { personId: null });
+    }
+    await deletePerson(id);
+    await upsertSearchDoc(null, `person_${id}`);
+    await writeAudit({
+      actor,
+      action: "person.delete",
+      targetType: "person",
+      targetId: id,
+      targetLabel: person.fullName,
+      ...(await requestMeta()),
+    });
+    invalidate(person.slug);
+  });
+}
+
+function diffOf<T extends Record<string, unknown>>(a: T, b: T) {
+  const keys = [
+    "type",
+    "firstName",
+    "lastName",
+    "studentId",
+    "batch",
+    "designation",
+    "visibility",
+    "rank",
+    "graduationYear",
+  ] as const;
+  const out: Record<string, unknown> = {};
+  for (const k of keys) if (a[k] !== b[k]) out[k] = { from: a[k] ?? null, to: b[k] ?? null };
+  return Object.keys(out).length ? out : null;
+}
+
+export async function getPrivateContactForAdmin(personId: string) {
+  await requirePermission("directory:view-private-contact");
+  return getPrivateContact(personId);
+}

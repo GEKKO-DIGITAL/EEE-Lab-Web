@@ -1,0 +1,102 @@
+import { createEnv } from "@t3-oss/env-nextjs";
+import { z } from "zod";
+
+/**
+ * Runtime-validated environment. The app refuses to boot with a bad config.
+ *
+ * DATA_SOURCE
+ *   firestore  - Firebase Admin SDK (production).
+ *   memory     - deterministic in-memory fixtures (local UI dev, previews, tests).
+ * AUTH_MODE
+ *   firebase   - Firebase Auth (email/password + Google) -> app session cookie.
+ *   demo       - dev-only role picker that mints a session for a fixture user.
+ *                Hard-disabled when NODE_ENV=production.
+ */
+export const env = createEnv({
+  server: {
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    DATA_SOURCE: z.enum(["firestore", "memory"]).default("memory"),
+    AUTH_MODE: z.enum(["firebase", "demo"]).default("demo"),
+
+    /** 32+ random bytes, base64. Signs the app session JWT. */
+    SESSION_SECRET: z.string().min(32),
+    SESSION_COOKIE_NAME: z.string().default("eee_session"),
+    SESSION_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(14).default(5),
+
+    /** Service account JSON (base64) OR rely on GOOGLE_APPLICATION_CREDENTIALS / ADC. */
+    FIREBASE_SERVICE_ACCOUNT_BASE64: z.string().optional(),
+    FIREBASE_PROJECT_ID: z.string().optional(),
+    FIREBASE_STORAGE_BUCKET: z.string().optional(),
+    FIRESTORE_EMULATOR_HOST: z.string().optional(),
+    FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
+    FIREBASE_STORAGE_EMULATOR_HOST: z.string().optional(),
+
+    /** Email that the bootstrap script promotes to masteradmin. */
+    MASTERADMIN_EMAIL: z.string().email().optional(),
+
+    UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+    UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+
+    /** App Check: verify tokens on public POST handlers when set to "true". */
+    APP_CHECK_ENFORCE: z
+      .string()
+      .optional()
+      .transform((v) => v === "true"),
+  },
+  client: {
+    NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
+    NEXT_PUBLIC_AUTH_MODE: z.enum(["firebase", "demo"]).default("demo"),
+    NEXT_PUBLIC_FIREBASE_API_KEY: z.string().optional(),
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: z.string().optional(),
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID: z.string().optional(),
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: z.string().optional(),
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: z.string().optional(),
+    NEXT_PUBLIC_FIREBASE_APP_ID: z.string().optional(),
+    NEXT_PUBLIC_RECAPTCHA_SITE_KEY: z.string().optional(),
+    NEXT_PUBLIC_USE_AUTH_EMULATOR: z
+      .string()
+      .optional()
+      .transform((v) => v === "true"),
+  },
+  runtimeEnv: {
+    NODE_ENV: process.env.NODE_ENV,
+    DATA_SOURCE: process.env.DATA_SOURCE,
+    AUTH_MODE: process.env.AUTH_MODE,
+    SESSION_SECRET: process.env.SESSION_SECRET,
+    SESSION_COOKIE_NAME: process.env.SESSION_COOKIE_NAME,
+    SESSION_MAX_AGE_DAYS: process.env.SESSION_MAX_AGE_DAYS,
+    FIREBASE_SERVICE_ACCOUNT_BASE64: process.env.FIREBASE_SERVICE_ACCOUNT_BASE64,
+    FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
+    FIREBASE_STORAGE_BUCKET: process.env.FIREBASE_STORAGE_BUCKET,
+    FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST,
+    FIREBASE_AUTH_EMULATOR_HOST: process.env.FIREBASE_AUTH_EMULATOR_HOST,
+    FIREBASE_STORAGE_EMULATOR_HOST: process.env.FIREBASE_STORAGE_EMULATOR_HOST,
+    MASTERADMIN_EMAIL: process.env.MASTERADMIN_EMAIL,
+    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
+    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
+    APP_CHECK_ENFORCE: process.env.APP_CHECK_ENFORCE,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    NEXT_PUBLIC_AUTH_MODE: process.env.NEXT_PUBLIC_AUTH_MODE,
+    NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    NEXT_PUBLIC_RECAPTCHA_SITE_KEY: process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY,
+    NEXT_PUBLIC_USE_AUTH_EMULATOR: process.env.NEXT_PUBLIC_USE_AUTH_EMULATOR,
+  },
+  skipValidation: !!process.env.SKIP_ENV_VALIDATION,
+  emptyStringAsUndefined: true,
+});
+
+/**
+ * Server-only flags. Evaluated lazily-safe: this module is also imported by
+ * browser code for `NEXT_PUBLIC_*` values, and t3-env throws if a server
+ * variable is touched on the client, so we only read them on the server.
+ */
+const onServer = typeof window === "undefined";
+
+/** Demo auth is never allowed in production, whatever the env says. */
+export const isDemoAuth = onServer && env.AUTH_MODE === "demo" && env.NODE_ENV !== "production";
+export const isMemoryData = onServer && env.DATA_SOURCE === "memory";

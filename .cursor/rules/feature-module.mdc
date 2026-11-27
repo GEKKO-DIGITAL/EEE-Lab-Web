@@ -1,0 +1,66 @@
+---
+description: How to add a new feature or content module so it fits the existing structure (folders, registries, checklist)
+globs: apps/web/src/features/**,apps/web/src/app/**,packages/schemas/src/**,packages/rbac/src/**
+alwaysApply: false
+---
+
+# Adding a feature
+
+**Start with the generator. Do not copy-paste another feature by hand.**
+
+```
+pnpm scaffold:feature <plural-kebab-name> [--singular=<kebab>] [--dry-run]
+```
+
+It builds a complete, lint-clean, typed slice and registers it. Then adapt it. Run `--dry-run` first to see exactly which files are created and patched.
+
+## Where things live (one rule per concern)
+
+| Concern                         | Location                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------- |
+| Entity + input + public DTO     | `packages/schemas/src/<name>.ts` (Zod, single source of truth), exported from `index.ts`  |
+| Collection name                 | `COLLECTIONS` in `packages/schemas/src/index.ts`                                          |
+| Permissions                     | `packages/rbac/src/permissions.ts` (`<resource>:<verb>`, plus `MIN_ROLE`)                 |
+| Route protection                | `packages/rbac/src/route-policy.ts` (only if the URL is not under `/portal/admin`)        |
+| Data access (server-only)       | `apps/web/src/features/<name>/<name>.repo.ts` through `getDb()`, never Firestore directly |
+| Pure business logic             | `apps/web/src/features/<name>/<name>.domain.ts` + `.domain.test.ts`                       |
+| Mutations                       | `apps/web/src/features/<name>/actions.ts` (`"use server"`, `safeAction`, audit, revalidate) |
+| URL/filter params               | `apps/web/src/features/<name>/params.ts` (Zod, `nuqs` on the client)                      |
+| UI                              | `apps/web/src/features/<name>/components/` (client components only where needed)          |
+| Public pages                    | `apps/web/src/app/(public)/<name>/` with `loading.tsx`                                    |
+| Member or admin pages           | `apps/web/src/app/portal/...` (guard with `requirePermission`)                            |
+| JSON list routes                | `apps/web/src/app/api/<name>/route.ts` via `createListHandler`; admin via `createAdminListHandler` |
+| Cache tag / query keys          | `CACHE_TAGS` in `features/site/site.repo.ts`, `lib/query/keys.ts`                         |
+| Navigation                      | `apps/web/src/config/nav.ts` (`PORTAL_NAV` is permission-filtered; `PUBLIC_NAV`, `FOOTER_NAV`) |
+| Icons used by nav               | `apps/web/src/components/icons.tsx` registry (add the lucide icon there)                  |
+| Indexes                         | `firebase/firestore.indexes.json` (one composite per `where` + `orderBy` shape)           |
+
+A feature folder never imports from another feature's `components/`. Shared UI goes to `src/components/*`, shared server code to `src/lib/*`. Cross-feature data goes through the other feature's `*.repo.ts`.
+
+## Request flow (keep it intact)
+
+`page (RSC) -> repo -> Db` for reads. `component -> server action -> requirePermission -> zod parse -> repo -> audit -> revalidate` for writes. Lists are cursor-paginated (`pageSpec` / `toPage`), never offset-paginated. Public JSON goes through the `*Public` DTO so tokens, tenant and creator fields never leave the server.
+
+## Checklist (definition of done for a new module)
+
+1. Generate it, then rename fields in the schema, form, card, detail and admin table together.
+2. Permissions reviewed. Teachers draft, admins publish and delete unless the product decision differs; document any deviation in the README roles table.
+3. Every `where` + `orderBy` combination has an index in `firestore.indexes.json`; large text fields have a `fieldOverrides` exemption when they are never queried.
+4. Loading, empty and error states exist; check light, dark, mobile and a 1920px viewport.
+5. Original dummy copy only (EEE vocabulary). Nothing from `samples/`. People never get photos; use `ProfileIcon`.
+6. Add a Playwright flow in `apps/web/e2e` for the primary user journey, and unit tests for pure logic.
+7. Update README (collections, roles, scripts) and add an ADR in `docs/adr/` for any architectural choice.
+8. `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` pass; commit as `feat(<scope>): ...`.
+
+## Opt-in extras (do them when the feature needs them)
+
+- **Full-text search**: add the type to the search type list in `packages/schemas/src/misc.ts` and `packages/search/src/index.ts`, write `<name>ToSearchDoc` in `packages/search/src/docs.ts`, call `upsertSearchDoc` from the actions (and with `null` on delete), register the projector in `apps/functions/src/lib/search-sync.ts` and add a `contentTrigger` export in `apps/functions/src/triggers/firestore.ts` and `src/index.ts`.
+- **Seed data**: extend `apps/web/src/lib/fixtures/generate.ts` and `seed.ts`. Keep existing random draws in the same order so the dataset stays stable. Original text only.
+- **Audience-restricted content** (members, students, alumni): copy the `audiencesFor` pattern from `features/news/news.repo.ts` and mirror it in the detail page guard.
+- **Counters on the dashboard**: extend `PublicStats` in `features/site` and the hourly self-heal function.
+- **Covers or files**: store a storage path in the schema (`storagePath`) and turn it into a signed URL on the server with `resolveUrl`.
+
+## Do not
+
+- Do not call Firestore or Storage from the browser, or add a client Firebase SDK import other than `firebase/auth`.
+- Do not hand-edit the scaffold's registry insertions into a different shape; the generator relies on its anchors (`COLLECTIONS.searchDocs`, the `// Inbox` permission block, `CACHE_TAGS.gallery`, `keys.search`, the Inbox nav item and the `fieldOverrides` index section). If you restructure those files, update `scripts/scaffold-feature.mjs` in the same change.

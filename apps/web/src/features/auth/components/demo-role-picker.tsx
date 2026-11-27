@@ -1,0 +1,73 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { FlaskConical, Loader2 } from "lucide-react";
+
+import { ROLES, type Role } from "@eee/rbac";
+
+import { Button } from "@/components/ui/button";
+import { demoSignIn } from "@/features/auth/client";
+
+import { AuthError } from "./auth-shared";
+
+const LABELS: Record<Role, string> = {
+  pending: "Pending applicant",
+  student: "Student",
+  alumni: "Alumni",
+  teacher: "Teacher",
+  admin: "Admin",
+  superadmin: "Super admin",
+  masteradmin: "Master admin",
+};
+
+/** Shown only when AUTH_MODE=demo. Signs in as a seeded fixture account. */
+export function DemoRolePicker() {
+  const router = useRouter();
+  const [busy, setBusy] = useState<Role | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function pick(role: Role) {
+    setBusy(role);
+    setError(null);
+    const res = await demoSignIn(role);
+    if (!res.ok) {
+      setError(res.error.description);
+      setBusy(null);
+      return;
+    }
+    router.replace(res.data.redirectTo);
+    router.refresh();
+  }
+
+  return (
+    <section className="border-copper/50 bg-copper/5 flex flex-col gap-3 rounded-xl border border-dashed p-4">
+      <div className="flex items-start gap-2.5">
+        <FlaskConical className="text-copper mt-0.5 size-4 shrink-0" />
+        <div className="flex flex-col gap-0.5">
+          <p className="text-sm font-medium">Demo mode</p>
+          <p className="text-muted-foreground text-xs">
+            Sample data is loaded. Pick a role to explore its portal — no password needed.
+          </p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {ROLES.map((r) => (
+          <Button
+            key={r}
+            type="button"
+            size="sm"
+            variant="outline"
+            className="bg-card justify-start"
+            disabled={busy !== null}
+            onClick={() => void pick(r)}
+          >
+            {busy === r ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            {LABELS[r]}
+          </Button>
+        ))}
+      </div>
+      <AuthError message={error} />
+    </section>
+  );
+}

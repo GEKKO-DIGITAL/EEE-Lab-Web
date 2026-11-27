@@ -1,0 +1,238 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Github, Globe, GraduationCap, Linkedin, Mail } from "lucide-react";
+
+import { isMember } from "@eee/rbac";
+
+import { AchievementItem } from "@/components/cards/achievement-item";
+import { PaperRow } from "@/components/cards/paper-row";
+import { ProjectCard } from "@/components/cards/project-card";
+import { personSubtitle } from "@/components/cards/person-card";
+import { ProfileIcon, profileKindOf } from "@/components/eee/profile-icon";
+import { Container, SectionHeader } from "@/components/shared/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { listAchievementsForPerson } from "@/features/achievements/achievements.repo";
+import { listPapersByAuthor } from "@/features/papers/papers.repo";
+import { getPersonBySlug, toMember, toPublic } from "@/features/people/people.repo";
+import { listProjects } from "@/features/projects/projects.repo";
+import { getViewer } from "@/lib/auth/session";
+
+export const revalidate = 600;
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const p = await getPersonBySlug(slug);
+  if (!p || p.visibility === "hidden") notFound(); // a real 404 status, not a 200 with noindex
+  const pub = await toPublic(p);
+  return { title: p.fullName, description: p.headline ?? personSubtitle(pub) };
+}
+
+export default async function PersonPage({ params }: Props) {
+  const { slug } = await params;
+  const raw = await getPersonBySlug(slug);
+  if (!raw || raw.visibility === "hidden") notFound();
+  const viewer = await getViewer();
+  const member = isMember(viewer?.role);
+  if (raw.visibility === "members" && !member) notFound();
+
+  const person = member ? await toMember(raw) : { ...(await toPublic(raw)), studentId: null };
+  const isTeacher = person.type === "teacher";
+  const [papers, projects, achievements] = await Promise.all([
+    listPapersByAuthor(person.id, 30),
+    listProjects(
+      isTeacher ? { supervisorId: person.id, limit: 6 } : { studentId: person.id, limit: 6 },
+    ),
+    listAchievementsForPerson(person.id),
+  ]);
+  const back =
+    person.type === "teacher"
+      ? "/people/teachers"
+      : person.type === "alumni"
+        ? "/people/alumni"
+        : "/people/students";
+
+  return (
+    <Container className="flex flex-col gap-12 py-10 sm:py-14">
+      <Link
+        href={back}
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
+      >
+        <ArrowLeft className="size-4" />{" "}
+        {person.type === "teacher" ? "Faculty" : person.type === "alumni" ? "Alumni" : "Students"}
+      </Link>
+
+      <header className="grid gap-8 md:grid-cols-[200px_1fr] md:gap-12">
+        <div className="bg-surface-2 relative aspect-square w-40 overflow-hidden rounded-2xl border md:w-full">
+          <ProfileIcon kind={profileKindOf(person.type)} fill rounded="rounded-2xl" />
+        </div>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <span className="eyebrow">
+              {person.type === "teacher"
+                ? "Faculty"
+                : person.type === "alumni"
+                  ? "Alumni"
+                  : "Student"}
+            </span>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{person.fullName}</h1>
+            <p className="text-muted-foreground text-lg">{personSubtitle(person)}</p>
+          </div>
+          {person.headline ? <p className="max-w-2xl text-pretty">{person.headline}</p> : null}
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+            {person.studentId ? (
+              <Row label="Student ID">
+                <span className="num">{person.studentId}</span>
+              </Row>
+            ) : null}
+            {person.batch ? (
+              <Row label="Batch">
+                <span className="num">{person.batch}</span>
+              </Row>
+            ) : null}
+            {person.graduationYear ? (
+              <Row label="Graduated">
+                <span className="num">{person.graduationYear}</span>
+              </Row>
+            ) : null}
+            {person.publicEmail ? (
+              <Row label="Email">
+                <a href={`mailto:${person.publicEmail}`} className="text-primary hover:underline">
+                  {person.publicEmail}
+                </a>
+              </Row>
+            ) : null}
+            {person.paperCount > 0 ? (
+              <Row label="Publications">
+                <span className="num">{person.paperCount}</span>
+              </Row>
+            ) : null}
+          </dl>
+          <div className="flex flex-wrap gap-2">
+            {person.researchAreaNames.map((n, i) => (
+              <Badge key={n} variant="secondary" asChild>
+                <Link href={`/research?area=${person.researchAreaIds[i] ?? ""}`}>{n}</Link>
+              </Badge>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {person.links.website ? (
+              <LinkButton href={person.links.website} icon={Globe} label="Website" />
+            ) : null}
+            {person.links.scholar ? (
+              <LinkButton href={person.links.scholar} icon={GraduationCap} label="Scholar" />
+            ) : null}
+            {person.links.linkedin ? (
+              <LinkButton href={person.links.linkedin} icon={Linkedin} label="LinkedIn" />
+            ) : null}
+            {person.links.github ? (
+              <LinkButton href={person.links.github} icon={Github} label="GitHub" />
+            ) : null}
+            {person.publicEmail ? (
+              <LinkButton href={`mailto:${person.publicEmail}`} icon={Mail} label="Email" />
+            ) : null}
+          </div>
+        </div>
+      </header>
+
+      {person.bio ? (
+        <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
+          <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
+            About
+          </h2>
+          <div className="max-w-3xl space-y-4 text-pretty text-[15px] leading-relaxed">
+            {person.bio.split(/\n{2,}/).map((para, i) => (
+              <p key={i}>{para}</p>
+            ))}
+            {person.interests.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 pt-2">
+                {person.interests.map((t) => (
+                  <Badge key={t} variant="outline" className="font-normal">
+                    {t}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {papers.length > 0 ? (
+        <section className="flex flex-col gap-6">
+          <SectionHeader
+            eyebrow="Publications"
+            title={`${papers.length} publication${papers.length === 1 ? "" : "s"}`}
+            action={
+              <Link
+                href={`/papers?author=${person.id}`}
+                className="text-primary text-sm font-medium hover:underline"
+              >
+                Filter publications
+              </Link>
+            }
+          />
+          <div className="bg-card rounded-xl border px-4">
+            {papers.map((p) => (
+              <PaperRow key={p.id} paper={p} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {projects.items.length > 0 ? (
+        <section className="flex flex-col gap-6">
+          <SectionHeader
+            eyebrow="Student work"
+            title={isTeacher ? "Supervised projects" : "Projects and theses"}
+          />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {projects.items.map((p) => (
+              <ProjectCard key={p.id} project={p} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {achievements.length > 0 ? (
+        <section className="flex flex-col gap-6">
+          <SectionHeader eyebrow="Recognition" title="Achievements" />
+          <ul className="bg-card rounded-xl border px-5">
+            {achievements.map((a) => (
+              <AchievementItem key={a.id} item={a} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </Container>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd className="font-medium">{children}</dd>
+    </div>
+  );
+}
+
+function LinkButton({
+  href,
+  icon: Icon,
+  label,
+}: {
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+}) {
+  return (
+    <Button variant="outline" size="sm" asChild>
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        <Icon className="size-4" /> {label}
+      </a>
+    </Button>
+  );
+}

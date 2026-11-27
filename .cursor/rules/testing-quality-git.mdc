@@ -1,0 +1,30 @@
+---
+description: Testing, quality gates, commits, docs and dependency hygiene
+alwaysApply: true
+---
+
+# Testing, quality and git
+
+## Tests
+
+- **Vitest** for pure logic and guards (`*.test.ts` beside the code). **React Testing Library** for interactive components. **Playwright** (`apps/web/e2e`, desktop + mobile) for user flows; it runs the app in `memory` + `demo` mode.
+- Every new permission → `rbac.test.ts`. Every new search source → `search.test.ts`. Every new public write endpoint → a rate-limit/guard test.
+- Playwright assertions must also guard privacy: visible text never matches `demo-…`, `pending-\d`, JWT-like strings, or raw uids.
+- Use Firebase Emulators (not production) when testing the Firestore path.
+
+## Quality gates
+
+- ESLint (flat config, `--max-warnings=200`, aim for 0), Prettier (100 cols, Tailwind class sorting), `tsc --noEmit`. Husky + lint-staged run on commit; Commitlint enforces Conventional Commits.
+- Commit format: `type(scope): subject`. Scopes: `web functions schemas rbac search config firebase ci deps docs release`.
+- Do not bypass hooks (`--no-verify`) or disable lint rules without a one-line justification.
+
+## Dependencies
+
+- Add a package only if the product needs it, and list it in the README stack table. pnpm only; commit the lockfile. Dependabot handles updates.
+- Not used on purpose: client Firestore, charts library, extra state libraries. Ask before adding.
+
+## Docs
+
+- Architecture decisions: new ADR in `docs/adr/NNNN-title.md` (context, decision, consequences).
+- Update `README.md` (stack, env, scripts, roles, collections, tradeoffs) when you change them. Keep `.env.example` in sync with `src/env.ts`.
+- Performance budget: Lighthouse desktop ≥ 95 on public pages; no layout shift from skeletons or animation.

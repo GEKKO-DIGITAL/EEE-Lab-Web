@@ -1,0 +1,27 @@
+---
+description: Animation rules. Astryx/Aceternity-style components and motion usage
+globs: apps/web/src/components/astryx/**,apps/web/src/components/eee/**,apps/web/src/app/**/*.tsx
+alwaysApply: false
+---
+
+# Motion and the Astryx layer
+
+The tech stack asks for an Astryx / Aceternity-style animated layer on top of shadcn, plus `motion` (Framer Motion).
+Ours lives in `components/astryx` (copy-in, owned by us). Principle: **professional first, a little alive.**
+
+## Inventory
+
+`Reveal` / `RevealGroup` / `RevealItem` (scroll reveal, once) · `ScrollProgress` (top trace) · `Parallax` · `FlipWords` ·
+`CountUp` · `Spotlight` (pointer glow, card + hero) · `Marquee` (CSS ticker) · `BorderBeam` · plus `eee/ScopePanel`.
+
+## Rules
+
+- Use `m.*` from `motion/react-m` (and hooks from `motion/react`). **Never `motion.*`**: `MotionProvider` uses `LazyMotion strict` to keep the bundle small.
+- Honour reduced motion: rely on `MotionProvider` (`reducedMotion="user"`); for hand-rolled effects check `useReducedMotion()`. Server HTML must already show the final state.
+- Only animate `transform` and `opacity` (and short blurs). No layout-shifting animation. Reserve space (see `FlipWords` sizer).
+- Reveal: ≤ 16px travel, ≤ 0.6s, `once: true`. Stagger ≤ 0.08s. No bounce/spring overshoot on content.
+- Scope: landing and marketing bands, section headers, card grids on public pages. **Admin and portal data screens stay calm** (no reveals on tables, forms or dialogs).
+- Prefer CSS (`@keyframes` in `globals.css`) when no JS is needed (marquee, beam, scope drift, shimmer).
+- Pointer effects update CSS variables on the element (see `Spotlight`); never `setState` on pointermove.
+- Client islands stay small: wrap server-rendered children with a tiny client animator, do not turn a data section into a client component for animation.
+- New effect? Add it to `components/astryx`, export from `index.ts`, document it here, and check it with Lighthouse (no CLS, TBT near 0).

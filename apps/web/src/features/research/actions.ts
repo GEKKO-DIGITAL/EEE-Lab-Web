@@ -1,0 +1,98 @@
+"use server";
+
+import { revalidatePath, revalidateTag } from "next/cache";
+import { z } from "zod";
+
+import { researchAreaToSearchDoc } from "@eee/search";
+import { researchAreaInput, type ResearchArea } from "@eee/schemas";
+
+import { writeAudit } from "@/features/audit/audit.repo";
+import { getPersonById } from "@/features/people/people.repo";
+import { upsertSearchDoc } from "@/features/search/search.repo";
+import { CACHE_TAGS } from "@/features/site/site.repo";
+import { requirePermission, requestMeta } from "@/lib/auth/guards";
+import { AppError } from "@/lib/errors/app-error";
+import { safeAction } from "@/lib/errors/action-result";
+import { newId, slugWithSuffix } from "@/lib/ids";
+
+import { getResearchArea, saveResearchArea, updateResearchArea } from "./research.repo";
+
+const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+
+function invalidate(slug?: string) {
+  revalidateTag(CACHE_TAGS.research);
+  revalidateTag(CACHE_TAGS.stats);
+  revalidatePath("/portal/admin/research-areas");
+  revalidatePath("/research");
+  if (slug) revalidatePath(`/research/${slug}`);
+}
+
+export async function saveResearchAreaAction(raw: unknown) {
+  return safeAction("research.save", async () => {
+    const actor = await requirePermission("research:manage");
+    const { id, data } = z
+      .object({ id: z.string().min(1).optional(), data: researchAreaInput })
+      .parse(raw);
+    const existing = id ? await getResearchArea(id) : null;
+    if (id && !existing) throw new AppError("not-found", "Research area");
+    const head = data.headPersonId ? await getPersonById(data.headPersonId) : null;
+    if (data.headPersonId && !head)
+      throw new AppError("validation", undefined, {
+        fieldErrors: { headPersonId: "That person no longer exists." },
+      });
+    const now = new Date().toISOString();
+    const area: ResearchArea = {
+      id: existing?.id ?? newId(),
+      tenantId: existing?.tenantId ?? "eee",
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+      createdBy: existing?.createdBy ?? actor.uid,
+      slug: existing?.slug ?? slugWithSuffix(data.name),
+      name: data.name.trim(),
+      summary: blank(data.summary),
+      description: blank(data.description),
+      headPersonId: head?.id ?? null,
+      headName: head?.fullName ?? null,
+      coverPath: existing?.coverPath ?? null,
+      icon: data.icon || "cpu",
+      memberCount: existing?.memberCount ?? 0,
+      paperCount: existing?.paperCount ?? 0,
+      projectCount: existing?.projectCount ?? 0,
+      order: data.order,
+      active: data.active,
+    };
+    await saveResearchArea(area);
+    await upsertSearchDoc(researchAreaToSearchDoc(area, now), `research_${area.id}`);
+    await writeAudit({
+      actor,
+      action: existing ? "research.update" : "research.create",
+      targetType: "researchArea",
+      targetId: area.id,
+      targetLabel: area.name,
+      ...(await requestMeta()),
+    });
+    invalidate(area.slug);
+    return { id: area.id };
+  });
+}
+
+export async function toggleResearchAreaAction(raw: unknown) {
+  return safeAction("research.toggle", async () => {
+    const actor = await requirePermission("research:manage");
+    const { id, active } = z.object({ id: z.string().min(1), active: z.boolean() }).parse(raw);
+    const area = await getResearchArea(id);
+    if (!area) throw new AppError("not-found", "Research area");
+    await updateResearchArea(id, { active });
+    const now = new Date().toISOString();
+    await upsertSearchDoc(researchAreaToSearchDoc({ ...area, active }, now), `research_${id}`);
+    await writeAudit({
+      actor,
+      action: active ? "research.activate" : "research.deactivate",
+      targetType: "researchArea",
+      targetId: id,
+      targetLabel: area.name,
+      ...(await requestMeta()),
+    });
+    invalidate(area.slug);
+  });
+}
