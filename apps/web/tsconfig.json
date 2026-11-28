@@ -7,6 +7,13 @@
     },
     "types": ["node", "vitest/globals"]
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", "scripts/**/*.ts"],
-  "exclude": ["node_modules", ".next", "playwright-report", "test-results"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    "next-env.d.ts",
+    "scripts/**/*.ts",
+    ".next-e2e/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", ".next", ".next-e2e", "playwright-report", "test-results"]
 }

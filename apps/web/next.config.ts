@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 import { securityHeaders } from "./src/lib/security/headers";
 
 const nextConfig: NextConfig = {
+  // The e2e dev server gets its own build folder (see playwright.config.ts). Two `next dev`
+  // processes sharing one `.next` overwrite each other's chunks and cause hydration mismatches.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
   poweredByHeader: false,
   // Browsers get streamed metadata (fast first paint); crawlers and auditors that don't run JS

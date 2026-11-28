@@ -6,6 +6,22 @@ async function demoSignIn(page: Page, role: string) {
 }
 
 test.describe("public site", () => {
+  test("pages hydrate without mismatch warnings", async ({ page }) => {
+    const problems: string[] = [];
+    page.on("console", (m) => {
+      if (/hydrat/i.test(m.text())) problems.push(m.text());
+    });
+    page.on("pageerror", (e) => {
+      if (/hydrat/i.test(e.message)) problems.push(e.message);
+    });
+    for (const url of ["/", "/events?size=50", "/people?view=grid", "/papers"]) {
+      await page.goto(url);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.waitForTimeout(500);
+    }
+    expect(problems).toEqual([]);
+  });
+
   test("landing page renders key sections", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

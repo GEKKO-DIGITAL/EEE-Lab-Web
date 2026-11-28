@@ -5,6 +5,7 @@ node_modules/
 
 # build
 .next/
+.next-e2e/
 out/
 dist/
 # Compiled Cloud Functions only — never source folders named lib/

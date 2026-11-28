@@ -21,6 +21,9 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
+      // Locally the e2e dev server must not share `.next` with the dev server on :3000.
+      // CI runs `next start` on the regular build output.
+      ...(process.env.CI ? {} : { NEXT_DIST_DIR: ".next-e2e" }),
       DATA_SOURCE: "memory",
       AUTH_MODE: "demo",
       NEXT_PUBLIC_AUTH_MODE: "demo",
