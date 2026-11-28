@@ -67,3 +67,38 @@ export async function createUploadUrl(kind: UploadKind, path: string, contentTyp
     });
   return url;
 }
+
+// ---- Registration proofs: private, written and read only through the server ----
+
+declare global {
+  var __eeeProofs: Map<string, { bytes: Uint8Array; contentType: string }> | undefined;
+}
+
+/** Store a proof file. Memory mode keeps it in-process so demos and e2e behave like production. */
+export async function putProof(path: string, bytes: Uint8Array, contentType: string) {
+  if (env.DATA_SOURCE === "memory") {
+    (globalThis.__eeeProofs ??= new Map()).set(path, { bytes, contentType });
+    return;
+  }
+  const { adminStorage } = await import("@/lib/firebase/admin");
+  await adminStorage.bucket().file(path).save(Buffer.from(bytes), { contentType, resumable: false });
+}
+
+export async function readProof(path: string) {
+  if (env.DATA_SOURCE === "memory") return globalThis.__eeeProofs?.get(path) ?? null;
+  const { adminStorage } = await import("@/lib/firebase/admin");
+  const file = adminStorage.bucket().file(path);
+  const [exists] = await file.exists();
+  if (!exists) return null;
+  const [[bytes], [meta]] = await Promise.all([file.download(), file.getMetadata()]);
+  return { bytes: new Uint8Array(bytes), contentType: String(meta.contentType ?? "application/octet-stream") };
+}
+
+export async function deleteProof(path: string) {
+  if (env.DATA_SOURCE === "memory") {
+    globalThis.__eeeProofs?.delete(path);
+    return;
+  }
+  const { adminStorage } = await import("@/lib/firebase/admin");
+  await adminStorage.bucket().file(path).delete({ ignoreNotFound: true });
+}

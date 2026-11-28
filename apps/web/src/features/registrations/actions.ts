@@ -16,6 +16,7 @@ import {
   linkPersonToUser,
   savePerson,
 } from "@/features/people/people.repo";
+import { clearProof } from "@/features/registrations/proof";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
@@ -113,6 +114,7 @@ export async function approveRegistrationAction(raw: unknown) {
       requestedRole: null,
       note: input.note?.trim() || user.note,
     });
+    await clearProof(user);
     const updated = (await getUserByUid(user.uid))!;
     await syncClaims(updated);
     await writeAudit({
@@ -143,6 +145,7 @@ export async function rejectRegistrationAction(raw: unknown) {
     if (!user) throw new AppError("not-found", "Registration");
     if (user.status !== "pending") throw blocked("This request has already been handled.");
     await updateUser(uid, { status: "rejected", note: reason?.trim() || user.note });
+    await clearProof(user);
     await revokeAllSessions(uid);
     await writeAudit({
       actor,

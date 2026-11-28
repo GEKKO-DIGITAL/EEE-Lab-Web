@@ -74,6 +74,7 @@ export async function signInWithIdToken(
       requestedStudentId: parsed?.requestedStudentId ?? null,
       requestedBatch: parsed?.requestedBatch ?? null,
       note: parsed?.note ?? null,
+      proof: null,
       sessionVersion: 0,
       lastLoginAt: now,
       approvedAt: null,

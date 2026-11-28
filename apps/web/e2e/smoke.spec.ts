@@ -211,6 +211,71 @@ test.describe("admin CMS", () => {
     expect(visible).not.toMatch(/pending-\d|demo-admin|eyJ[A-Za-z0-9_-]{20,}/);
   });
 
+  test("applicant uploads proof and the reviewer sees it with every detail", async ({ page }) => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const name = `e2e-id-${Date.now()}.png`;
+
+    // The applicant attaches a photo of their ID on the waiting screen.
+    await demoSignIn(page, "pending");
+    await page.goto("/portal/pending");
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name, mimeType: "image/png", buffer: png });
+    await expect(page.getByText("Proof attached", { exact: true })).toBeVisible();
+    await expect(page.getByText(name)).toBeVisible();
+
+    // Files are judged by content, not by name or declared type.
+    const fake = await page.request.post("/api/registration/proof", {
+      multipart: {
+        file: {
+          name: "id.png",
+          mimeType: "image/png",
+          buffer: Buffer.from("<script>alert(1)</script>"),
+        },
+      },
+    });
+    expect(fake.status()).toBe(422);
+
+    // The reviewer sees the details and the proof in one dialog.
+    await demoSignIn(page, "admin");
+    await page.goto("/portal/admin/registrations");
+    const row = page.locator("div[id^='req-']").filter({ hasText: name });
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: /^review/i }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Student ID", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /^approve/i })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /^decline/i })).toBeVisible();
+    const img = dialog.getByRole("img", { name: /proof submitted by/i });
+    await expect(img).toBeVisible();
+    await expect
+      .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+    const text = await dialog.innerText();
+    expect(text).not.toMatch(/demo-|pending-\d|registration-proofs|eyJ[\w-]{10,}/);
+  });
+
+  test("proof files are private: anonymous and non-reviewers are refused", async ({ page }) => {
+    const anon = await page.request.post("/api/registration/proof", {
+      multipart: { file: { name: "a.png", mimeType: "image/png", buffer: Buffer.from([1, 2, 3]) } },
+    });
+    expect(anon.status()).toBe(401);
+    const anonRead = await page.request.get("/api/admin/registrations/proof?uid=pending-0");
+    expect(anonRead.status()).toBe(401);
+
+    await demoSignIn(page, "teacher");
+    const teacherRead = await page.request.get("/api/admin/registrations/proof?uid=pending-0");
+    expect(teacherRead.status()).toBe(403);
+    // A member who is already approved cannot use the applicant upload.
+    const member = await page.request.post("/api/registration/proof", {
+      multipart: { file: { name: "a.png", mimeType: "image/png", buffer: Buffer.from([1, 2, 3]) } },
+    });
+    expect(member.status()).toBe(403);
+  });
+
   test("superadmin creates a staff invite and the link is shown once", async ({ page }) => {
     await demoSignIn(page, "superadmin");
     await page.goto("/portal/admin/invites");

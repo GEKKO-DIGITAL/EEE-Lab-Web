@@ -18,6 +18,17 @@ export type UserStatus = z.infer<typeof userStatus>;
 
 export const authProvider = z.enum(["password", "google"]);
 
+export const registrationProofSchema = z.object({
+  /** Private object path; never sent to the browser. */
+  path: z.string().min(1),
+  /** Sanitised original file name, shown to the reviewer. */
+  name: z.string().min(1).max(120),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
+  size: z.number().int().min(1),
+  uploadedAt: isoDate,
+});
+export type RegistrationProof = z.infer<typeof registrationProofSchema>;
+
 /** `users/{uid}` — account record keyed by Firebase Auth UID. */
 export const userSchema = z.object({
   uid: z.string().min(1),
@@ -35,6 +46,8 @@ export const userSchema = z.object({
   requestedStudentId: z.string().trim().max(40).nullable().default(null),
   requestedBatch: z.string().trim().max(20).nullable().default(null),
   note: z.string().trim().max(600).nullable().default(null),
+  /** Optional proof of identity (ID card photo or PDF) for the reviewer; deleted once the request is decided. */
+  proof: registrationProofSchema.nullable().default(null),
   /** Bumped to invalidate every session for this account. */
   sessionVersion: z.number().int().min(0).default(0),
   lastLoginAt: isoDate.nullable().default(null),

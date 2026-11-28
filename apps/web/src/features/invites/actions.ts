@@ -71,6 +71,7 @@ export async function acceptInviteDemoAction(input: { token: string; displayName
       requestedStudentId: null,
       requestedBatch: null,
       note: null,
+      proof: null,
       sessionVersion: 0,
       lastLoginAt: now,
       approvedAt: null,

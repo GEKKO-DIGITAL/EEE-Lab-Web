@@ -23,6 +23,7 @@ export const ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "/portal/teach", min: "teacher" },
   { prefix: "/portal/pending", min: "pending" },
   { prefix: "/portal", min: "student" },
+  { prefix: "/api/registration", min: "pending" },
   { prefix: "/api/admin", min: "admin" },
   { prefix: "/api/portal", min: "student" },
 ];

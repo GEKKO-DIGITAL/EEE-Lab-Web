@@ -203,6 +203,7 @@ The web app performs the same search projection and counter updates inline on wr
 - **Rate limiting.** Buckets `auth`, `signup`, `contact`, `search`, `upload` (`lib/security/rate-limit.ts`), Upstash sliding window or in-memory fallback, 429 with a friendly message.
 - **App Check.** reCAPTCHA v3 token sent as `x-firebase-appcheck` on session exchange and contact form; verified server-side when `APP_CHECK_ENFORCE=true`.
 - **Audit log.** Every admin mutation records actor (by display name), action, target label and a diff; viewable at Admin → Activity, retained 365 days.
+- **Registration proof.** While waiting for approval an applicant can attach a photo or PDF of their student ID (`POST /api/registration/proof`, 4 MB, JPG/PNG/WebP/PDF, checked by file signature, rate limited under the `upload` bucket). Reviewers with `registrations:review` open **Review** on a request to see every detail plus the proof (`GET /api/admin/registrations/proof`, private, never cached). The file is stored under `registration-proofs/` (in memory in demo mode) and deleted as soon as the request is approved or declined.
 - **No identifiers in the UI.** Viewer chips, account tables, exports and invite screens are built from DTOs (`ViewerChip`, `AccountRow`) that omit uids, `sessionVersion`, providers and tokens. The e2e suite asserts this.
 
 ## Testing and quality gates

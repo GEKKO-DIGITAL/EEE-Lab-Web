@@ -48,7 +48,8 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
             </Button>
             {can(viewer.role, "people:delete") ? (
               <ConfirmAction
-                action={() => deletePersonAction({ id: person.id })}
+                action={deletePersonAction}
+                input={{ id: person.id }}
                 title={`Delete ${person.fullName}?`}
                 description="This removes the directory profile and unlinks any account. Papers and projects that credit this person must be reassigned first."
                 confirmLabel="Delete profile"

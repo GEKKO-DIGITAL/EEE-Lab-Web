@@ -89,7 +89,8 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
         </Button>
         <ConfirmAction
           immediate
-          action={() => markMessageReadAction({ id: m.id, read: !m.read })}
+          action={markMessageReadAction}
+          input={{ id: m.id, read: !m.read }}
           title=""
           variant="outline"
           size="default"
@@ -101,7 +102,8 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
           <>
             <ConfirmAction
               immediate
-              action={() => setMessageHandledAction({ id: m.id, handled: !m.handledAt })}
+              action={setMessageHandledAction}
+              input={{ id: m.id, handled: !m.handledAt }}
               title=""
               successMessage={m.handledAt ? "Marked as not handled" : "Marked as handled"}
               variant="outline"
@@ -112,7 +114,8 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
             </ConfirmAction>
             <ConfirmAction
               immediate
-              action={() => archiveMessageAction({ id: m.id, archived: !m.archived })}
+              action={archiveMessageAction}
+              input={{ id: m.id, archived: !m.archived }}
               title=""
               successMessage={m.archived ? "Restored to inbox" : "Archived"}
               variant="ghost"

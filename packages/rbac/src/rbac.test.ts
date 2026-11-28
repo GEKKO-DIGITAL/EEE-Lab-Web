@@ -59,6 +59,10 @@ describe("route policy", () => {
     expect(decideRoute("/portal", null)).toBe("sign-in");
     expect(decideRoute("/portal", "pending")).toBe("pending");
     expect(decideRoute("/portal/pending", "pending")).toBe("allow");
+    expect(decideRoute("/api/registration/proof", null)).toBe("sign-in");
+    expect(decideRoute("/api/registration/proof", "pending")).toBe("allow");
+    expect(decideRoute("/api/admin/registrations/proof", "pending")).toBe("pending");
+    expect(decideRoute("/api/admin/registrations/proof", "teacher")).toBe("forbidden");
     expect(decideRoute("/portal/admin", "teacher")).toBe("forbidden");
     expect(decideRoute("/portal/admin/settings", "admin")).toBe("forbidden");
     expect(decideRoute("/portal/admin/settings/", "superadmin")).toBe("allow");

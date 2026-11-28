@@ -54,6 +54,7 @@ async function main() {
     requestedStudentId: null,
     requestedBatch: null,
     note: existing?.note ?? null,
+    proof: existing?.proof ?? null,
     sessionVersion: (existing?.sessionVersion ?? 0) + 1,
     lastLoginAt: existing?.lastLoginAt ?? null,
     approvedAt: now,

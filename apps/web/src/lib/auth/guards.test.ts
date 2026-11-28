@@ -25,6 +25,7 @@ const base: User = {
   requestedStudentId: null,
   requestedBatch: null,
   note: null,
+  proof: null,
   sessionVersion: 0,
   lastLoginAt: null,
   approvedAt: null,

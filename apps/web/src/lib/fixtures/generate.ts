@@ -347,6 +347,7 @@ export function generateDataset(seed = 20260101): Dataset {
     requestedStudentId: null,
     requestedBatch: null,
     note: null,
+    proof: null,
     sessionVersion: 0,
     lastLoginAt: daysAgo(1),
     approvedAt: status === "active" ? daysAgo(100) : null,

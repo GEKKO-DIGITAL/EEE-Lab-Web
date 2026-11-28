@@ -9,6 +9,7 @@ import { Waveform } from "@/components/eee/waveform";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CompleteSignUpForm } from "@/features/auth/components/complete-sign-up-form";
+import { ProofUpload } from "@/features/registrations/components/proof-upload";
 import { requireUser } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/format";
 
@@ -55,6 +56,9 @@ export default async function PendingPage() {
               <dt className="text-muted-foreground">Submitted</dt>
               <dd>{formatDate(user.createdAt)}</dd>
             </dl>
+            <div className="border-t pt-4">
+              <ProofUpload current={user.proof ? { name: user.proof.name } : null} />
+            </div>
           </CardContent>
         </Card>
       )}

@@ -3,7 +3,18 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, UserCheck, UserPlus, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  ExternalLink,
+  Eye,
+  FileText,
+  Loader2,
+  Paperclip,
+  UserCheck,
+  UserPlus,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { MEMBER_ROLES, ROLE_LABEL, type MemberRole } from "@eee/rbac";
@@ -54,9 +65,10 @@ export function RegistrationQueue({ focus }: { focus?: string | null }) {
     pageSize,
   });
   const rows = pager.items;
-  const [active, setActive] = useState<{ row: RegistrationRow; mode: "approve" | "reject" } | null>(
-    null,
-  );
+  const [active, setActive] = useState<{
+    row: RegistrationRow;
+    mode: "review" | "approve" | "reject";
+  } | null>(null);
 
   if (pager.isPending) return <RowListSkeleton count={5} />;
   if (rows.length === 0 && !pager.hasPrev)
@@ -102,12 +114,33 @@ export function RegistrationQueue({ focus }: { focus?: string | null }) {
                   </p>
                 ) : null}
                 {r.suggested ? (
-                  <p className="text-success mt-1 inline-flex items-center gap-1 text-xs">
+                  <p className="text-success mt-1 flex items-center gap-1 text-xs">
                     <Check className="size-3" /> Matches directory profile {r.suggested.name}
                   </p>
                 ) : null}
+                {r.idTaken ? (
+                  <p className="text-warning mt-1 flex items-center gap-1 text-xs">
+                    <AlertTriangle className="size-3" /> This student ID already belongs to another
+                    account
+                  </p>
+                ) : null}
+                {r.proof ? (
+                  <p className="text-primary mt-1 flex min-w-0 items-center gap-1 text-xs">
+                    <Paperclip className="size-3 shrink-0" /> Proof attached ·{" "}
+                    <span className="num truncate">{r.proof.name}</span>
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground mt-1 text-xs">No proof uploaded</p>
+                )}
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setActive({ row: r, mode: "review" })}
+                >
+                  <Eye className="size-4" /> Review
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -138,6 +171,13 @@ export function RegistrationQueue({ focus }: { focus?: string | null }) {
         onNext={pager.next}
         onPageSize={setPageSize}
       />
+      {active?.mode === "review" ? (
+        <ReviewDialog
+          row={active.row}
+          onClose={() => setActive(null)}
+          onDecide={(mode) => setActive({ row: active.row, mode })}
+        />
+      ) : null}
       {active?.mode === "approve" ? (
         <ApproveDialog row={active.row} onClose={() => setActive(null)} />
       ) : null}
@@ -320,6 +360,145 @@ function RejectDialog({ row, onClose }: { row: RegistrationRow; onClose: () => v
           <Button variant="destructive" onClick={submit} disabled={pending}>
             {pending ? <Loader2 className="size-4 animate-spin" /> : <X className="size-4" />}{" "}
             Decline
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function formatBytes(n: number) {
+  return n < 1024 * 1024
+    ? `${Math.max(1, Math.round(n / 1024))} KB`
+    : `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words font-medium">{children}</dd>
+    </>
+  );
+}
+
+/** Everything the applicant submitted, in one place, so the decision is quick and informed. */
+function ReviewDialog({
+  row,
+  onClose,
+  onDecide,
+}: {
+  row: RegistrationRow;
+  onClose: () => void;
+  onDecide: (mode: "approve" | "reject") => void;
+}) {
+  const proofUrl = `/api/admin/registrations/proof?uid=${encodeURIComponent(row.uid)}`;
+  const isPdf = row.proof?.contentType === "application/pdf";
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{row.displayName}</DialogTitle>
+          <DialogDescription>
+            Check these details and the proof against department records, then approve or decline.
+          </DialogDescription>
+        </DialogHeader>
+        <dl className="grid grid-cols-[7.5rem_1fr] gap-x-4 gap-y-2.5 text-sm">
+          <Detail label="Email">{row.email}</Detail>
+          <Detail label="Requested as">
+            <span className="capitalize">{row.requestedRole ?? "—"}</span>
+          </Detail>
+          <Detail label="Student ID">
+            <span className="num">{row.requestedStudentId ?? "—"}</span>
+          </Detail>
+          <Detail label="Batch">
+            <span className="num">{row.requestedBatch ?? "—"}</span>
+          </Detail>
+          <Detail label="Submitted">{formatRelative(row.createdAt)}</Detail>
+          <Detail label="Note">
+            {row.note ? (
+              <span className="whitespace-pre-wrap font-normal italic">“{row.note}”</span>
+            ) : (
+              <span className="text-muted-foreground font-normal">None</span>
+            )}
+          </Detail>
+          <Detail label="Directory">
+            {row.suggested ? (
+              <span className="text-success inline-flex items-start gap-1">
+                <Check className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  {row.suggested.name}
+                  {row.suggested.sub ? (
+                    <span className="text-muted-foreground block text-xs font-normal">
+                      {row.suggested.sub}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+            ) : row.idTaken ? (
+              <span className="text-warning inline-flex items-start gap-1">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                This ID already belongs to another account
+              </span>
+            ) : (
+              <span className="text-muted-foreground font-normal">No profile with this ID</span>
+            )}
+          </Detail>
+        </dl>
+        <section className="flex flex-col gap-2" aria-label="Proof">
+          <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
+            Proof
+          </h3>
+          {row.proof ? (
+            isPdf ? (
+              <div className="flex items-center gap-3 rounded-lg border p-3">
+                <FileText className="text-primary size-8 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="num truncate text-sm font-medium">{row.proof.name}</p>
+                  <p className="text-muted-foreground text-xs">
+                    PDF · {formatBytes(row.proof.size)} · uploaded{" "}
+                    {formatRelative(row.proof.uploadedAt)}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" asChild>
+                  <a href={proofUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="size-4" /> Open
+                  </a>
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <a href={proofUrl} target="_blank" rel="noopener noreferrer" className="block">
+                  {/* Private, server-streamed proof; next/image would only add an optimiser hop. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={proofUrl}
+                    alt={`Proof submitted by ${row.displayName}`}
+                    className="bg-muted max-h-80 w-full rounded-lg border object-contain"
+                  />
+                </a>
+                <p className="text-muted-foreground text-xs">
+                  <span className="num">{row.proof.name}</span> · {formatBytes(row.proof.size)} ·
+                  uploaded {formatRelative(row.proof.uploadedAt)} · click to open full size
+                </p>
+              </div>
+            )
+          ) : (
+            <p className="text-muted-foreground rounded-lg border border-dashed p-3 text-sm">
+              {row.displayName} did not upload a proof. Match the details against department
+              records, or decline with a note so they can contact the office.
+            </p>
+          )}
+        </section>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+          <Button variant="outline" onClick={() => onDecide("reject")}>
+            <X className="size-4" /> Decline
+          </Button>
+          <Button className="press" onClick={() => onDecide("approve")}>
+            <UserCheck className="size-4" /> Approve
           </Button>
         </DialogFooter>
       </DialogContent>
