@@ -180,6 +180,22 @@ test.describe("auth + RBAC", () => {
   });
 });
 
+test.describe("auth forms", () => {
+  test("password fields have a show and hide toggle", async ({ page }) => {
+    await page.goto("/sign-in");
+    const password = page.locator("input[autocomplete='current-password']");
+    await password.fill("not-a-real-password");
+    await expect(password).toHaveAttribute("type", "password");
+
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(password).toHaveValue("not-a-real-password");
+
+    await page.getByRole("button", { name: "Hide password" }).click();
+    await expect(password).toHaveAttribute("type", "password");
+  });
+});
+
 test.describe("contact", () => {
   test("visitor can send a message and sees a calm confirmation", async ({ page }) => {
     await page.goto("/contact");
@@ -221,10 +237,17 @@ test.describe("admin CMS", () => {
     // The applicant attaches a photo of their ID on the waiting screen.
     await demoSignIn(page, "pending");
     await page.goto("/portal/pending");
+    const uploaded = page.waitForResponse(
+      (r) => r.url().includes("/api/registration/proof") && r.ok(),
+    );
     await page
       .locator('input[type="file"]')
       .setInputFiles({ name, mimeType: "image/png", buffer: png });
-    await expect(page.getByText("Proof attached", { exact: true })).toBeVisible();
+    await uploaded;
+    // The dev server compiles routes on first hit, so give the refreshed view room.
+    await expect(page.getByText("Proof attached", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.getByText(name)).toBeVisible();
 
     // Files are judged by content, not by name or declared type.

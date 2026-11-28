@@ -16,6 +16,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 
 import { AuthError, AuthHeading, GoogleButton, OrDivider } from "./auth-shared";
 import { useFirebaseAuth } from "./use-firebase-auth";
@@ -86,7 +87,7 @@ export function SignInForm({ firebaseReady, reason }: { firebaseReady: boolean; 
                   </Link>
                 </div>
                 <FormControl>
-                  <Input type="password" autoComplete="current-password" {...field} />
+                  <PasswordInput autoComplete="current-password" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
