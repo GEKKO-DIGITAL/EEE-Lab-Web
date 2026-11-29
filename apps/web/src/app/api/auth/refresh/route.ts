@@ -11,6 +11,8 @@ export async function GET(req: NextRequest) {
 }
 
 function safeNext(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/portal";
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
+    return "/portal";
+  }
   return value;
 }

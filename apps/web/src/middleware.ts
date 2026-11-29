@@ -27,8 +27,9 @@ export async function middleware(req: NextRequest) {
   const claims = token && SECRET ? await verifySession(token, SECRET) : null;
   const role = claims && claims.status !== "suspended" ? claims.role : null;
 
-  // Signed-in users skip the auth pages.
-  if (claims && role && (pathname === "/sign-in" || pathname === "/sign-up")) {
+  // Signed-in users skip the auth pages unless arriving from an explicit session-expiry redirect.
+  const hasAuthReason = Boolean(req.nextUrl.searchParams.get("reason"));
+  if (claims && role && !hasAuthReason && (pathname === "/sign-in" || pathname === "/sign-up")) {
     return NextResponse.redirect(new URL(homeFor(role), req.url));
   }
 
@@ -61,10 +62,12 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL("/portal/pending", req.url));
   }
   if (decision === "forbidden") {
-    return NextResponse.rewrite(new URL("/forbidden", req.url), {
+    const res = NextResponse.rewrite(new URL("/forbidden", req.url), {
       status: 403,
       request: { headers: requestHeaders },
     });
+    res.headers.set("content-security-policy", csp);
+    return res;
   }
 
   if (

@@ -5,11 +5,16 @@ import { toViewerChip } from "@eee/schemas";
 import { PortalSidebar, type PortalBadges } from "@/components/layout/portal-sidebar";
 import { PortalTopbar } from "@/components/layout/portal-topbar";
 import { getPortalBadges } from "@/features/portal/badges";
-import { getViewer } from "@/lib/auth/session";
+import { getCurrentUser, toSessionUser } from "@/lib/auth/session";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
-  const viewer = await getViewer();
-  if (!viewer) redirect("/sign-in");
+  const currentUser = await getCurrentUser();
+  if (!currentUser || currentUser.status === "suspended") {
+    // Route through refresh so a stale/revoked session cookie (e.g. after Alumni transition)
+    // is cleared cleanly before redirecting to /sign-in?reason=session.
+    redirect("/api/auth/refresh?next=/portal");
+  }
+  const viewer = toSessionUser(currentUser);
 
   // Pending users get a minimal shell without the sidebar.
   if (viewer.role === "pending") {

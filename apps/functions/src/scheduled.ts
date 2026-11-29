@@ -4,6 +4,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 
 import { app, commitInChunks, db } from "./lib/admin";
 import { writeSystemAudit } from "./lib/audit";
+import { createFirestoreGraduationDeps, runGraduatedStudentsTransition } from "./lib/graduation";
 import { SEARCH_SOURCES, syncSearchDoc } from "./lib/search-sync";
 import { computeStats, readStats, writeStats } from "./lib/stats";
 
@@ -168,6 +169,30 @@ export const cleanupOrphanMediaDaily = onSchedule(
         targetType: "media",
         targetLabel: `${removed} uncommitted uploads`,
         diff: { removed, cutoff },
+      });
+    }
+  },
+);
+
+/**
+ * Automated Alumni transition: runs daily on Cloud Run / Cloud Scheduler at
+ * 02:00 Asia/Dhaka. Moves students whose expected graduation year is strictly
+ * before the current Dhaka year into Alumni, syncs linked student login roles
+ * and Auth claims, and respects active pending year-gap extensions up to the
+ * fixed 60-day calendar backstop.
+ */
+export const transitionGraduatedStudentsDaily = onSchedule(
+  { schedule: "every day 02:00", timeZone: "Asia/Dhaka" },
+  async () => {
+    const summary = await runGraduatedStudentsTransition(createFirestoreGraduationDeps());
+    logger.info("[graduation] daily alumni transition", summary);
+    if (summary.transitionedPeople > 0) {
+      await writeSystemAudit({
+        action: "people.alumni-transition",
+        targetType: "person",
+        targetId: `year-${summary.currentYear}`,
+        targetLabel: `${summary.transitionedPeople} students transitioned to Alumni`,
+        diff: summary,
       });
     }
   },

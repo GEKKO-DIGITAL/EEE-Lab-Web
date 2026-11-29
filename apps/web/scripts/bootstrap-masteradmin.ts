@@ -53,6 +53,7 @@ async function main() {
     requestedRole: null,
     requestedStudentId: null,
     requestedBatch: null,
+    requestedGraduationYear: null,
     note: existing?.note ?? null,
     proof: existing?.proof ?? null,
     sessionVersion: (existing?.sessionVersion ?? 0) + 1,

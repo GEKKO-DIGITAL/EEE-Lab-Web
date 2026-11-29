@@ -3,10 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExternalLink, UserRound } from "lucide-react";
 
+import { getDhakaYear, isInGraduationGraceWindow } from "@eee/schemas";
+
 import { PersonChip, personSubtitle } from "@/components/cards/person-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { Button } from "@/components/ui/button";
+import { GraduationBanner } from "@/features/graduation/components/graduation-banner";
+import { getGraduationRequest } from "@/features/graduation/graduation.repo";
 import { ProfileForm } from "@/features/people/components/profile-form";
 import { getPersonById, getPrivateContact, toMember } from "@/features/people/people.repo";
 import { requireMember } from "@/lib/auth/guards";
@@ -35,7 +39,13 @@ export default async function ProfilePage() {
     );
   }
 
-  const [me, contact] = await Promise.all([toMember(person), getPrivateContact(person.id)]);
+  const showGraduationBanner = user.role === "student" && isInGraduationGraceWindow(person);
+  const [me, contact, graduationRequest] = await Promise.all([
+    toMember(person),
+    getPrivateContact(person.id),
+    showGraduationBanner ? getGraduationRequest(person.id) : Promise.resolve(null),
+  ]);
+  const currentYear = getDhakaYear();
 
   return (
     <div className="flex flex-col gap-6">
@@ -70,6 +80,14 @@ export default async function ProfilePage() {
               <dd className="text-foreground inline font-medium">{me.batch}</dd>
             </div>
           ) : null}
+          {me.graduationYear ? (
+            <div>
+              <dt className="inline">
+                {me.type === "alumni" ? "Graduated " : "Expected graduation "}
+              </dt>
+              <dd className="text-foreground inline font-medium">{me.graduationYear}</dd>
+            </div>
+          ) : null}
           <div>
             <dt className="inline">Visibility </dt>
             <dd className="text-foreground inline font-medium capitalize">{person.visibility}</dd>
@@ -77,9 +95,29 @@ export default async function ProfilePage() {
         </dl>
       </div>
       <p className="text-muted-foreground text-xs">
-        Name, student ID, batch and photo are maintained by the department office. Ask them if
-        something needs correcting.
+        Name, student ID, batch, graduation year and photo are maintained by the department office.
+        Ask them if something needs correcting.
       </p>
+      {showGraduationBanner && person.graduationYear ? (
+        <GraduationBanner
+          graduationYear={person.graduationYear}
+          currentYear={currentYear}
+          request={
+            graduationRequest
+              ? {
+                  kind: graduationRequest.kind,
+                  status: graduationRequest.status,
+                  currentGraduationYear: graduationRequest.currentGraduationYear,
+                  finalSemester: graduationRequest.finalSemester,
+                  thesisTitle: graduationRequest.thesisTitle,
+                  requestedGraduationYear: graduationRequest.requestedGraduationYear,
+                  reviewNote: graduationRequest.reviewNote,
+                  createdAt: graduationRequest.createdAt,
+                }
+              : null
+          }
+        />
+      ) : null}
       <ProfileForm person={me} contact={contact} />
     </div>
   );

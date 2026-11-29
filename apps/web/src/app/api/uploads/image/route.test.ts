@@ -38,6 +38,7 @@ function fakeUser(role: User["role"], status: User["status"] = "active", uid = `
     requestedRole: null,
     requestedStudentId: null,
     requestedBatch: null,
+    requestedGraduationYear: null,
     note: null,
     proof: null,
     sessionVersion: 0,

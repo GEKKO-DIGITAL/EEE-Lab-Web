@@ -4,10 +4,15 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { personToSearchDoc } from "@eee/search";
-import { personAdminInput, personPrivateContactSchema } from "@eee/schemas";
+import { getDhakaYear, personAdminInput, personPrivateContactSchema } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { getUserByUid, updateUser } from "@/features/auth/users.repo";
+import {
+  closePendingGraduationRequest,
+  recountPublicStats,
+  syncLinkedRoleForPersonType,
+} from "@/features/graduation/transition";
 import { fanOutPersonRename } from "@/features/people/fanout";
 import {
   deletePerson,
@@ -50,6 +55,19 @@ export async function savePersonAction(raw: unknown) {
       existing: existing ?? undefined,
     });
 
+    const currentYear = getDhakaYear();
+    if (
+      person.type === "student" &&
+      person.graduationYear !== null &&
+      person.graduationYear < currentYear
+    ) {
+      throw new AppError("validation", undefined, {
+        fieldErrors: {
+          graduationYear: `Set expected graduation year to ${currentYear} or later for current students, otherwise the scheduled job will transition them to Alumni.`,
+        },
+      });
+    }
+
     if (person.studentIdNorm) {
       const clash = await getPersonByStudentId(person.studentIdNorm);
       if (clash && clash.id !== person.id)
@@ -61,6 +79,20 @@ export async function savePersonAction(raw: unknown) {
     await savePerson(person);
     await upsertSearchDoc(personToSearchDoc(person, now));
     if (existing && existing.fullName !== person.fullName) await fanOutPersonRename(person);
+    if (existing && existing.type !== person.type) {
+      if (
+        (existing.type === "student" && person.type === "alumni") ||
+        (existing.type === "alumni" && person.type === "student")
+      ) {
+        await syncLinkedRoleForPersonType(person, person.type);
+      }
+      if (existing.type === "student" && person.type === "alumni") {
+        await closePendingGraduationRequest(person.id);
+      }
+      await recountPublicStats();
+    } else if (!existing && person.visibility === "public") {
+      await recountPublicStats();
+    }
 
     await writeAudit({
       actor,

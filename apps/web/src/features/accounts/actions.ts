@@ -4,10 +4,12 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { assignableRoles, can, outranks, ROLE_LABEL, type Role } from "@eee/rbac";
+import { getDhakaYear } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { revokeAllSessions, syncClaims } from "@/features/auth/service";
 import { getUserByUid, updateUser } from "@/features/auth/users.repo";
+import { recountPublicStats, syncLinkedPersonForUserRole } from "@/features/graduation/transition";
 import {
   getPersonById,
   linkPersonToUser,
@@ -46,6 +48,20 @@ export async function changeRoleAction(raw: unknown) {
       throw new AppError("forbidden");
     const user = await loadTarget(actor.uid, input.uid, actor.role);
     if (user.role === role) return;
+    if (role === "student" && user.personId) {
+      const linked = await getPersonById(user.personId);
+      const currentYear = getDhakaYear();
+      if (
+        linked &&
+        (linked.type === "student" || linked.type === "alumni") &&
+        linked.graduationYear !== null &&
+        linked.graduationYear < currentYear
+      ) {
+        throw blocked(
+          `Update ${linked.fullName}'s expected graduation year to ${currentYear} or later in People before switching them back to Student.`,
+        );
+      }
+    }
     const now = new Date().toISOString();
     await updateUser(user.uid, {
       role,
@@ -57,6 +73,13 @@ export async function changeRoleAction(raw: unknown) {
     const updated = (await getUserByUid(user.uid))!;
     await syncClaims(updated);
     await revokeAllSessions(user.uid); // force re-login so the new role takes effect everywhere
+    const syncedPerson = await syncLinkedPersonForUserRole(updated, role, now);
+    if (syncedPerson) {
+      await recountPublicStats();
+      revalidateTag(CACHE_TAGS.people);
+      revalidatePath("/portal/admin/people");
+      revalidatePath("/portal/admin/graduations");
+    }
     await writeAudit({
       actor,
       action: "account.change-role",

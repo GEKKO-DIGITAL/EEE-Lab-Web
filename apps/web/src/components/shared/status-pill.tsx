@@ -5,6 +5,7 @@ const TONE: Record<string, string> = {
   submitted: "bg-primary/10 text-primary",
   changes_requested: "bg-warning/12 text-warning",
   approved: "bg-success/12 text-success",
+  auto_completed: "bg-primary/10 text-primary",
   published: "bg-success/12 text-success",
   rejected: "bg-destructive/10 text-destructive",
   archived: "bg-muted text-muted-foreground",

@@ -24,6 +24,7 @@ describe("functions entry", () => {
         "purgeAuditLogsDaily",
         "recomputeStatsHourly",
         "repairSearchIndexDaily",
+        "transitionGraduatedStudentsDaily",
       ].sort(),
     );
   });

@@ -94,6 +94,7 @@ export type AccountRow = Pick<
   | "requestedRole"
   | "requestedStudentId"
   | "requestedBatch"
+  | "requestedGraduationYear"
   | "note"
   | "lastLoginAt"
   | "approvedAt"
@@ -116,6 +117,7 @@ export function toAccountRow(u: User, viewerUid?: string): AccountRow {
     requestedRole: u.requestedRole,
     requestedStudentId: u.requestedStudentId,
     requestedBatch: u.requestedBatch,
+    requestedGraduationYear: u.requestedGraduationYear,
     note: u.note,
     lastLoginAt: u.lastLoginAt,
     approvedAt: u.approvedAt,

@@ -25,12 +25,19 @@ for (const file of process.argv.slice(2)) {
   groups.set(ws, list);
 }
 
+const pnpmHoisted = path.join(root, "node_modules", ".pnpm", "node_modules");
+const nodePath = [pnpmHoisted, process.env.NODE_PATH].filter(Boolean).join(path.delimiter);
+
 let failed = false;
 for (const [ws, files] of groups) {
-  const result = spawnSync("pnpm", ["exec", "eslint", "--fix", "--no-warn-ignored", ...files], {
-    cwd: path.join(root, ws),
+  const wsDir = path.join(root, ws);
+  const eslintBin = path.join(wsDir, "node_modules", "eslint", "bin", "eslint.js");
+  // Invoke Node directly (no shell) so Next.js route paths like `(public)` and `[id]`
+  // are never misinterpreted by Windows cmd.exe.
+  const result = spawnSync(process.execPath, [eslintBin, "--fix", "--no-warn-ignored", ...files], {
+    cwd: wsDir,
     stdio: "inherit",
-    shell: process.platform === "win32",
+    env: { ...process.env, NODE_PATH: nodePath },
   });
   if (result.status !== 0) failed = true;
 }

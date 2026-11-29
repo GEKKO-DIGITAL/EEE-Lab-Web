@@ -306,6 +306,7 @@ export function generateDataset(seed = 20260101): Dataset {
         studentId: `${batch}-1-60-${roll}`,
         batch,
         session: `${batch}-${String(Number(batch) + 1).slice(2)}`,
+        graduationYear: Number(batch) + 4,
         headline: f.number.int({ min: 1, max: 10 }) > 6 ? f.helpers.arrayElement(["Final-year thesis student", "Undergraduate researcher", "Robotics club lead", "IEEE student branch volunteer"]) : null,
       }),
     );
@@ -346,6 +347,7 @@ export function generateDataset(seed = 20260101): Dataset {
     requestedRole: null,
     requestedStudentId: null,
     requestedBatch: null,
+    requestedGraduationYear: null,
     note: null,
     proof: null,
     sessionVersion: 0,
@@ -356,7 +358,7 @@ export function generateDataset(seed = 20260101): Dataset {
     updatedAt: daysAgo(1),
     ...extra,
   });
-  const demoStudent = students[0]!;
+  const demoStudent = students.find((s) => s.batch === "2022") ?? students[0]!;
   const demoAlumni = alumni[0]!;
   const demoTeacher = teachers[7]!;
   const demoAdmin = teachers[9]!;
@@ -384,6 +386,7 @@ export function generateDataset(seed = 20260101): Dataset {
         requestedRole: i < 4 ? "student" : "alumni",
         requestedStudentId: `${batch}-1-60-${(130 + i).toString().padStart(3, "0")}`,
         requestedBatch: batch,
+        requestedGraduationYear: Number(batch) + 4,
         note: i % 3 === 0 ? "I was in section B, supervisor Dr. Rahman." : null,
         providers: i % 2 ? ["google"] : ["password"],
         lastLoginAt: daysAgo(i),
