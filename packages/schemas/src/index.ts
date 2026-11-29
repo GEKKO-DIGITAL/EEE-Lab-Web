@@ -1,4 +1,5 @@
 export * from "./common";
+export * from "./media";
 export * from "./pagination";
 export * from "./user";
 export * from "./person";

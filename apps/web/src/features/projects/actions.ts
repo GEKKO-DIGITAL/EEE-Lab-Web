@@ -30,6 +30,7 @@ import { getDb, inc } from "@/lib/db";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
+import { dropMediaObject, resolveCoverUpdate } from "@/lib/media/commit";
 
 const idSchema = z.string().min(3).max(64);
 const EDITABLE: Project["status"][] = ["draft", "changes_requested"];
@@ -102,13 +103,25 @@ export async function saveProjectAction(input: { id?: string | null; data: unkno
         throw blocked(
           "This project is under review or already published, so it can't be edited. Ask your supervisor if something needs changing.",
         );
-      await updateProject(existing.id, fields);
+      const {
+        coverPath,
+        change: coverChange,
+        previousToDelete,
+      } = await resolveCoverUpdate({
+        kind: "project-cover",
+        mediaId: data.coverMediaId,
+        previousPath: existing.coverPath,
+        actor: user,
+      });
+      await updateProject(existing.id, { ...fields, coverPath });
+      await dropMediaObject(previousToDelete);
       await writeAudit({
         actor: user,
         action: "project.update",
         targetType: "project",
         targetId: existing.id,
         targetLabel: fields.title,
+        ...(coverChange !== "unchanged" ? { diff: { cover: coverChange } } : {}),
         ...(await requestMeta()),
       });
       revalidatePath(`/portal/projects/${existing.id}`);
@@ -116,6 +129,12 @@ export async function saveProjectAction(input: { id?: string | null; data: unkno
       return { id: existing.id };
     }
 
+    const { coverPath } = await resolveCoverUpdate({
+      kind: "project-cover",
+      mediaId: data.coverMediaId,
+      previousPath: null,
+      actor: user,
+    });
     const project: Project = {
       id: newId(),
       tenantId: "eee",
@@ -125,7 +144,7 @@ export async function saveProjectAction(input: { id?: string | null; data: unkno
       slug: slugWithSuffix(data.title),
       ...fields,
       reportPath: null,
-      coverPath: null,
+      coverPath,
       status: "draft",
       submittedAt: null,
       reviewedAt: null,
@@ -140,6 +159,7 @@ export async function saveProjectAction(input: { id?: string | null; data: unkno
       targetType: "project",
       targetId: project.id,
       targetLabel: project.title,
+      ...(coverPath ? { diff: { cover: "changed" } } : {}),
       ...(await requestMeta()),
     });
     revalidatePath("/portal/projects");

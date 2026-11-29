@@ -36,4 +36,5 @@ export {
   cleanupInvitesDaily,
   purgeAuditLogsDaily,
   repairSearchIndexDaily,
+  cleanupOrphanMediaDaily,
 } from "./scheduled";

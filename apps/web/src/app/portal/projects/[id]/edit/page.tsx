@@ -10,6 +10,7 @@ import { ProjectForm } from "@/features/projects/components/project-form";
 import { getProject } from "@/features/projects/projects.repo";
 import { listResearchAreas } from "@/features/research/research.repo";
 import { requirePermission } from "@/lib/auth/guards";
+import { resolveUrl } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Edit project" };
 
@@ -21,13 +22,14 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
   if (project.status !== "draft" && project.status !== "changes_requested")
     redirect(`/portal/projects/${project.id}`);
 
-  const [me, students, supervisor, areas] = await Promise.all([
+  const [me, students, supervisor, areas, coverUrl] = await Promise.all([
     getPersonById(user.personId).then((p) => (p ? toPublic(p) : null)),
     getPeopleByIds(project.studentIds).then((ps) => Promise.all(ps.map(toPublic))),
     project.supervisorId
       ? getPersonById(project.supervisorId).then((p) => (p ? toPublic(p) : null))
       : null,
     listResearchAreas(),
+    resolveUrl(project.coverPath),
   ]);
   if (!me) notFound();
 
@@ -49,6 +51,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
       />
       <ProjectForm
         project={project}
+        initialCoverUrl={coverUrl}
         self={{ id: me.id, name: me.fullName, sub: personSubtitle(me) }}
         initialStudents={project.studentIds.map((sid) => {
           const p = students.find((s) => s.id === sid);

@@ -1,23 +1,28 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ImagePlus, Loader2, Pencil, Star, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Pencil, Star, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
-import type { GalleryPhotoPublic } from "@eee/schemas";
+import {
+  MEDIA_INTAKE_MAX_BYTES,
+  type GalleryPhotoPublic,
+  type MediaUploadResult,
+} from "@eee/schemas";
 
-import { AlbumDialog } from "@/features/gallery/components/gallery-admin";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   addPhotoAction,
   removePhotoAction,
   reorderPhotosAction,
   updatePhotoAction,
 } from "@/features/gallery/actions";
+import { AlbumDialog } from "@/features/gallery/components/gallery-admin";
 import { cn } from "@/lib/utils";
 
 type Album = {
@@ -26,39 +31,70 @@ type Album = {
   description: string | null;
   takenAt: string | null;
   status: string;
-  coverUrl: string | null;
+  coverPhotoId: string | null;
 };
 
-export function AlbumEditor({
-  album,
-  photos,
-  uploadsEnabled,
-}: {
-  album: Album;
-  photos: GalleryPhotoPublic[];
-  uploadsEnabled: boolean;
-}) {
+type UploadEnvelope =
+  | { ok: true; data: MediaUploadResult }
+  | { ok: false; error: { title: string; description: string } };
+
+export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPhotoPublic[] }) {
   const router = useRouter();
+  const fileInputId = useId();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
-  const [pending, start] = useTransition();
-  const [url, setUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [uploadState, setUploadState] = useState<{ current: number; total: number } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
-  function add() {
-    if (!url.trim()) return;
-    start(async () => {
-      const res = await addPhotoAction({ albumId: album.id, path: url.trim(), caption });
-      if (res.ok) {
-        toast.success("Photo added");
-        setUrl("");
-        setCaption("");
-        router.refresh();
-      } else
-        toast.error(res.error.title, {
-          description: res.error.fieldErrors?.path ?? res.error.description,
+  async function uploadFiles(files: FileList | null) {
+    if (!files || files.length === 0 || uploadState) return;
+    const list = Array.from(files);
+    setUploadError(null);
+    let added = 0;
+
+    for (let i = 0; i < list.length; i++) {
+      const file = list[i]!;
+      setUploadState({ current: i + 1, total: list.length });
+      if (file.size > MEDIA_INTAKE_MAX_BYTES) {
+        setUploadError(`${file.name} is larger than 15 MB. Skipped.`);
+        continue;
+      }
+      try {
+        const body = new FormData();
+        body.set("file", file);
+        const res = await fetch("/api/uploads/image?kind=gallery-photo", {
+          method: "POST",
+          body,
         });
-    });
+        const json = (await res.json()) as UploadEnvelope;
+        if (!json.ok) {
+          setUploadError(json.error.description);
+          continue;
+        }
+        const saved = await addPhotoAction({
+          albumId: album.id,
+          mediaId: json.data.mediaId,
+          caption: list.length === 1 && caption.trim() ? caption.trim() : undefined,
+        });
+        if (saved.ok) {
+          added++;
+        } else {
+          setUploadError(saved.error.description);
+        }
+      } catch {
+        setUploadError("We couldn't upload that photo. Check your connection and try again.");
+      }
+    }
+
+    setUploadState(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (added > 0) {
+      toast.success(added === 1 ? "Photo uploaded" : `${added} photos uploaded`);
+      if (list.length === 1) setCaption("");
+      router.refresh();
+    }
   }
 
   async function move(index: number, dir: -1 | 1) {
@@ -108,7 +144,7 @@ export function AlbumEditor({
               <ImagePlus className="text-muted-foreground size-6" />
               <p className="text-sm font-medium">No photos yet</p>
               <p className="text-muted-foreground text-xs">
-                Add photos from the panel on the right. The first photo becomes the cover.
+                Upload photos from the panel on the right. The first photo becomes the cover.
               </p>
             </CardContent>
           </Card>
@@ -129,7 +165,7 @@ export function AlbumEditor({
                   className="aspect-[4/3] w-full object-cover"
                   loading="lazy"
                 />
-                {album.coverUrl && album.coverUrl === p.url ? (
+                {album.coverPhotoId === p.id ? (
                   <span className="bg-background/90 absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
                     Cover
                   </span>
@@ -206,41 +242,54 @@ export function AlbumEditor({
             ) : null}
           </CardContent>
         </Card>
+
         <Card>
           <CardContent className="flex flex-col gap-3 p-4">
-            <h2 className="text-sm font-semibold">Add a photo</h2>
+            <h2 className="text-sm font-semibold">Upload photos</h2>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="photo-url">Image link</Label>
-              <Input
-                id="photo-url"
-                type="url"
-                placeholder="https://…/photo.jpg"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="photo-caption">Caption</Label>
+              <Label htmlFor="photo-caption">
+                Caption{" "}
+                <span className="text-muted-foreground font-normal">(optional, single photo)</span>
+              </Label>
               <Input
                 id="photo-caption"
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
                 maxLength={300}
+                placeholder="Lab demonstration"
+                disabled={uploadState !== null}
               />
             </div>
-            <Button onClick={add} disabled={pending || !url.trim()} className="press">
-              {pending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <ImagePlus className="size-4" />
-              )}{" "}
-              Add photo
-            </Button>
-            <p className="text-muted-foreground text-xs">
-              {uploadsEnabled
-                ? "Direct uploads from your computer are available once Firebase Storage is connected."
-                : "Demo mode: paste image links. File uploads switch on automatically with Firebase Storage."}
-            </p>
+            <input
+              id={fileInputId}
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={uploadState !== null}
+              className="sr-only"
+              onChange={(e) => void uploadFiles(e.target.files)}
+            />
+            {uploadState ? (
+              <div role="status" aria-live="polite" className="flex flex-col gap-2">
+                <Skeleton className="aspect-[4/3] w-full rounded-md" />
+                <p className="num text-muted-foreground text-xs">
+                  Optimising {uploadState.current} of {uploadState.total}…
+                </p>
+              </div>
+            ) : (
+              <Button type="button" className="press" onClick={() => fileInputRef.current?.click()}>
+                <Upload className="size-4" /> Choose photos
+              </Button>
+            )}
+            <Label htmlFor={fileInputId} className="text-muted-foreground text-xs font-normal">
+              JPG, PNG or WebP. Large photos are optimised automatically (stored at 2 MB max).
+            </Label>
+            {uploadError ? (
+              <p role="alert" className="text-destructive text-xs">
+                {uploadError}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       </aside>

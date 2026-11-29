@@ -33,23 +33,23 @@ Public website + member portal + admin CMS for a Department of Electrical & Elec
 
 Only what the product needs, taken from the GEKKO DIGITAL tech stack guide:
 
-| Area           | Choice                                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------------------- |
-| Framework      | Next.js 15.5 (App Router, RSC, Server Actions, Turbopack dev), React 19, TypeScript strict                    |
-| Monorepo       | pnpm workspaces + Turborepo                                                                                   |
-| Styling / UI   | Tailwind CSS v4, shadcn/ui (Radix primitives), Lucide icons, `next-themes`, `sonner` toasts, `cmdk`           |
-| Animation      | `motion` (Framer Motion, `LazyMotion` + `m.*`) with an Astryx / Aceternity-style layer in `components/astryx` |
-| Type           | Space Grotesk (headings), Geist (body), JetBrains Mono (IDs, numbers, `// labels`), via Fontsource / `geist`  |
-| Data on client | TanStack Query (cursor pages), TanStack Table (tables), `nuqs` (URL-synced filters, `?size=`, `?view=`)       |
-| Forms          | React Hook Form + Zod (schemas shared with the server through `@eee/schemas`)                                 |
-| Backend        | Firebase Firestore + Storage via **firebase-admin** (server only); Firebase Auth client SDK for sign-in only  |
-| Sessions       | HttpOnly JWT cookie signed with `jose` (HS256), custom claims mirrored into the token                         |
-| Functions      | Cloud Functions for Firebase (2nd gen, Node 22, `asia-south1`), bundled with esbuild                          |
-| Env            | `@t3-oss/env-nextjs` + Zod                                                                                    |
-| Abuse control  | Upstash Ratelimit (sliding window; in-memory fallback when unset), Firebase App Check (reCAPTCHA v3)          |
-| Testing        | Vitest + Testing Library (unit), Playwright (e2e, desktop + mobile), Firebase Emulators                       |
-| Quality        | ESLint (flat config), Prettier, Husky + lint-staged, Commitlint (conventional commits)                        |
-| CI / hosting   | GitHub Actions (format, lint, typecheck, unit, build, e2e, rules check), Vercel for the web app               |
+| Area           | Choice                                                                                                                                                                |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework      | Next.js 15.5 (App Router, RSC, Server Actions, Turbopack dev), React 19, TypeScript strict                                                                            |
+| Monorepo       | pnpm workspaces + Turborepo                                                                                                                                           |
+| Styling / UI   | Tailwind CSS v4, shadcn/ui (Radix primitives), Lucide icons, `next-themes`, `sonner` toasts, `cmdk`                                                                   |
+| Animation      | `motion` (Framer Motion, `LazyMotion` + `m.*`) with an Astryx / Aceternity-style layer in `components/astryx`                                                         |
+| Type           | Space Grotesk (headings), Geist (body), JetBrains Mono (IDs, numbers, `// labels`), via Fontsource / `geist`                                                          |
+| Data on client | TanStack Query (cursor pages), TanStack Table (tables), `nuqs` (URL-synced filters, `?size=`, `?view=`)                                                               |
+| Forms          | React Hook Form + Zod (schemas shared with the server through `@eee/schemas`)                                                                                         |
+| Backend        | Firebase Firestore + Storage via **firebase-admin** (server only); Firebase Auth client SDK for sign-in only; `sharp` for server-side image compression (≤ 2 MB WebP) |
+| Sessions       | HttpOnly JWT cookie signed with `jose` (HS256), custom claims mirrored into the token                                                                                 |
+| Functions      | Cloud Functions for Firebase (2nd gen, Node 22, `asia-south1`), bundled with esbuild                                                                                  |
+| Env            | `@t3-oss/env-nextjs` + Zod                                                                                                                                            |
+| Abuse control  | Upstash Ratelimit (sliding window; in-memory fallback when unset), Firebase App Check (reCAPTCHA v3)                                                                  |
+| Testing        | Vitest + Testing Library (unit), Playwright (e2e, desktop + mobile), Firebase Emulators                                                                               |
+| Quality        | ESLint (flat config), Prettier, Husky + lint-staged, Commitlint (conventional commits)                                                                                |
+| CI / hosting   | GitHub Actions (format, lint, typecheck, unit, build, e2e, rules check), Vercel for the web app                                                                       |
 
 Deliberately **not** used: client-side Firestore SDK, a global state library (Zustand is in the guide but nothing needs shared client state yet), a charting library, a headless CMS or a search SaaS.
 
@@ -191,6 +191,7 @@ Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `users`, `papers`, `eve
 | `cleanupInvitesDaily`                                                                                                                            | Schedule (daily)  | Deletes invites expired more than 30 days ago                                                                                                          |
 | `purgeAuditLogsDaily`                                                                                                                            | Schedule (daily)  | Deletes audit entries past their 365-day `expiresAt`                                                                                                   |
 | `repairSearchIndexDaily`                                                                                                                         | Schedule (daily)  | Re-projects everything updated in the last 25 h, catching any missed trigger                                                                           |
+| `cleanupOrphanMediaDaily`                                                                                                                        | Schedule (daily)  | Deletes uncommitted `media/` uploads older than 24 h (audited)                                                                                         |
 
 The web app performs the same search projection and counter updates inline on write, so the site is correct even before functions are deployed; the functions make it eventually consistent under concurrent edits, external writes and failures.
 
@@ -200,7 +201,8 @@ The web app performs the same search projection and counter updates inline on wr
 - **Middleware + guards.** `middleware.ts` applies the route policy from `@eee/rbac` (public / sign-in / pending / forbidden) and returns JSON envelopes (401/403) for `/api/*`. Server Actions and route handlers additionally call `requireUser / requireMember / requireRole / requirePermission`.
 - **Error envelope.** `AppError(code)` + `safeAction` produce `{ ok: false, error: { code, title, description } }` with user-facing copy from `lib/errors/messages.ts`. Stack traces and internal messages never leave the server; global and segment error boundaries render friendly pages.
 - **Headers.** Strict CSP with a per-request nonce (passed down to the theme script), HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; `x-powered-by` removed.
-- **Rate limiting.** Buckets `auth`, `signup`, `contact`, `search`, `upload` (`lib/security/rate-limit.ts`), Upstash sliding window or in-memory fallback, 429 with a friendly message.
+- **Rate limiting.** Buckets `auth`, `signup`, `contact`, `search`, `upload`, `media` (`lib/security/rate-limit.ts`), Upstash sliding window or in-memory fallback, 429 with a friendly message.
+- **Media uploads.** Cover images (`event-cover`, `news-cover`, `project-cover`, `research-cover`), gallery photos (`gallery-photo`), and registration proofs upload originals (up to 15 MB) to `/api/uploads/image` or `/api/registration/proof`. The server strips EXIF/GPS and compresses every image with `sharp` to `≤ 2 MB` WebP (PDF proofs must be `≤ 2 MB`), returning only an opaque `mediaId` + preview URL. Uncommitted uploads are purged after 24 h by `cleanupOrphanMediaDaily`.
 - **App Check.** reCAPTCHA v3 token sent as `x-firebase-appcheck` on session exchange and contact form; verified server-side when `APP_CHECK_ENFORCE=true`.
 - **Audit log.** Every admin mutation records actor (by display name), action, target label and a diff; viewable at Admin → Activity, retained 365 days.
 - **Registration proof.** While waiting for approval an applicant can attach a photo or PDF of their student ID (`POST /api/registration/proof`, 4 MB, JPG/PNG/WebP/PDF, checked by file signature, rate limited under the `upload` bucket). Reviewers with `registrations:review` open **Review** on a request to see every detail plus the proof (`GET /api/admin/registrations/proof`, private, never cached). The file is stored under `registration-proofs/` (in memory in demo mode) and deleted as soon as the request is approved or declined.
@@ -259,3 +261,4 @@ See `docs/adr/`:
 - [0003 — Firestore-native search tokens](docs/adr/0003-firestore-native-search.md)
 - [0004 — Memory data source and demo auth](docs/adr/0004-memory-and-demo-mode.md)
 - [0005 — Hybrid sign-up](docs/adr/0005-hybrid-signup.md)
+- [0006 — Server-side image pipeline & 2 MB cap](docs/adr/0006-server-side-image-pipeline.md)

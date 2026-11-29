@@ -13,6 +13,7 @@ import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { getDb, inc } from "@/lib/db";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
+import { dropMediaObject } from "@/lib/media/commit";
 
 import { deleteProject, getProject, updateProject } from "./projects.repo";
 
@@ -109,6 +110,7 @@ export async function deleteProjectAction(raw: unknown) {
       for (const sid of p.studentIds) await people.update(sid, { projectCount: inc(-1) });
     }
     await deleteProject(pid);
+    await dropMediaObject(p.coverPath);
     await upsertSearchDoc(null, `project_${pid}`);
     await writeAudit({
       actor,

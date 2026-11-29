@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/env";
 import { fail } from "@/lib/errors/action-result";
 
-type Bucket = "auth" | "contact" | "search" | "upload" | "signup";
+type Bucket = "auth" | "contact" | "search" | "upload" | "media" | "signup";
 
 const LIMITS: Record<Bucket, { tokens: number; window: `${number} ${"s" | "m" | "h"}` }> = {
   auth: { tokens: 10, window: "1 m" },
@@ -13,6 +13,7 @@ const LIMITS: Record<Bucket, { tokens: number; window: `${number} ${"s" | "m" | 
   contact: { tokens: 3, window: "10 m" },
   search: { tokens: 60, window: "1 m" },
   upload: { tokens: 20, window: "10 m" },
+  media: { tokens: 60, window: "10 m" },
 };
 
 type Limiter = { limit: (key: string) => Promise<{ success: boolean; reset: number }> };

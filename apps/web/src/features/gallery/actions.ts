@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   COLLECTIONS,
   galleryAlbumInput,
+  mediaIdSchema,
   publishStatus,
   type GalleryAlbum,
   type GalleryPhoto,
@@ -18,6 +19,7 @@ import { getDb } from "@/lib/db";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
+import { claimUploadedMedia, dropMediaObject } from "@/lib/media/commit";
 
 import { deleteAlbum, getAlbum, saveAlbum } from "./gallery.repo";
 
@@ -73,34 +75,37 @@ export async function saveAlbumAction(raw: unknown) {
   });
 }
 
-/** Photos are referenced by URL/path here; direct uploads go through signed URLs (see lib/storage). */
+/** Photos must be uploaded through `/api/uploads/image?kind=gallery-photo` so every image stays <= 2 MB WebP. */
 export async function addPhotoAction(raw: unknown) {
   return safeAction("gallery.addPhoto", async () => {
     const actor = await requirePermission("gallery:manage");
     const input = z
       .object({
         albumId,
-        path: z.string().trim().min(1).max(2000),
+        mediaId: mediaIdSchema,
         caption: z.string().trim().max(300).optional(),
-        width: z.coerce.number().int().min(1).max(20000).default(1600),
-        height: z.coerce.number().int().min(1).max(20000).default(1067),
       })
+      .strict()
       .parse(raw);
     const album = await getAlbum(input.albumId);
     if (!album) throw new AppError("not-found", "Album");
     if (album.photoCount >= 200)
       throw blocked("Albums hold up to 200 photos. Start a new album for more.");
-    if (!/^https:\/\//.test(input.path) && !/^gallery\//.test(input.path))
-      throw new AppError("validation", undefined, {
-        fieldErrors: { path: "Use an https:// image link or an uploaded file path." },
-      });
+
+    const claimed = await claimUploadedMedia({
+      kind: "gallery-photo",
+      mediaId: input.mediaId,
+      actor,
+      canOverrideOwner: true,
+    });
+
     const now = new Date().toISOString();
     const photo: GalleryPhoto = {
       id: newId(),
-      path: input.path,
+      path: claimed.path,
       caption: blank(input.caption),
-      width: input.width,
-      height: input.height,
+      width: claimed.width,
+      height: claimed.height,
       order: album.photoCount,
       createdAt: now,
     };
@@ -175,6 +180,7 @@ export async function removePhotoAction(raw: unknown) {
     const photo = await photos.get(photoId);
     if (!photo) return;
     await photos.delete(photoId);
+    await dropMediaObject(photo.path);
     const remaining = await photos.query({ orderBy: [["order", "asc"]], limit: 1 });
     await saveAlbum({
       ...album,
@@ -201,7 +207,10 @@ export async function deleteAlbumAction(raw: unknown) {
     const album = await getAlbum(id);
     if (!album) throw new AppError("not-found", "Album");
     const photos = await photosOf(id);
-    for (const p of await photos.query({ limit: 500 })) await photos.delete(p.id);
+    for (const p of await photos.query({ limit: 500 })) {
+      await photos.delete(p.id);
+      await dropMediaObject(p.path);
+    }
     await deleteAlbum(id);
     await writeAudit({
       actor,
