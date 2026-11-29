@@ -248,7 +248,9 @@ test.describe("admin CMS", () => {
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
       "base64",
     );
-    const name = `e2e-id-${Date.now()}.png`;
+    const stem = `e2e-id-${Date.now()}`;
+    const name = `${stem}.png`;
+    const storedName = `${stem}.webp`;
 
     // The applicant attaches a photo of their ID on the waiting screen.
     await demoSignIn(page, "pending");
@@ -264,7 +266,7 @@ test.describe("admin CMS", () => {
     await expect(page.getByText("Proof attached", { exact: true })).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByText(name)).toBeVisible();
+    await expect(page.getByText(storedName)).toBeVisible();
 
     // Files are judged by content, not by name or declared type.
     const fake = await page.request.post("/api/registration/proof", {
@@ -281,7 +283,7 @@ test.describe("admin CMS", () => {
     // The reviewer sees the details and the proof in one dialog.
     await demoSignIn(page, "admin");
     await page.goto("/portal/admin/registrations");
-    const row = page.locator("div[id^='req-']").filter({ hasText: name });
+    const row = page.locator("div[id^='req-']").filter({ hasText: storedName });
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: /^review/i }).click();
     const dialog = page.getByRole("dialog");
@@ -350,5 +352,45 @@ test.describe("admin CMS", () => {
     const header = (await res.text()).split("\n")[0] ?? "";
     expect(header).toContain("email");
     expect(header).not.toMatch(/sessionVersion|providers|photoURL/);
+  });
+
+  test("admin uploads an event cover and server compresses it without leaking storage paths", async ({
+    page,
+  }) => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR42mP8z8BQz0AEwMDAwAAfAAK8hY3sAAAAAElFTkSuQmCC",
+      "base64",
+    );
+    await demoSignIn(page, "admin");
+    await page.goto("/portal/admin/events/new");
+
+    const stamp = `Compressed Cover ${Date.now()}`;
+    await page.getByLabel(/^title/i).fill(stamp);
+    await page.getByLabel(/^starts/i).fill("2027-02-15T10:00");
+
+    const uploadDone = page.waitForResponse(
+      (r) => r.url().includes("/api/uploads/image?kind=event-cover") && r.ok(),
+    );
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name: "banner.png", mimeType: "image/png", buffer: png });
+    const uploadRes = await uploadDone;
+    const uploadJson = await uploadRes.json();
+    expect(uploadJson.ok).toBe(true);
+    expect(uploadJson.data.bytes).toBeLessThanOrEqual(2 * 1024 * 1024);
+    expect("path" in uploadJson.data).toBe(false);
+    expect(JSON.stringify(uploadJson)).not.toContain(".webp");
+
+    const preview = page.getByRole("img", { name: /event cover preview/i });
+    await expect(preview).toBeVisible();
+    await expect
+      .poll(() => preview.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+
+    await page.getByRole("button", { name: /^publish$/i }).click();
+    await expect(page.getByText(/event published/i).first()).toBeVisible({ timeout: 15_000 });
+
+    const visible = await page.locator("body").innerText();
+    expect(visible).not.toMatch(/media\/event-cover|demo-admin|eyJ[\w-]{10,}/);
   });
 });

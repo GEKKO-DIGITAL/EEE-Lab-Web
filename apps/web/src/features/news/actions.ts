@@ -14,6 +14,7 @@ import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildNewsDoc } from "@/lib/domain/content";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
+import { dropMediaObject, resolveCoverUpdate } from "@/lib/media/commit";
 
 import { deleteNews, getNews, saveNews } from "./news.repo";
 
@@ -48,6 +49,17 @@ export async function saveNewsAction(raw: unknown) {
       throw new AppError("forbidden");
     if (!isPublisher && input.status !== "draft") throw new AppError("forbidden");
 
+    const {
+      coverPath,
+      change: coverChange,
+      previousToDelete,
+    } = await resolveCoverUpdate({
+      kind: "news-cover",
+      mediaId: input.data.coverMediaId,
+      previousPath: existing?.coverPath,
+      actor,
+      canOverrideOwner: isPublisher,
+    });
     const now = new Date().toISOString();
     const doc: News = buildNewsDoc(input.data, {
       now,
@@ -55,6 +67,7 @@ export async function saveNewsAction(raw: unknown) {
       authorName: actor.displayName,
       existing: existing ?? undefined,
     });
+    doc.coverPath = coverPath;
     doc.status = input.status;
     doc.publishedAt =
       input.status === "published"
@@ -63,6 +76,7 @@ export async function saveNewsAction(raw: unknown) {
     if (input.status === "published" && (!existing || existing.status !== "published"))
       doc.publishedAt = now;
     await saveNews(doc);
+    await dropMediaObject(previousToDelete);
     await upsertSearchDoc(newsToSearchDoc(doc, now), `news_${doc.id}`);
     await writeAudit({
       actor,
@@ -76,6 +90,7 @@ export async function saveNewsAction(raw: unknown) {
       targetType: "news",
       targetId: doc.id,
       targetLabel: doc.title,
+      ...(coverChange !== "unchanged" ? { diff: { cover: coverChange } } : {}),
       ...(await requestMeta()),
     });
     invalidateNews(doc.slug);
@@ -141,6 +156,7 @@ export async function deleteNewsAction(raw: unknown) {
     const n = await getNews(id);
     if (!n) throw new AppError("not-found", "Article");
     await deleteNews(id);
+    await dropMediaObject(n.coverPath);
     await upsertSearchDoc(null, `news_${id}`);
     await writeAudit({
       actor,

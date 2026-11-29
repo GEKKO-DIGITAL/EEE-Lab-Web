@@ -53,6 +53,27 @@ export async function listPhotos(albumId: string, limit = 200): Promise<GalleryP
   );
 }
 
+/**
+ * List album photos alongside the id of whichever photo matches `coverPath`.
+ * Comparing raw paths on the server avoids false negatives when V4 signed URLs
+ * are generated with slightly different timestamps.
+ */
+export async function listPhotosForEditor(
+  albumId: string,
+  coverPath: string | null,
+  limit = 200,
+): Promise<{ photos: GalleryPhotoPublic[]; coverPhotoId: string | null }> {
+  const c = await col();
+  const rows = await c
+    .sub<GalleryPhoto>(albumId, "photos")
+    .query({ orderBy: [["order", "asc"]], limit });
+  const coverPhotoId = coverPath ? (rows.find((r) => r.path === coverPath)?.id ?? null) : null;
+  const photos = await Promise.all(
+    rows.map(async ({ path, ...rest }) => ({ ...rest, url: (await resolveUrl(path)) ?? "" })),
+  );
+  return { photos, coverPhotoId };
+}
+
 export async function saveAlbum(a: GalleryAlbum) {
   await (await col()).set(a.id, a);
 }

@@ -1,6 +1,14 @@
-import type { RegistrationProof } from "@eee/schemas";
+import {
+  MEDIA_INTAKE_MAX_BYTES,
+  MEDIA_MAX_BYTES,
+  type RegistrationProof,
+} from "@eee/schemas";
 
-export const PROOF_MAX_BYTES = 4 * 1024 * 1024;
+/** Stored ceiling for every registration proof (and hard limit for PDFs). */
+export const PROOF_MAX_BYTES = MEDIA_MAX_BYTES;
+
+/** Largest original image accepted before server-side compression to <= PROOF_MAX_BYTES. */
+export const PROOF_INTAKE_MAX_BYTES = MEDIA_INTAKE_MAX_BYTES;
 
 export type ProofType = RegistrationProof["contentType"];
 
@@ -49,7 +57,9 @@ export type ProofCheck =
 
 export function checkProof(bytes: Uint8Array): ProofCheck {
   if (bytes.length === 0) return { ok: false, reason: "empty" };
-  if (bytes.length > PROOF_MAX_BYTES) return { ok: false, reason: "too-large" };
   const type = sniffProofType(bytes);
-  return type ? { ok: true, type } : { ok: false, reason: "type" };
+  if (!type) return { ok: false, reason: "type" };
+  const limit = type === "application/pdf" ? PROOF_MAX_BYTES : PROOF_INTAKE_MAX_BYTES;
+  if (bytes.length > limit) return { ok: false, reason: "too-large" };
+  return { ok: true, type };
 }

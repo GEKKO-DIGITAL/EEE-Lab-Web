@@ -11,6 +11,7 @@ import {
   slug,
   storagePath,
 } from "./common";
+import { mediaIdSchema } from "./media";
 
 export const eventType = z.enum([
   "seminar",
@@ -84,6 +85,7 @@ export const eventInput = z.object({
   organizerIds: z.array(docId).max(10).default([]),
   audience: z.enum(["public", "members", "students", "alumni"]).default("public"),
   featured: z.boolean().default(false),
+  coverMediaId: mediaIdSchema.nullable().optional(),
 });
 export type EventInput = z.infer<typeof eventInput>;
 

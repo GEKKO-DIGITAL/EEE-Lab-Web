@@ -14,6 +14,7 @@ import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
+import { dropMediaObject, resolveCoverUpdate } from "@/lib/media/commit";
 
 import { getResearchArea, saveResearchArea, updateResearchArea } from "./research.repo";
 
@@ -40,6 +41,17 @@ export async function saveResearchAreaAction(raw: unknown) {
       throw new AppError("validation", undefined, {
         fieldErrors: { headPersonId: "That person no longer exists." },
       });
+    const {
+      coverPath,
+      change: coverChange,
+      previousToDelete,
+    } = await resolveCoverUpdate({
+      kind: "research-cover",
+      mediaId: data.coverMediaId,
+      previousPath: existing?.coverPath,
+      actor,
+      canOverrideOwner: true,
+    });
     const now = new Date().toISOString();
     const area: ResearchArea = {
       id: existing?.id ?? newId(),
@@ -53,7 +65,7 @@ export async function saveResearchAreaAction(raw: unknown) {
       description: blank(data.description),
       headPersonId: head?.id ?? null,
       headName: head?.fullName ?? null,
-      coverPath: existing?.coverPath ?? null,
+      coverPath,
       icon: data.icon || "cpu",
       memberCount: existing?.memberCount ?? 0,
       paperCount: existing?.paperCount ?? 0,
@@ -62,6 +74,7 @@ export async function saveResearchAreaAction(raw: unknown) {
       active: data.active,
     };
     await saveResearchArea(area);
+    await dropMediaObject(previousToDelete);
     await upsertSearchDoc(researchAreaToSearchDoc(area, now), `research_${area.id}`);
     await writeAudit({
       actor,
@@ -69,6 +82,7 @@ export async function saveResearchAreaAction(raw: unknown) {
       targetType: "researchArea",
       targetId: area.id,
       targetLabel: area.name,
+      ...(coverChange !== "unchanged" ? { diff: { cover: coverChange } } : {}),
       ...(await requestMeta()),
     });
     invalidate(area.slug);

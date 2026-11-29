@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { projectType, type Project, type ResearchAreaPublic } from "@eee/schemas";
 
+import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
 import { PersonPicker, type PickedPerson } from "@/components/shared/person-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -60,12 +61,14 @@ const TYPE_LABEL: Record<Project["type"], string> = {
 
 export function ProjectForm({
   project,
+  initialCoverUrl,
   self,
   initialStudents,
   initialSupervisor,
   areas,
 }: {
   project: Project | null;
+  initialCoverUrl?: string | null;
   self: PickedPerson;
   initialStudents: PickedPerson[];
   initialSupervisor: PickedPerson | null;
@@ -73,6 +76,10 @@ export function ProjectForm({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [cover, setCover] = useState<CoverMediaValue>({
+    mediaId: undefined,
+    previewUrl: initialCoverUrl ?? null,
+  });
   const [students, setStudents] = useState<PickedPerson[]>(
     initialStudents.length ? initialStudents : [self],
   );
@@ -117,6 +124,7 @@ export function ProjectForm({
             .slice(0, 12),
           repoUrl: v.repoUrl,
           demoUrl: v.demoUrl,
+          coverMediaId: cover.mediaId,
         },
       });
       if (res.ok) {
@@ -223,6 +231,13 @@ export function ProjectForm({
                 <FormMessage />
               </FormItem>
             )}
+          />
+          <ImageUploadField
+            kind="project-cover"
+            value={cover}
+            onChange={setCover}
+            disabled={pending}
+            alt="Project cover preview"
           />
         </Section>
 

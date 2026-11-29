@@ -6,11 +6,9 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { StatusPill } from "@/components/shared/status-pill";
 import { Button } from "@/components/ui/button";
-import { env } from "@/env";
 import { AlbumEditor } from "@/features/gallery/components/album-editor";
-import { getAlbum, listPhotos } from "@/features/gallery/gallery.repo";
+import { getAlbum, listPhotosForEditor } from "@/features/gallery/gallery.repo";
 import { requirePermission } from "@/lib/auth/guards";
-import { resolveUrl } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Album" };
 
@@ -19,7 +17,7 @@ export default async function AdminAlbumPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const album = await getAlbum(id);
   if (!album) notFound();
-  const [photos, coverUrl] = await Promise.all([listPhotos(album.id), resolveUrl(album.coverPath)]);
+  const { photos, coverPhotoId } = await listPhotosForEditor(album.id, album.coverPath);
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -51,10 +49,9 @@ export default async function AdminAlbumPage({ params }: { params: Promise<{ id:
           description: album.description,
           takenAt: album.takenAt,
           status: album.status,
-          coverUrl,
+          coverPhotoId,
         }}
         photos={photos}
-        uploadsEnabled={env.DATA_SOURCE !== "memory"}
       />
     </div>
   );

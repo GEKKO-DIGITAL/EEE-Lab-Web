@@ -61,6 +61,10 @@ describe("route policy", () => {
     expect(decideRoute("/portal/pending", "pending")).toBe("allow");
     expect(decideRoute("/api/registration/proof", null)).toBe("sign-in");
     expect(decideRoute("/api/registration/proof", "pending")).toBe("allow");
+    expect(decideRoute("/api/uploads/image", null)).toBe("sign-in");
+    expect(decideRoute("/api/uploads/image", "pending")).toBe("pending");
+    expect(decideRoute("/api/uploads/image", "student")).toBe("allow");
+    expect(decideRoute("/api/media/event-cover/abc1234567", null)).toBe("public");
     expect(decideRoute("/api/admin/registrations/proof", "pending")).toBe("pending");
     expect(decideRoute("/api/admin/registrations/proof", "teacher")).toBe("forbidden");
     expect(decideRoute("/portal/admin", "teacher")).toBe("forbidden");

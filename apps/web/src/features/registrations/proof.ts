@@ -2,14 +2,18 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import type { User } from "@eee/schemas";
+import { PROOF_MAX_EDGE, type User } from "@eee/schemas";
 
 import { updateUser } from "@/features/auth/users.repo";
+import { checkProof, PROOF_EXTENSION, safeProofName, type ProofType } from "@/lib/domain/proof";
 import { AppError, blocked } from "@/lib/errors/app-error";
-import { checkProof, PROOF_EXTENSION, safeProofName } from "@/lib/domain/proof";
+import { processImage } from "@/lib/media/process-image";
 import { deleteProof, putProof } from "@/lib/storage";
 
-/** Validate by content, store privately, and replace any earlier proof. */
+/**
+ * Validate by content, compress images server-side to <= 2 MiB WebP (PDFs must
+ * already be <= 2 MiB), store privately, and replace any earlier proof.
+ */
 export async function attachProof(user: User, fileName: string, bytes: Uint8Array) {
   const check = checkProof(bytes);
   if (!check.ok) {
@@ -21,20 +25,30 @@ export async function attachProof(user: User, fileName: string, bytes: Uint8Arra
       "validation",
     );
   }
-  const path = `registration-proofs/${user.uid}/${randomUUID()}.${PROOF_EXTENSION[check.type]}`;
-  await putProof(path, bytes, check.type);
+
+  let storedBytes = bytes;
+  let storedType: ProofType = check.type;
+  if (check.type !== "application/pdf") {
+    const processed = await processImage(bytes, { maxEdge: PROOF_MAX_EDGE });
+    storedBytes = processed.bytes;
+    storedType = processed.contentType;
+  }
+
+  const displayName = safeProofName(fileName, storedType);
+  const path = `registration-proofs/${user.uid}/${randomUUID()}.${PROOF_EXTENSION[storedType]}`;
+  await putProof(path, storedBytes, storedType);
   const previous = user.proof?.path;
   await updateUser(user.uid, {
     proof: {
       path,
-      name: safeProofName(fileName, check.type),
-      contentType: check.type,
-      size: bytes.length,
+      name: displayName,
+      contentType: storedType,
+      size: storedBytes.length,
       uploadedAt: new Date().toISOString(),
     },
   });
   if (previous) await dropProofFile(previous);
-  return { name: safeProofName(fileName, check.type) };
+  return { name: displayName };
 }
 
 /** Remove the stored file and the reference once a request has been decided. */

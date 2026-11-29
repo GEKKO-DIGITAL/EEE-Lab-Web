@@ -30,6 +30,7 @@ import { requireMember, requirePermission, requestMeta } from "@/lib/auth/guards
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
+import { dropMediaObject, resolveCoverUpdate } from "@/lib/media/commit";
 
 const id = z.string().min(1).max(64);
 const saveInput = z.object({
@@ -107,8 +108,21 @@ export async function saveEventAction(raw: unknown) {
       const existing = await getEvent(input.id);
       if (!existing) throw new AppError("not-found", "Event");
       if (!canEditEvent(user, existing)) throw new AppError("forbidden");
-      await updateEvent(existing.id, fields);
-      const merged: Event = { ...existing, ...fields, updatedAt: now };
+      const {
+        coverPath,
+        change: coverChange,
+        previousToDelete,
+      } = await resolveCoverUpdate({
+        kind: "event-cover",
+        mediaId: d.coverMediaId,
+        previousPath: existing.coverPath,
+        actor: user,
+        canOverrideOwner: can(user.role, "events:edit-any"),
+      });
+      const patch = { ...fields, coverPath };
+      await updateEvent(existing.id, patch);
+      await dropMediaObject(previousToDelete);
+      const merged: Event = { ...existing, ...patch, updatedAt: now };
       await upsertSearchDoc(eventToSearchDoc(merged, now), `event_${existing.id}`);
       await writeAudit({
         actor: user,
@@ -116,13 +130,23 @@ export async function saveEventAction(raw: unknown) {
         targetType: "event",
         targetId: existing.id,
         targetLabel: d.title,
-        diff: { status: [existing.status, input.status] },
+        diff: {
+          status: [existing.status, input.status],
+          ...(coverChange !== "unchanged" ? { cover: coverChange } : {}),
+        },
         ...(await requestMeta()),
       });
       invalidateEvents(existing.slug);
       return { id: existing.id, slug: existing.slug };
     }
 
+    const { coverPath } = await resolveCoverUpdate({
+      kind: "event-cover",
+      mediaId: d.coverMediaId,
+      previousPath: null,
+      actor: user,
+      canOverrideOwner: can(user.role, "events:edit-any"),
+    });
     const ev: Event = {
       id: newId(),
       tenantId: "eee",
@@ -130,7 +154,7 @@ export async function saveEventAction(raw: unknown) {
       updatedAt: now,
       createdBy: user.uid,
       slug: slugWithSuffix(d.title),
-      coverPath: null,
+      coverPath,
       registeredCount: 0,
       ...fields,
     };
@@ -142,6 +166,7 @@ export async function saveEventAction(raw: unknown) {
       targetType: "event",
       targetId: ev.id,
       targetLabel: ev.title,
+      ...(coverPath ? { diff: { cover: "changed" } } : {}),
       ...(await requestMeta()),
     });
     invalidateEvents(ev.slug);
@@ -159,6 +184,7 @@ export async function deleteEventAction(eventId: string) {
     if (ev.registeredCount > 0 && !can(user.role, "events:delete"))
       throw blocked("People have registered for this event; ask the office to remove it.");
     await deleteEvent(ev.id);
+    await dropMediaObject(ev.coverPath);
     await upsertSearchDoc(null, `event_${ev.id}`);
     await writeAudit({
       actor: user,

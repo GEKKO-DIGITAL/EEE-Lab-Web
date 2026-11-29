@@ -79,7 +79,10 @@ export async function middleware(req: NextRequest) {
   }
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
-  res.headers.set("content-security-policy", csp);
+  // Preserve route-specific CSPs (e.g. `default-src 'none'; sandbox` on binary media/proof routes).
+  if (!pathname.startsWith("/api/")) {
+    res.headers.set("content-security-policy", csp);
+  }
   return res;
 }
 
@@ -104,7 +107,10 @@ function buildCsp(nonce: string) {
 
 export const config = {
   matcher: [
-    // Everything except static assets and Next internals.
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
+    // Everything except static assets, Next internals, and multipart upload streams.
+    // Excluding the upload routes avoids Next.js `cloneBodyStream()` buffering whole
+    // payloads into RAM; both routes enforce same-origin, live DB auth, RBAC and
+    // streaming byte limits directly (see ADR 0006).
+    "/((?!_next/static|_next/image|api/uploads/image$|api/registration/proof$|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
   ],
 };
