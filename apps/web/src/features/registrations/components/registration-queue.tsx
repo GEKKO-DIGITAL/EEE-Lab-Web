@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 
 import { MEMBER_ROLES, ROLE_LABEL, type MemberRole } from "@eee/rbac";
+import { deriveGraduationYearFromSignUp } from "@eee/schemas";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PaginationBar } from "@/components/shared/pagination-bar";
@@ -34,6 +35,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -105,8 +107,15 @@ export function RegistrationQueue({ focus }: { focus?: string | null }) {
                       · ID <span className="num text-foreground">{r.requestedStudentId}</span>
                     </>
                   ) : null}
-                  {r.requestedBatch ? <> · Batch {r.requestedBatch}</> : null} ·{" "}
-                  {formatRelative(r.createdAt)}
+                  {r.requestedBatch ? <> · Batch {r.requestedBatch}</> : null}
+                  {r.requestedGraduationYear ? (
+                    <>
+                      {" "}
+                      · Grad{" "}
+                      <span className="num text-foreground">{r.requestedGraduationYear}</span>
+                    </>
+                  ) : null}{" "}
+                  · {formatRelative(r.createdAt)}
                 </p>
                 {r.note ? (
                   <p className="text-muted-foreground mt-1 line-clamp-2 text-xs italic">
@@ -204,6 +213,18 @@ function ApproveDialog({ row, onClose }: { row: RegistrationRow; onClose: () => 
   const [role, setRole] = useState<MemberRole>(
     (row.requestedRole as MemberRole | null) ?? "student",
   );
+  const defaultGradYear =
+    role === "teacher"
+      ? null
+      : deriveGraduationYearFromSignUp({
+          requestedRole: role,
+          requestedStudentId: row.requestedStudentId,
+          requestedBatch: row.requestedBatch,
+          requestedGraduationYear: row.requestedGraduationYear,
+        });
+  const [graduationYear, setGraduationYear] = useState(
+    defaultGradYear ? String(defaultGradYear) : "",
+  );
   const [mode, setMode] = useState<"existing" | "create" | "none">(
     row.suggested ? "existing" : "create",
   );
@@ -213,10 +234,25 @@ function ApproveDialog({ row, onClose }: { row: RegistrationRow; onClose: () => 
   function submit() {
     if (mode === "existing" && picked.length === 0)
       return toast.error("Pick a profile to link, or create a new one.");
+    const trimmedYear = graduationYear.trim();
+    let parsedGradYear: number | null | undefined;
+    if (role !== "teacher" && trimmedYear) {
+      if (!/^\d{4}$/.test(trimmedYear)) {
+        return toast.error("Enter a 4-digit graduation year.");
+      }
+      const n = Number(trimmedYear);
+      if (n < 1980 || n > 2100) {
+        return toast.error("Graduation year must be between 1980 and 2100.");
+      }
+      parsedGradYear = n;
+    } else if (role !== "teacher") {
+      parsedGradYear = null;
+    }
     start(async () => {
       const res = await approveRegistrationAction({
         uid: row.uid,
         role,
+        graduationYear: parsedGradYear,
         link: mode === "existing" ? { mode, personId: picked[0]!.id } : { mode },
       });
       if (res.ok) {
@@ -253,6 +289,27 @@ function ApproveDialog({ row, onClose }: { row: RegistrationRow; onClose: () => 
               </SelectContent>
             </Select>
           </div>
+          {role !== "teacher" && mode !== "none" ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="approve-grad-year">
+                {role === "alumni" ? "Graduation year" : "Expected graduation year"}
+              </Label>
+              <Input
+                id="approve-grad-year"
+                className="num"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder={role === "alumni" ? "2022" : "2026"}
+                value={graduationYear}
+                onChange={(e) => setGraduationYear(e.target.value)}
+              />
+              <p className="text-muted-foreground text-xs">
+                {role === "student"
+                  ? "Used by the scheduled job to transition the student to Alumni automatically."
+                  : "Shown on their public Alumni profile."}
+              </p>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-2">
             <Label>Directory profile</Label>
             <div className="grid gap-2 sm:grid-cols-3">
@@ -413,6 +470,9 @@ function ReviewDialog({
           </Detail>
           <Detail label="Batch">
             <span className="num">{row.requestedBatch ?? "—"}</span>
+          </Detail>
+          <Detail label={row.requestedRole === "alumni" ? "Graduation year" : "Expected grad"}>
+            <span className="num">{row.requestedGraduationYear ?? "—"}</span>
           </Detail>
           <Detail label="Submitted">{formatRelative(row.createdAt)}</Detail>
           <Detail label="Note">

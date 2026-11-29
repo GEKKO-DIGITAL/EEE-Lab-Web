@@ -5,7 +5,13 @@ import { z } from "zod";
 
 import { MEMBER_ROLES } from "@eee/rbac";
 import { personToSearchDoc } from "@eee/search";
-import { personAdminInput, type Person, type User } from "@eee/schemas";
+import {
+  deriveGraduationYearFromSignUp,
+  personAdminInput,
+  yearSchema,
+  type Person,
+  type User,
+} from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { revokeAllSessions, syncClaims } from "@/features/auth/service";
@@ -15,6 +21,7 @@ import {
   getPersonByStudentId,
   linkPersonToUser,
   savePerson,
+  updatePerson,
 } from "@/features/people/people.repo";
 import { clearProof } from "@/features/registrations/proof";
 import { upsertSearchDoc } from "@/features/search/search.repo";
@@ -29,6 +36,8 @@ const uidSchema = z.string().min(1).max(128);
 const approveInput = z.object({
   uid: uidSchema,
   role: z.enum(MEMBER_ROLES),
+  /** Optional reviewer override for Expected Graduation Year / Graduation Year. */
+  graduationYear: yearSchema.nullable().optional(),
   /** Link to an existing directory profile, or create one from the request. */
   link: z.discriminatedUnion("mode", [
     z.object({ mode: z.literal("existing"), personId: z.string().min(1) }),
@@ -45,9 +54,25 @@ function splitName(displayName: string) {
   return { firstName: parts.slice(0, -1).join(" "), lastName: parts.at(-1)! };
 }
 
+function resolveApprovalGraduationYear(
+  user: Pick<User, "requestedGraduationYear" | "requestedStudentId" | "requestedBatch">,
+  role: (typeof MEMBER_ROLES)[number],
+  override?: number | null,
+): number | null {
+  if (role === "teacher") return null;
+  if (override !== undefined) return override;
+  return deriveGraduationYearFromSignUp({
+    requestedRole: role,
+    requestedStudentId: user.requestedStudentId,
+    requestedBatch: user.requestedBatch,
+    requestedGraduationYear: user.requestedGraduationYear,
+  });
+}
+
 async function personFromRequest(
   user: User,
   role: (typeof MEMBER_ROLES)[number],
+  graduationYear: number | null,
   now: string,
   by: string,
 ): Promise<Person> {
@@ -58,10 +83,7 @@ async function personFromRequest(
     lastName,
     studentId: role === "teacher" ? "" : (user.requestedStudentId ?? ""),
     batch: role === "teacher" ? "" : (user.requestedBatch ?? ""),
-    graduationYear:
-      role === "alumni" && user.requestedBatch && /^\d{4}$/.test(user.requestedBatch)
-        ? Number(user.requestedBatch) + 4
-        : null,
+    graduationYear,
     publicEmail: role === "teacher" ? user.email : "",
     visibility: "public",
   });
@@ -76,6 +98,11 @@ export async function approveRegistrationAction(raw: unknown) {
     if (!user) throw new AppError("not-found", "Registration");
     if (user.status !== "pending") throw blocked("This request has already been handled.");
     const now = new Date().toISOString();
+    const resolvedGraduationYear = resolveApprovalGraduationYear(
+      user,
+      input.role,
+      input.graduationYear,
+    );
 
     let personId: string | null = user.personId;
     if (input.link.mode === "existing") {
@@ -89,9 +116,29 @@ export async function approveRegistrationAction(raw: unknown) {
           "That profile is already linked to another account. Pick a different one or create a new profile.",
         );
       await linkPersonToUser(person.id, user.uid);
+      const shouldSetGradYear =
+        input.role !== "teacher" &&
+        resolvedGraduationYear !== null &&
+        (person.graduationYear === null ||
+          (input.graduationYear !== undefined && input.graduationYear !== person.graduationYear));
+      if (shouldSetGradYear) {
+        await updatePerson(person.id, { graduationYear: resolvedGraduationYear });
+        await upsertSearchDoc(
+          personToSearchDoc(
+            { ...person, userUid: user.uid, graduationYear: resolvedGraduationYear },
+            now,
+          ),
+        );
+      }
       personId = person.id;
     } else if (input.link.mode === "create") {
-      const person = await personFromRequest(user, input.role, now, actor.uid);
+      const person = await personFromRequest(
+        user,
+        input.role,
+        resolvedGraduationYear,
+        now,
+        actor.uid,
+      );
       if (person.studentIdNorm) {
         const clash = await getPersonByStudentId(person.studentIdNorm);
         if (clash)
@@ -123,7 +170,12 @@ export async function approveRegistrationAction(raw: unknown) {
       targetType: "user",
       targetId: user.uid,
       targetLabel: user.displayName,
-      diff: { role: input.role, personId, link: input.link.mode },
+      diff: {
+        role: input.role,
+        personId,
+        link: input.link.mode,
+        graduationYear: resolvedGraduationYear,
+      },
       ...(await requestMeta()),
     });
     revalidateTag(CACHE_TAGS.people);

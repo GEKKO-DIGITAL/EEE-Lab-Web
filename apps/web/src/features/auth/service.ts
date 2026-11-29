@@ -1,7 +1,12 @@
 import "server-only";
 
 import { homeFor, isRole } from "@eee/rbac";
-import { signUpInput, type SignUpInput, type User } from "@eee/schemas";
+import {
+  deriveGraduationYearFromSignUp,
+  signUpInput,
+  type SignUpInput,
+  type User,
+} from "@eee/schemas";
 
 import { env, isDemoAuth } from "@/env";
 import { AppError } from "@/lib/errors/app-error";
@@ -73,6 +78,7 @@ export async function signInWithIdToken(
       requestedRole: parsed?.requestedRole ?? null,
       requestedStudentId: parsed?.requestedStudentId ?? null,
       requestedBatch: parsed?.requestedBatch ?? null,
+      requestedGraduationYear: parsed ? deriveGraduationYearFromSignUp(parsed) : null,
       note: parsed?.note ?? null,
       proof: null,
       sessionVersion: 0,
@@ -142,6 +148,7 @@ export async function completeSignUp(uid: string, input: SignUpInput) {
     requestedRole: input.requestedRole,
     requestedStudentId: input.requestedStudentId,
     requestedBatch: input.requestedBatch,
+    requestedGraduationYear: deriveGraduationYearFromSignUp(input),
     note: input.note ?? null,
     updatedAt: db.now(),
   };

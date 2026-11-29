@@ -1,4 +1,5 @@
 export * from "./common";
+export * from "./graduation";
 export * from "./media";
 export * from "./pagination";
 export * from "./user";
@@ -17,6 +18,7 @@ export * from "./misc";
 export const COLLECTIONS = {
   users: "users",
   people: "people",
+  graduationRequests: "graduationRequests",
   papers: "papers",
   events: "events",
   news: "news",

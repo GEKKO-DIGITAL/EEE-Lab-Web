@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Loader2, RefreshCw } from "lucide-react";
+import { Download, GraduationCap, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { runAlumniTransitionNowAction } from "@/features/graduation/actions";
 import { recomputeStatsAction } from "@/features/site/actions";
 
 export function ExportPanel({
@@ -119,6 +120,100 @@ export function StatsPanel({ stats }: { stats: { label: string; value: number }[
               <dd className="num text-lg font-semibold">{s.value}</dd>
             </div>
           ))}
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function AlumniTransitionPanel({
+  currentYear,
+  eligibleCount,
+  pausedCount,
+  canRun,
+}: {
+  currentYear: number;
+  eligibleCount: number;
+  pausedCount: number;
+  canRun: boolean;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+
+  function runNow() {
+    start(async () => {
+      const res = await runAlumniTransitionNowAction();
+      if (!res.ok) {
+        toast.error(res.error.title, { description: res.error.description });
+        return;
+      }
+      const { transitionedPeople, transitionedAccounts, pausedExtensions } = res.data;
+      if (transitionedPeople === 0) {
+        toast.info(
+          pausedExtensions > 0
+            ? `No students transitioned (${pausedExtensions} paused for year-gap review).`
+            : "All eligible students are already up to date.",
+        );
+      } else {
+        toast.success(
+          `Transitioned ${transitionedPeople} student${transitionedPeople === 1 ? "" : "s"} to Alumni`,
+          {
+            description: `${transitionedAccounts} linked login${transitionedAccounts === 1 ? "" : "s"} updated${pausedExtensions > 0 ? ` · ${pausedExtensions} extension${pausedExtensions === 1 ? "" : "s"} paused` : ""}.`,
+          },
+        );
+      }
+      router.refresh();
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-semibold">Automated Alumni transition</h2>
+            <p className="text-muted-foreground text-xs">
+              Runs automatically every day at 02:00 Asia/Dhaka via Cloud Scheduler. Students whose
+              expected graduation year is before <span className="num">{currentYear}</span> move to
+              Alumni unless paused by a pending year-gap extension.
+            </p>
+          </div>
+          {canRun ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="press"
+              onClick={runNow}
+              disabled={pending}
+            >
+              {pending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <GraduationCap className="size-4" />
+              )}{" "}
+              Run transition now
+            </Button>
+          ) : null}
+        </div>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="bg-muted/30 rounded-lg border px-3 py-2">
+            <dt className="text-muted-foreground text-[11px] uppercase tracking-wide">
+              Cutoff year
+            </dt>
+            <dd className="num text-lg font-semibold">&lt; {currentYear}</dd>
+          </div>
+          <div className="bg-muted/30 rounded-lg border px-3 py-2">
+            <dt className="text-muted-foreground text-[11px] uppercase tracking-wide">
+              Ready to transition
+            </dt>
+            <dd className="num text-lg font-semibold">{eligibleCount}</dd>
+          </div>
+          <div className="bg-muted/30 rounded-lg border px-3 py-2">
+            <dt className="text-muted-foreground text-[11px] uppercase tracking-wide">
+              Paused (year-gap)
+            </dt>
+            <dd className="num text-lg font-semibold">{pausedCount}</dd>
+          </div>
         </dl>
       </CardContent>
     </Card>

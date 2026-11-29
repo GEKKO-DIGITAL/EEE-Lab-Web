@@ -103,7 +103,7 @@ export type PortalNavItem = {
   permission?: Permission;
   /** Exact-match highlighting (for index routes). */
   exact?: boolean;
-  badgeKey?: "pendingRegistrations" | "unreadMessages" | "reviewQueue";
+  badgeKey?: "pendingRegistrations" | "pendingGraduations" | "unreadMessages" | "reviewQueue";
 };
 
 export type PortalNavGroup = { heading: string; items: PortalNavItem[]; minRole?: Role };
@@ -188,6 +188,13 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         icon: "user-check",
         permission: "registrations:review",
         badgeKey: "pendingRegistrations",
+      },
+      {
+        label: "Graduation requests",
+        href: "/portal/admin/graduations",
+        icon: "graduation-cap",
+        permission: "registrations:review",
+        badgeKey: "pendingGraduations",
       },
       { label: "People", href: "/portal/admin/people", icon: "contact", permission: "people:edit" },
       {

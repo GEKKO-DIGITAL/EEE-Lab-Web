@@ -53,6 +53,14 @@ export default async function PendingPage() {
               <dd className="num font-medium">{user.requestedStudentId}</dd>
               <dt className="text-muted-foreground">Batch</dt>
               <dd className="num font-medium">{user.requestedBatch}</dd>
+              {user.requestedGraduationYear ? (
+                <>
+                  <dt className="text-muted-foreground">
+                    {user.requestedRole === "alumni" ? "Graduation year" : "Expected graduation"}
+                  </dt>
+                  <dd className="num font-medium">{user.requestedGraduationYear}</dd>
+                </>
+              ) : null}
               <dt className="text-muted-foreground">Submitted</dt>
               <dd>{formatDate(user.createdAt)}</dd>
             </dl>

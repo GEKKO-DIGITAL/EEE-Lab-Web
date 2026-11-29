@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { docId, email, isoDate } from "./common";
+import { docId, email, isoDate, yearSchema } from "./common";
 
 export const roleSchema = z.enum([
   "pending",
@@ -45,6 +45,7 @@ export const userSchema = z.object({
   requestedRole: z.enum(["student", "alumni", "teacher"]).nullable().default(null),
   requestedStudentId: z.string().trim().max(40).nullable().default(null),
   requestedBatch: z.string().trim().max(20).nullable().default(null),
+  requestedGraduationYear: yearSchema.nullable().default(null),
   note: z.string().trim().max(600).nullable().default(null),
   /** Optional proof of identity (ID card photo or PDF) for the reviewer; deleted once the request is decided. */
   proof: registrationProofSchema.nullable().default(null),
@@ -63,6 +64,12 @@ export const signUpInput = z.object({
   requestedRole: z.enum(["student", "alumni"]),
   requestedStudentId: z.string().trim().min(3).max(40),
   requestedBatch: z.string().trim().min(1).max(20),
+  requestedGraduationYear: z.coerce
+    .number()
+    .int()
+    .min(1980, "Enter a 4-digit year")
+    .max(2100, "Enter a valid year")
+    .optional(),
   note: z.string().trim().max(600).optional(),
 });
 export type SignUpInput = z.infer<typeof signUpInput>;

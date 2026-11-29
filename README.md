@@ -161,7 +161,7 @@ An actor may only act on accounts they strictly outrank; a master admin can act 
 
 Hybrid model (`docs/adr/0005-hybrid-signup.md`):
 
-- **Students and alumni** self-register (email/password or Google) → account is `pending` → an admin approves from **Admin → Registrations**, optionally linking the account to an existing person record (matched by student ID / email) or creating one.
+- **Students and alumni** self-register (email/password or Google) with Student ID and Batch (the backend automatically derives Expected Graduation / Graduation Year from Batch and IIUC Student IDs like `C221022` / `c241322`) → account is `pending` → an admin approves from **Admin → Registrations**, optionally linking the account to an existing person record (matched by student ID / email) or creating one with `graduationYear` saved. During their graduation year, students see a grace-window banner on `/portal` to request an early Alumni upgrade (non-image academic proof) or a year-gap extension (reviewed at **Admin → Graduation requests**); otherwise the nightly scheduled job transitions them to Alumni automatically.
 - **Teachers and admins** are invite-only. A superadmin creates an invite (single-use token, expiring link, shown once); accepting at `/invite/[token]` creates the account with the invited role.
 - The first `masteradmin` is created out-of-band with `pnpm bootstrap:masteradmin`.
 
@@ -169,7 +169,7 @@ Sessions: the client signs in with Firebase Auth, posts the ID token to `/api/au
 
 ## Data model and search
 
-Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `users`, `papers`, `events` (+ `registrations` subcollection), `news`, `researchAreas`, `projects`, `achievements`, `galleryAlbums`, `opportunities`, `messages` (contact inbox), `invites`, `auditLogs`, `searchDocs`, `settings`, `stats`.
+Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `graduationRequests`, `users`, `papers`, `events` (+ `registrations` subcollection), `news`, `researchAreas`, `projects`, `achievements`, `galleryAlbums`, `opportunities`, `messages` (contact inbox), `invites`, `auditLogs`, `searchDocs`, `settings`, `stats`.
 
 - `people` is the public identity (students, alumni, teachers, staff) and is decoupled from `users` (login accounts). A person may exist without an account; an account links to at most one person via `userUid`.
 - Every entity stores both `createdAt`/`updatedAt` ISO strings and a stable **human slug** (`people/<slug>`, `events/<slug>`); the UI and URLs never expose Firestore document ids or uids. Admin tables show student IDs, emails and names instead.
@@ -192,6 +192,7 @@ Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `users`, `papers`, `eve
 | `purgeAuditLogsDaily`                                                                                                                            | Schedule (daily)  | Deletes audit entries past their 365-day `expiresAt`                                                                                                   |
 | `repairSearchIndexDaily`                                                                                                                         | Schedule (daily)  | Re-projects everything updated in the last 25 h, catching any missed trigger                                                                           |
 | `cleanupOrphanMediaDaily`                                                                                                                        | Schedule (daily)  | Deletes uncommitted `media/` uploads older than 24 h (audited)                                                                                         |
+| `transitionGraduatedStudentsDaily`                                                                                                               | Schedule (daily)  | Transitions students whose `graduationYear < currentDhakaYear` to Alumni, syncs linked student roles/claims, respects active year-gap extensions       |
 
 The web app performs the same search projection and counter updates inline on write, so the site is correct even before functions are deployed; the functions make it eventually consistent under concurrent edits, external writes and failures.
 
@@ -201,7 +202,7 @@ The web app performs the same search projection and counter updates inline on wr
 - **Middleware + guards.** `middleware.ts` applies the route policy from `@eee/rbac` (public / sign-in / pending / forbidden) and returns JSON envelopes (401/403) for `/api/*`. Server Actions and route handlers additionally call `requireUser / requireMember / requireRole / requirePermission`.
 - **Error envelope.** `AppError(code)` + `safeAction` produce `{ ok: false, error: { code, title, description } }` with user-facing copy from `lib/errors/messages.ts`. Stack traces and internal messages never leave the server; global and segment error boundaries render friendly pages.
 - **Headers.** Strict CSP with a per-request nonce (passed down to the theme script), HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; `x-powered-by` removed.
-- **Rate limiting.** Buckets `auth`, `signup`, `contact`, `search`, `upload`, `media` (`lib/security/rate-limit.ts`), Upstash sliding window or in-memory fallback, 429 with a friendly message.
+- **Rate limiting.** Buckets `auth`, `signup`, `contact`, `search`, `upload`, `media`, `graduation` (`lib/security/rate-limit.ts`), Upstash sliding window or in-memory fallback, 429 with a friendly message.
 - **Media uploads.** Cover images (`event-cover`, `news-cover`, `project-cover`, `research-cover`), gallery photos (`gallery-photo`), and registration proofs upload originals (up to 15 MB) to `/api/uploads/image` or `/api/registration/proof`. The server strips EXIF/GPS and compresses every image with `sharp` to `≤ 2 MB` WebP (PDF proofs must be `≤ 2 MB`), returning only an opaque `mediaId` + preview URL. Uncommitted uploads are purged after 24 h by `cleanupOrphanMediaDaily`.
 - **App Check.** reCAPTCHA v3 token sent as `x-firebase-appcheck` on session exchange and contact form; verified server-side when `APP_CHECK_ENFORCE=true`.
 - **Audit log.** Every admin mutation records actor (by display name), action, target label and a diff; viewable at Admin → Activity, retained 365 days.
@@ -262,3 +263,4 @@ See `docs/adr/`:
 - [0004 — Memory data source and demo auth](docs/adr/0004-memory-and-demo-mode.md)
 - [0005 — Hybrid sign-up](docs/adr/0005-hybrid-signup.md)
 - [0006 — Server-side image pipeline & 2 MB cap](docs/adr/0006-server-side-image-pipeline.md)
+- [0007 — Automated Alumni transition (cron + grace window)](docs/adr/0007-automated-alumni-transition.md)
