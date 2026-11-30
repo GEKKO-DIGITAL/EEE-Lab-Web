@@ -1,6 +1,6 @@
 # Implementation Plan — Automated Alumni Transition (Cron + Student Grace Window)
 
-**Status:** Approved draft (ready for implementation)
+**Status:** Implemented
 **Requirement:** SRS §2.2 — _Automated Alumni Transition (Cron Job)_
 **Ruleset:** Aligned with `.cursor/rules/*.mdc`
 
@@ -8,7 +8,7 @@
 
 ## 1. Objective
 
-Capture **Batch** and **Graduation Year / Expected Graduation Year** at sign-up (with smart IIUC Student ID auto-fill) and automatically transition graduated students into the **Alumni** directory and role via a scheduled **Google Cloud Run / Cloud Scheduler** job (Firebase Functions v2 `onSchedule`), while protecting students who have a **year gap** through a Student Portal grace-window banner and lightweight admin review for exceptions.
+Derive **Expected Graduation Year / Graduation Year** on the backend from **Student ID** and **Batch** at sign-up (keeping the sign-up form minimal) and automatically transition graduated students into the **Alumni** directory and role via a scheduled **Google Cloud Run / Cloud Scheduler** job (Firebase Functions v2 `onSchedule`), while protecting students who have a **year gap** through a Student Portal grace-window banner and cursor-paginated admin review queue for exceptions.
 
 ### Out of Scope (Tracked Separately)
 
@@ -23,7 +23,7 @@ Capture **Batch** and **Graduation Year / Expected Graduation Year** at sign-up 
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/schemas/src/person.ts`                                                       | `Person.graduationYear` (`yearSchema.nullable().default(null)`) already exists and is exposed in `personPublicSchema` and `personAdminInput`. | None on `Person` itself; add private `graduationRequests` schema in `packages/schemas/src/graduation.ts`.                                                                                                            |
 | `packages/schemas/src/user.ts`                                                         | `User` & `signUpInput` store `requestedRole`, `requestedStudentId`, `requestedBatch`, `note`.                                                 | Missing `requestedGraduationYear`.                                                                                                                                                                                   |
-| `apps/web/src/features/auth/components/sign-up-form.tsx` & `complete-sign-up-form.tsx` | Only collect `requestedStudentId` and `requestedBatch`. Placeholder is `2019-1-60-042`.                                                       | Add `requestedGraduationYear`, IIUC ID auto-fill (`C221022` / `ET241322` → batch + `batch + 4`), and update placeholder to `ET221042 or C221022`.                                                                    |
+| `apps/web/src/features/auth/components/sign-up-form.tsx` & `complete-sign-up-form.tsx` | Collect `requestedStudentId` and `requestedBatch` using `signUpInput`.                                                                        | Keep forms minimal with updated IIUC Student ID placeholder (`ET221042 or C221022`) and derive `requestedGraduationYear` strictly on the backend (`deriveGraduationYearFromSignUp`).                                 |
 | `apps/web/src/features/registrations/`                                                 | `personFromRequest()` sets `graduationYear: null` for students.                                                                               | Show `requestedGraduationYear` in review/approve dialogs (editable on approval) and persist to `people/{id}.graduationYear` for both students and alumni (including backfilling `null` on linked existing profiles). |
 | `apps/web/src/features/people/admin-actions.ts` & `accounts/actions.ts`                | `savePersonAction` only edits `people.type`; `changeRoleAction` only edits `users.role`.                                                      | **Split-brain risk:** unify `student ↔ alumni` transitions so linked `people.type` and `users.role` stay in sync, and block reverting to `student` with a past `graduationYear`.                                     |
 | `apps/web/src/app/portal/page.tsx` & `profile/page.tsx`                                | No graduation status notice or read-only expected graduation year display.                                                                    | Add read-only `Expected graduation` on `/portal/profile` and grace-window banner + dialogs on `/portal`.                                                                                                             |
@@ -56,8 +56,8 @@ Capture **Batch** and **Graduation Year / Expected Graduation Year** at sign-up 
 ### Phase 1 — Shared Schemas & Domain Helpers (`packages/schemas`)
 
 1. **`packages/schemas/src/user.ts`**:
-   - Add `requestedGraduationYear: yearSchema.nullable().default(null)` to `userSchema`.
-   - Add `requestedGraduationYear: z.coerce.number().int().min(1980).max(2100)` to `signUpInput`.
+   - Add `requestedGraduationYear: yearSchema.nullable().default(null)` and optional `authClaimsSyncPending: z.boolean().optional()` to `userSchema`.
+   - Keep `signUpInput` free of client-supplied `requestedGraduationYear` so graduation year is always server-derived at sign-up.
 2. **`packages/schemas/src/graduation.ts`** (exported from `packages/schemas/src/index.ts`):
    - Add `graduationRequests: "graduationRequests"` to `COLLECTIONS`.
    - Define `graduationRequestKind` (`"upgrade" | "extend"`), `graduationRequestStatus` (`"pending" | "approved" | "rejected" | "auto_completed"`), and `graduationRequestSchema`:
@@ -88,10 +88,8 @@ Capture **Batch** and **Graduation Year / Expected Graduation Year** at sign-up 
 ### Phase 2 — Sign-Up, Pending, Profile & Registration Approval (`apps/web`)
 
 1. **Sign-Up Forms** ([sign-up-form.tsx](file:///D:/Gekko%20Digital/EEE/EEE-Lab-Web/apps/web/src/features/auth/components/sign-up-form.tsx), [complete-sign-up-form.tsx](file:///D:/Gekko%20Digital/EEE/EEE-Lab-Web/apps/web/src/features/auth/components/complete-sign-up-form.tsx)):
-   - Update Student ID placeholder to `e.g. ET221042 or C221022`.
-   - Keep **Batch** (`2022`) and add **Expected graduation year** (for `student`) / **Graduation year** (for `alumni`).
-   - On `requestedStudentId` change: call `parseStudentIdAdmissionYear()`; if valid and fields are not user-dirty, auto-fill `requestedBatch` (`"2022"`) and `requestedGraduationYear` (`2026`).
-   - Also if user edits `requestedBatch` directly to a 4-digit year (`2022`) and `requestedGraduationYear` is not manually dirtied, auto-update `requestedGraduationYear` to `batch + 4`.
+   - Derive client form schemas directly from `signUpInput` (`@eee/schemas`) and update Student ID placeholder to `e.g. ET221042 or C221022`.
+   - Keep only **Student ID** and **Batch** / **Graduated** on the form; derive `requestedGraduationYear` on the server via `deriveGraduationYearFromSignUp()`.
 2. **Auth Service & Pending Page** ([service.ts](file:///D:/Gekko%20Digital/EEE/EEE-Lab-Web/apps/web/src/features/auth/service.ts), [pending/page.tsx](file:///D:/Gekko%20Digital/EEE/EEE-Lab-Web/apps/web/src/app/portal/pending/page.tsx)):
    - Persist `requestedGraduationYear` in `signInWithIdToken` and `completeSignUp`.
    - Display `Expected graduation` / `Graduation year` on `/portal/pending`.
@@ -105,11 +103,12 @@ Capture **Batch** and **Graduation Year / Expected Graduation Year** at sign-up 
 
 ### Phase 3 — Graduation Requests, Student Grace Banner & Admin Queue (`apps/web`)
 
-1. **Repository & Sync Helper** (`apps/web/src/features/graduation/`):
-   - `graduation.repo.ts`: `getGraduationRequest(personId)`, `listPendingGraduationRequests()`, `countPendingGraduationRequests()`, `saveGraduationRequest(doc)`, `updateGraduationRequest(personId, patch)`.
+1. **Repository, Cursor Route & Shared Runner** (`apps/web/src/features/graduation/`, `packages/schemas/src/graduation-runner.ts`):
+   - `graduation.repo.ts`: `getGraduationRequest(personId)`, `getGraduationRequestsByPersonIds(ids)`, `listGraduationRequestsPage({ status, limit, cursor })`, `countPendingGraduationRequests()`, `saveGraduationRequest(doc)`, `updateGraduationRequest(personId, patch)`.
+   - `GET /api/admin/graduations` (`createAdminListHandler("registrations:review", ...)`): cursor-paginated list backing `AdminTable`, `PaginationBar`, status filter chips, and `?view=` toggle on `/portal/admin/graduations`.
    - `transition.ts`:
-     - `syncLinkedRoleForPersonType(person, nextType, now)`: keeps `people.type` and `users.role` in sync for `student ↔ alumni`, increments `sessionVersion`, syncs claims & revokes sessions (Firestore mode), never downgrades staff roles.
-     - `runAlumniTransitionPass(actor?)`: shared runner used by `/portal/admin/system` manual trigger (both Demo Mode & Firestore) — applies `shouldAutoTransitionStudent()`, updates `people`, `users`, `searchDocs`, `stats`, resolves open requests, writes audit log, and revalidates Next.js cache tags.
+     - `syncLinkedRoleForPersonType(person, nextType)`: keeps `people.type` and `users.role` in sync for `student ↔ alumni`, increments `sessionVersion`, syncs claims & revokes sessions (Firestore mode), never downgrades staff roles.
+     - `runAlumniTransitionPass(actor, now, meta)`: invokes the shared `@eee/schemas` `runGraduatedStudentsTransition` runner via a `Db` adapter (cursor-paginated, batched, with Auth claim sync retry and memory-only stats recount).
 2. **Server Actions** (`apps/web/src/features/graduation/actions.ts`):
    - `submitGraduationUpgradeAction(input)` — student (`profile:edit-own`, verified `person.type === "student"` and `graduationYear !== null && graduationYear <= currentDhakaYear`), creates `graduationRequests/{personId}` (`kind: "upgrade"`), audits, revalidates `/portal`.
    - `submitGraduationExtendAction(input)` — student, validates `+1..+3` year cap, creates `graduationRequests/{personId}` (`kind: "extend"`), audits, revalidates `/portal`.
@@ -163,20 +162,16 @@ Capture **Batch** and **Graduation Year / Expected Graduation Year** at sign-up 
 
 ---
 
-### Phase 5 — Automated Tests, Live Security / Penetration Test & Docs
+### Phase 5 — Automated Tests & Docs
 
 1. **Automated Unit & Integration Tests (Vitest):**
-   - `@eee/schemas`: Student ID parser (`C221022`, `ET241322`, `2019-1-60-042`, out-of-range/invalid), `getDhakaYear` New Year boundary, `shouldAutoTransitionStudent` (strict `<`, `null`, fixed 60-day pause from Jan 1 of `graduationYear + 1`, expired pause, rejected extension, non-student).
-   - `@eee/functions`: export list assertion + scheduled graduation handler behavior (eligible transition, 60-day extension pause, staff role preservation, directory-only student `userUid: null`, isolated Auth sync error resilience, audit summary).
-   - `@eee/web`: sign-up `requestedGraduationYear` validation, registration approval propagation, IDOR & premature-request rejection, extension `+3` cap & post-rejection re-submit block, rate-limit check, admin revert past-year guard, split-brain role sync, double-approve conflict, `masteradmin`-only guard on manual cron, and `runAlumniTransitionPass` idempotency.
-2. **Live End-to-End & Penetration Test Suite (against running production build):**
-   - **RBAC & Route Bypass:** Anonymous, `pending`, `student`, `alumni`, and `teacher` sessions hitting `/portal/admin/graduations` and `/portal/admin/system` are blocked/redirected; `superadmin` cannot execute `masteradmin`-only manual transition trigger.
-   - **IDOR & Business-Logic Bypass:** Direct server-action attempts by a non-grace-window student, a spoofed `personId`, an oversized `+10` year extension, a re-submitted extension after rejection, or extra mass-assigned fields (`role`, `status`) all fail cleanly with zero state mutation.
-   - **Public Privacy Leak Audit:** Fetch live `/people` and `/people/[slug]` HTML for a student with a pending/rejected graduation request and assert zero occurrence of `reason`, `reviewNote`, `thesisTitle`, `userUid`, or `graduationRequest` strings.
-   - **End-to-End Cron & Idempotency Probe:** Trigger live transition pass as `masteradmin` → verify overdue `2021` batch students (`graduationYear: 2025`) move to Alumni, `2022` batch (`graduationYear: 2026`) stay Students in grace window, pending extension stays paused, `stats` & `searchDocs` update, and running a second pass transitions `0` records.
-   - **Session Invalidation & Revert Guard:** Verify transitioned account's `sessionVersion` increments (invalidating old cookie) and admin reverting `Alumni → Student` with a past `graduationYear` is blocked until year is updated.
+   - `@eee/schemas`: Student ID parser (`C221022`, `ET241322`, `2019-1-60-042`, out-of-range/invalid), `getDhakaYear` New Year boundary, `shouldAutoTransitionStudent` (strict `<`, `null`, fixed 60-day pause from Jan 1 of `graduationYear + 1`, expired pause, rejected extension, non-student), and `signUpInput` stripping client `requestedGraduationYear`.
+   - `@eee/functions`: export list assertion + shared `runGraduatedStudentsTransition` handler behavior (eligible transition, 60-day extension pause, staff role preservation, directory-only student `userUid: null`, isolated Auth sync error & next-run retry via `authClaimsSyncPending`).
+   - `@eee/web`: registration approval past-year guard & propagation, IDOR & premature-request rejection, extension `+3` cap & post-rejection re-submit block, rate-limit check, admin revert past-year guard (narrowed to type/year edits), split-brain role sync, transactional double-approve/reject conflict, `masteradmin`-only guard on manual cron, and time-pinned (`vi.setSystemTime`) `runAlumniTransitionPass` idempotency.
+2. **Playwright E2E (`apps/web/e2e/smoke.spec.ts`):**
+   - Student grace-window banner request submission → admin review on cursor-paginated `/portal/admin/graduations` → Master Control manual transition trigger + broad privacy checks (`demo-`, `pending-\d`, raw UIDs, storage paths, JWTs).
 3. **Documentation:**
    - `docs/adr/0007-automated-alumni-transition.md`
-   - Update `README.md` (Scheduled Functions table & sign-up fields).
+   - Update `README.md` (Scheduled Functions table & hosting docs).
 4. **Full Verification Gates:**
-   - `prettier --check`, `eslint`, `tsc --noEmit`, `vitest`, `pnpm --filter @eee/functions build`, `pnpm --filter @eee/web build`, plus live pentest script (cleaned up after passing).
+   - `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`, `@eee/functions` build, `@eee/web` build, and `pnpm test:e2e`.

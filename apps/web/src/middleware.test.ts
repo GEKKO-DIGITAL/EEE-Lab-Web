@@ -114,11 +114,19 @@ describe("middleware security & RBAC enforcement", () => {
     expect(await rStudent.json()).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 
-  it("does not trap revoked sessions in a redirect loop on /sign-in?reason=session", async () => {
+  it("only skips signed-in redirect for /sign-in?reason=session, never arbitrary ?reason= values", async () => {
     const cookie = await cookieFor("student");
     const rNormal = await middleware(makeReq("/sign-in", cookie));
     expect(rNormal.status).toBe(307);
     expect(rNormal.headers.get("location")).toBe("http://localhost:3000/portal");
+
+    const rArbitrary = await middleware(makeReq("/sign-in?reason=other", cookie));
+    expect(rArbitrary.status).toBe(307);
+    expect(rArbitrary.headers.get("location")).toBe("http://localhost:3000/portal");
+
+    const rSignUpReason = await middleware(makeReq("/sign-up?reason=session", cookie));
+    expect(rSignUpReason.status).toBe(307);
+    expect(rSignUpReason.headers.get("location")).toBe("http://localhost:3000/portal");
 
     const rSessionExpired = await middleware(makeReq("/sign-in?reason=session", cookie));
     expect(rSessionExpired.status).toBe(200);

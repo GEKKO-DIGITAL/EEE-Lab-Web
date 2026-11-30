@@ -1,8 +1,18 @@
 import "server-only";
 
-import { COLLECTIONS, type GraduationRequest, type GraduationRequestStatus } from "@eee/schemas";
+import {
+  COLLECTIONS,
+  type GraduationRequest,
+  type GraduationRequestStatus,
+  type Page,
+} from "@eee/schemas";
 
-import { getDb } from "@/lib/db";
+import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
+
+import type { GraduationListStatus } from "./params";
+import { toAdminGraduationRow, type AdminGraduationRow } from "./presenters";
+
+const REVIEWED_STATUSES: GraduationRequestStatus[] = ["approved", "rejected", "auto_completed"];
 
 async function col() {
   const db = await getDb();
@@ -23,16 +33,20 @@ export async function getGraduationRequestsByPersonIds(
   return new Map(rows.map((r) => [r.personId, r]));
 }
 
-export async function listGraduationRequests(
-  status?: GraduationRequestStatus,
-  limit = 100,
-): Promise<GraduationRequest[]> {
+export async function listGraduationRequestsPage(params: {
+  status: GraduationListStatus;
+  limit: number;
+  cursor?: string | null;
+}): Promise<Page<AdminGraduationRow>> {
   const { requests } = await col();
-  return requests.query({
-    where: status ? [["status", "==", status]] : [],
-    orderBy: [["createdAt", status === "pending" ? "asc" : "desc"]],
-    limit,
-  });
+  const where: Where[] =
+    params.status === "reviewed"
+      ? [["status", "in", REVIEWED_STATUSES]]
+      : [["status", "==", params.status]];
+  const orderBy: OrderBy[] = [["createdAt", params.status === "pending" ? "asc" : "desc"]];
+  const rows = await requests.query(pageSpec({ where, orderBy }, params.limit, params.cursor));
+  const page = toPage(rows, params.limit, orderBy);
+  return { ...page, items: page.items.map(toAdminGraduationRow) };
 }
 
 export async function countPendingGraduationRequests(): Promise<number> {

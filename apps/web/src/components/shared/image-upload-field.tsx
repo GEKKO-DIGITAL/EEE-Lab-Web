@@ -8,11 +8,8 @@ import { MEDIA_INTAKE_MAX_BYTES, type MediaKind, type MediaUploadResult } from "
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { uploadFile } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
-
-type UploadEnvelope =
-  | { ok: true; data: MediaUploadResult }
-  | { ok: false; error: { title: string; description: string } };
 
 export type CoverMediaValue = {
   /** Undefined keeps the existing stored cover; null removes it; string commits a new upload. */
@@ -28,6 +25,7 @@ export function ImageUploadField({
   kind,
   value,
   onChange,
+  error: externalError,
   label = "Cover image",
   description = "JPG, PNG or WebP. Large photos are optimised automatically (stored at 2 MB max).",
   alt = "Cover preview",
@@ -37,6 +35,7 @@ export function ImageUploadField({
   kind: Exclude<MediaKind, "gallery-photo">;
   value: CoverMediaValue;
   onChange: (next: CoverMediaValue) => void;
+  error?: string | null;
   label?: string;
   description?: string;
   alt?: string;
@@ -47,32 +46,29 @@ export function ImageUploadField({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const displayError = uploadError ?? externalError ?? null;
 
   async function handleFile(file: File | undefined) {
     if (!file || disabled || uploading) return;
-    setError(null);
+    setUploadError(null);
     if (file.size > MEDIA_INTAKE_MAX_BYTES) {
-      setError("That photo is larger than 15 MB. Choose a smaller image.");
+      setUploadError("That photo is larger than 15 MB. Choose a smaller image.");
       return;
     }
 
     setUploading(true);
     try {
-      const body = new FormData();
-      body.set("file", file);
-      const res = await fetch(`/api/uploads/image?kind=${encodeURIComponent(kind)}`, {
-        method: "POST",
-        body,
-      });
-      const json = (await res.json()) as UploadEnvelope;
-      if (!json.ok) {
-        setError(json.error.description);
+      const uploaded = await uploadFile<MediaUploadResult>(
+        `/api/uploads/image?kind=${encodeURIComponent(kind)}`,
+        file,
+        "We couldn't upload that image. Check your connection and try again.",
+      );
+      if (!uploaded.ok) {
+        setUploadError(uploaded.error);
         return;
       }
-      onChange({ mediaId: json.data.mediaId, previewUrl: json.data.previewUrl });
-    } catch {
-      setError("We couldn't upload that image. Check your connection and try again.");
+      onChange({ mediaId: uploaded.data.mediaId, previewUrl: uploaded.data.previewUrl });
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -102,7 +98,12 @@ export function ImageUploadField({
           <p className="text-muted-foreground mt-2 text-xs">Optimising image…</p>
         </div>
       ) : value.previewUrl ? (
-        <div className="bg-card flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-end">
+        <div
+          className={cn(
+            "bg-card flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-end",
+            displayError && "border-destructive",
+          )}
+        >
           <div className="bg-muted relative aspect-[16/9] w-full max-w-sm overflow-hidden rounded-md border">
             {/* Uploaded preview served by signed Storage URL or local demo route; avoids redundant next/image hop. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -125,7 +126,7 @@ export function ImageUploadField({
               disabled={disabled}
               aria-label="Remove cover image"
               onClick={() => {
-                setError(null);
+                setUploadError(null);
                 onChange({ mediaId: null, previewUrl: null });
               }}
             >
@@ -148,6 +149,7 @@ export function ImageUploadField({
           className={cn(
             "bg-card flex flex-col items-start gap-3 rounded-lg border border-dashed p-4 transition-colors sm:flex-row sm:items-center sm:justify-between",
             dragging && "border-primary bg-primary/5",
+            displayError && "border-destructive",
           )}
         >
           <div className="flex items-center gap-3">
@@ -174,9 +176,9 @@ export function ImageUploadField({
 
       {value.previewUrl ? <p className="text-muted-foreground text-xs">{description}</p> : null}
 
-      {error ? (
+      {displayError ? (
         <p role="alert" className="text-destructive text-sm">
-          {error}
+          {displayError}
         </p>
       ) : null}
     </div>

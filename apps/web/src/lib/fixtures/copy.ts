@@ -106,7 +106,8 @@ export function eeeCopy(f: Faker) {
   /** `approxWords` is a hint: short asks skip the trailing clause, long asks always add one. */
   function sentence(approxWords = 14): string {
     if (f.number.int({ min: 0, max: 5 }) === 0) return pick(SOLO);
-    const withClause = approxWords >= 16 || (approxWords > 10 && f.number.int({ min: 0, max: 1 }) === 0);
+    const withClause =
+      approxWords >= 16 || (approxWords > 10 && f.number.int({ min: 0, max: 1 }) === 0);
     const tail = withClause ? ` ${pick(CLAUSES)}` : "";
     return `${pick(SUBJECTS)} ${pick(VERBS)} ${pick(OBJECTS)}${tail}.`;
   }

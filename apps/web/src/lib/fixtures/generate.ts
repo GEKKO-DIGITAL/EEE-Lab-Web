@@ -44,17 +44,113 @@ export type Dataset = {
   settings: SiteSettings;
 };
 
-const FIRST_M = ["Tahmid", "Rafiul", "Sakib", "Mahmud", "Arif", "Imran", "Nayeem", "Fahim", "Tanvir", "Shahriar", "Abdullah", "Mehedi", "Rakib", "Sajid", "Zubair", "Hasan", "Kamrul", "Saif", "Rifat", "Nafis", "Adnan", "Faisal", "Jubayer", "Mahir", "Rayhan"];
-const FIRST_F = ["Nusrat", "Sadia", "Tasnim", "Farhana", "Maliha", "Sumaiya", "Raisa", "Anika", "Afsana", "Mahbuba", "Jannatul", "Sharmin", "Fariha", "Tahsin", "Lamia", "Nabila", "Ishrat", "Samia", "Sanjida", "Ayesha"];
-const LAST = ["Rahman", "Islam", "Hossain", "Ahmed", "Chowdhury", "Karim", "Khan", "Haque", "Akter", "Sultana", "Mahmud", "Siddique", "Bhuiyan", "Sarker", "Mia", "Talukder", "Alam", "Uddin", "Hasan", "Jahan", "Das", "Roy", "Saha", "Biswas"];
+const FIRST_M = [
+  "Tahmid",
+  "Rafiul",
+  "Sakib",
+  "Mahmud",
+  "Arif",
+  "Imran",
+  "Nayeem",
+  "Fahim",
+  "Tanvir",
+  "Shahriar",
+  "Abdullah",
+  "Mehedi",
+  "Rakib",
+  "Sajid",
+  "Zubair",
+  "Hasan",
+  "Kamrul",
+  "Saif",
+  "Rifat",
+  "Nafis",
+  "Adnan",
+  "Faisal",
+  "Jubayer",
+  "Mahir",
+  "Rayhan",
+];
+const FIRST_F = [
+  "Nusrat",
+  "Sadia",
+  "Tasnim",
+  "Farhana",
+  "Maliha",
+  "Sumaiya",
+  "Raisa",
+  "Anika",
+  "Afsana",
+  "Mahbuba",
+  "Jannatul",
+  "Sharmin",
+  "Fariha",
+  "Tahsin",
+  "Lamia",
+  "Nabila",
+  "Ishrat",
+  "Samia",
+  "Sanjida",
+  "Ayesha",
+];
+const LAST = [
+  "Rahman",
+  "Islam",
+  "Hossain",
+  "Ahmed",
+  "Chowdhury",
+  "Karim",
+  "Khan",
+  "Haque",
+  "Akter",
+  "Sultana",
+  "Mahmud",
+  "Siddique",
+  "Bhuiyan",
+  "Sarker",
+  "Mia",
+  "Talukder",
+  "Alam",
+  "Uddin",
+  "Hasan",
+  "Jahan",
+  "Das",
+  "Roy",
+  "Saha",
+  "Biswas",
+];
 
 const AREAS: Array<Pick<ResearchArea, "name" | "summary" | "icon">> = [
-  { name: "Power Systems & Smart Grid", summary: "Grid stability, protection, demand forecasting and resilient distribution networks.", icon: "zap" },
-  { name: "Electronics & VLSI Design", summary: "Low-power analog/mixed-signal circuits, RF front-ends and digital ASIC flows.", icon: "cpu" },
-  { name: "Communications & Signal Processing", summary: "5G/6G waveforms, MIMO, channel estimation and sparse signal recovery.", icon: "radio" },
-  { name: "Control, Robotics & Automation", summary: "Embedded control, autonomous systems and industrial automation.", icon: "bot" },
-  { name: "Renewable Energy & Power Electronics", summary: "PV/wind integration, converters, battery management and microgrids.", icon: "sun" },
-  { name: "Biomedical Instrumentation", summary: "Wearable sensing, bio-signal processing and affordable diagnostic devices.", icon: "activity" },
+  {
+    name: "Power Systems & Smart Grid",
+    summary: "Grid stability, protection, demand forecasting and resilient distribution networks.",
+    icon: "zap",
+  },
+  {
+    name: "Electronics & VLSI Design",
+    summary: "Low-power analog/mixed-signal circuits, RF front-ends and digital ASIC flows.",
+    icon: "cpu",
+  },
+  {
+    name: "Communications & Signal Processing",
+    summary: "5G/6G waveforms, MIMO, channel estimation and sparse signal recovery.",
+    icon: "radio",
+  },
+  {
+    name: "Control, Robotics & Automation",
+    summary: "Embedded control, autonomous systems and industrial automation.",
+    icon: "bot",
+  },
+  {
+    name: "Renewable Energy & Power Electronics",
+    summary: "PV/wind integration, converters, battery management and microgrids.",
+    icon: "sun",
+  },
+  {
+    name: "Biomedical Instrumentation",
+    summary: "Wearable sensing, bio-signal processing and affordable diagnostic devices.",
+    icon: "activity",
+  },
 ];
 
 const PAPER_TOPICS = [
@@ -84,7 +180,18 @@ const PAPER_TOPICS = [
   "Coordinated EV Charging to Flatten Feeder Load Profiles",
 ];
 
-const VENUES = ["IEEE Transactions on Power Systems", "IEEE Access", "IEEE Transactions on Circuits and Systems I", "IEEE Sensors Journal", "ICECE", "IEEE TENCON", "Energies (MDPI)", "IET Renewable Power Generation", "IEEE Transactions on Industrial Electronics", "Electronics Letters"];
+const VENUES = [
+  "IEEE Transactions on Power Systems",
+  "IEEE Access",
+  "IEEE Transactions on Circuits and Systems I",
+  "IEEE Sensors Journal",
+  "ICECE",
+  "IEEE TENCON",
+  "Energies (MDPI)",
+  "IET Renewable Power Generation",
+  "IEEE Transactions on Industrial Electronics",
+  "Electronics Letters",
+];
 
 const EVENT_TITLES = [
   ["seminar", "Guest Lecture: Grid-Forming Inverters for Weak Grids"],
@@ -249,7 +356,23 @@ export function generateDataset(seed = 20260101): Dataset {
       currentOrganization: null,
       researchAreaIds: [area.id],
       researchAreaNames: [area.name],
-      interests: f.helpers.arrayElements(["Power electronics", "VLSI", "Machine learning", "Signal processing", "Embedded systems", "Robotics", "Renewable energy", "Antennas", "Control systems", "IoT", "Smart grid", "Biomedical devices"], { min: 1, max: 4 }),
+      interests: f.helpers.arrayElements(
+        [
+          "Power electronics",
+          "VLSI",
+          "Machine learning",
+          "Signal processing",
+          "Embedded systems",
+          "Robotics",
+          "Renewable energy",
+          "Antennas",
+          "Control systems",
+          "IoT",
+          "Smart grid",
+          "Biomedical devices",
+        ],
+        { min: 1, max: 4 },
+      ),
       headline: null,
       bio: null,
       photoPath: null,
@@ -264,7 +387,26 @@ export function generateDataset(seed = 20260101): Dataset {
     };
   };
 
-  const designations: Person["designation"][] = ["Professor", "Professor", "Professor", "Associate Professor", "Associate Professor", "Associate Professor", "Associate Professor", "Assistant Professor", "Assistant Professor", "Assistant Professor", "Assistant Professor", "Assistant Professor", "Lecturer", "Lecturer", "Lecturer", "Lecturer", "Lecturer", "Adjunct Faculty"];
+  const designations: Person["designation"][] = [
+    "Professor",
+    "Professor",
+    "Professor",
+    "Associate Professor",
+    "Associate Professor",
+    "Associate Professor",
+    "Associate Professor",
+    "Assistant Professor",
+    "Assistant Professor",
+    "Assistant Professor",
+    "Assistant Professor",
+    "Assistant Professor",
+    "Lecturer",
+    "Lecturer",
+    "Lecturer",
+    "Lecturer",
+    "Lecturer",
+    "Adjunct Faculty",
+  ];
   designations.forEach((d, i) => {
     const name = makeName(i % 3 === 0 ? "f" : "m");
     const email = `${name.first.toLowerCase()}.${name.last.toLowerCase()}@eee.university.edu`;
@@ -283,7 +425,22 @@ export function generateDataset(seed = 20260101): Dataset {
         ]),
         bio: `${d} in the Department of Electrical and Electronic Engineering. ${t.sentences(3)}`,
         links: { scholar: "https://scholar.google.com", linkedin: "https://linkedin.com" },
-        interests: f.helpers.arrayElements(["Power systems", "VLSI", "Machine learning", "Signal processing", "Embedded systems", "Robotics", "Renewable energy", "Antennas", "Control systems", "Smart grid", "Biomedical devices"], { min: 2, max: 4 }),
+        interests: f.helpers.arrayElements(
+          [
+            "Power systems",
+            "VLSI",
+            "Machine learning",
+            "Signal processing",
+            "Embedded systems",
+            "Robotics",
+            "Renewable energy",
+            "Antennas",
+            "Control systems",
+            "Smart grid",
+            "Biomedical devices",
+          ],
+          { min: 2, max: 4 },
+        ),
       }),
     );
   });
@@ -307,7 +464,15 @@ export function generateDataset(seed = 20260101): Dataset {
         batch,
         session: `${batch}-${String(Number(batch) + 1).slice(2)}`,
         graduationYear: Number(batch) + 4,
-        headline: f.number.int({ min: 1, max: 10 }) > 6 ? f.helpers.arrayElement(["Final-year thesis student", "Undergraduate researcher", "Robotics club lead", "IEEE student branch volunteer"]) : null,
+        headline:
+          f.number.int({ min: 1, max: 10 }) > 6
+            ? f.helpers.arrayElement([
+                "Final-year thesis student",
+                "Undergraduate researcher",
+                "Robotics club lead",
+                "IEEE student branch volunteer",
+              ])
+            : null,
       }),
     );
   }
@@ -320,8 +485,32 @@ export function generateDataset(seed = 20260101): Dataset {
         studentId: `${batch}-1-60-${(i + 1).toString().padStart(3, "0")}`,
         batch,
         graduationYear: Number(batch) + 4,
-        currentPosition: f.helpers.arrayElement(["Electrical Engineer", "Hardware Design Engineer", "PhD Candidate", "Senior Software Engineer", "Protection Engineer", "Research Scientist", "Product Manager", "Assistant Manager (Power)", "RF Engineer", "Data Scientist"]),
-        currentOrganization: f.helpers.arrayElement(["Siemens Energy", "Power Grid Company", "Samsung R&D", "Intel", "Grameenphone", "ABB", "University of Toronto", "TU Munich", "Schneider Electric", "Robi Axiata", "Tesla", "Rahimafrooz"]),
+        currentPosition: f.helpers.arrayElement([
+          "Electrical Engineer",
+          "Hardware Design Engineer",
+          "PhD Candidate",
+          "Senior Software Engineer",
+          "Protection Engineer",
+          "Research Scientist",
+          "Product Manager",
+          "Assistant Manager (Power)",
+          "RF Engineer",
+          "Data Scientist",
+        ]),
+        currentOrganization: f.helpers.arrayElement([
+          "Siemens Energy",
+          "Power Grid Company",
+          "Samsung R&D",
+          "Intel",
+          "Grameenphone",
+          "ABB",
+          "University of Toronto",
+          "TU Munich",
+          "Schneider Electric",
+          "Robi Axiata",
+          "Tesla",
+          "Rahimafrooz",
+        ]),
         links: { linkedin: "https://linkedin.com" },
       }),
     );
@@ -333,7 +522,14 @@ export function generateDataset(seed = 20260101): Dataset {
   const alumni = people.filter((p) => p.type === "alumni");
 
   // ---------- Users (one per role for demo + a few pending) ----------
-  const mkUser = (uid: string, person: Person | null, role: User["role"], status: User["status"], email: string, extra: Partial<User> = {}): User => ({
+  const mkUser = (
+    uid: string,
+    person: Person | null,
+    role: User["role"],
+    status: User["status"],
+    email: string,
+    extra: Partial<User> = {},
+  ): User => ({
     uid,
     tenantId: "eee",
     email,
@@ -381,32 +577,60 @@ export function generateDataset(seed = 20260101): Dataset {
     const name = makeName(i % 2 ? "f" : "m");
     const batch = i < 4 ? "2025" : "2017";
     users.push(
-      mkUser(`pending-${i}`, null, "pending", "pending", `${name.first}.${name.last}${i}@gmail.com`.toLowerCase(), {
-        displayName: `${name.first} ${name.last}`,
-        requestedRole: i < 4 ? "student" : "alumni",
-        requestedStudentId: `${batch}-1-60-${(130 + i).toString().padStart(3, "0")}`,
-        requestedBatch: batch,
-        requestedGraduationYear: Number(batch) + 4,
-        note: i % 3 === 0 ? "I was in section B, supervisor Dr. Rahman." : null,
-        providers: i % 2 ? ["google"] : ["password"],
-        lastLoginAt: daysAgo(i),
-        createdAt: daysAgo(i + 1),
-        updatedAt: daysAgo(i),
-      }),
+      mkUser(
+        `pending-${i}`,
+        null,
+        "pending",
+        "pending",
+        `${name.first}.${name.last}${i}@gmail.com`.toLowerCase(),
+        {
+          displayName: `${name.first} ${name.last}`,
+          requestedRole: i < 4 ? "student" : "alumni",
+          requestedStudentId: `${batch}-1-60-${(130 + i).toString().padStart(3, "0")}`,
+          requestedBatch: batch,
+          requestedGraduationYear: Number(batch) + 4,
+          note: i % 3 === 0 ? "I was in section B, supervisor Dr. Rahman." : null,
+          providers: i % 2 ? ["google"] : ["password"],
+          lastLoginAt: daysAgo(i),
+          createdAt: daysAgo(i + 1),
+          updatedAt: daysAgo(i),
+        },
+      ),
     );
   }
 
   // ---------- Papers ----------
   const papers: Paper[] = [];
   for (let i = 0; i < 96; i++) {
-    const title = i < PAPER_TOPICS.length ? PAPER_TOPICS[i]! : `${f.helpers.arrayElement(["Improved", "Robust", "Adaptive", "Low-Complexity", "Data-Driven", "Hybrid"])} ${f.helpers.arrayElement(PAPER_TOPICS)}`;
+    const title =
+      i < PAPER_TOPICS.length
+        ? PAPER_TOPICS[i]!
+        : `${f.helpers.arrayElement(["Improved", "Robust", "Adaptive", "Low-Complexity", "Data-Driven", "Hybrid"])} ${f.helpers.arrayElement(PAPER_TOPICS)}`;
     const lead = f.helpers.arrayElement(teachers);
-    const coauthors = f.helpers.arrayElements([...teachers.filter((t) => t.id !== lead.id), ...students, ...alumni], { min: 1, max: 3 });
+    const coauthors = f.helpers.arrayElements(
+      [...teachers.filter((t) => t.id !== lead.id), ...students, ...alumni],
+      { min: 1, max: 3 },
+    );
     const all = [lead, ...coauthors];
-    const external = f.number.int({ min: 0, max: 3 }) === 0 ? [{ name: `${f.person.firstName()} ${f.person.lastName()}`, external: true }] : [];
+    const external =
+      f.number.int({ min: 0, max: 3 }) === 0
+        ? [{ name: `${f.person.firstName()} ${f.person.lastName()}`, external: true }]
+        : [];
     const authors = [
-      ...all.map((p, order) => ({ personId: p.id, slug: p.slug, name: p.fullName, order, external: false, corresponding: order === 0 })),
-      ...external.map((e, k) => ({ name: e.name, order: all.length + k, external: true, corresponding: false })),
+      ...all.map((p, order) => ({
+        personId: p.id,
+        slug: p.slug,
+        name: p.fullName,
+        order,
+        external: false,
+        corresponding: order === 0,
+      })),
+      ...external.map((e, k) => ({
+        name: e.name,
+        order: all.length + k,
+        external: true,
+        corresponding: false,
+      })),
     ];
     const year = f.number.int({ min: 2017, max: 2026 });
     const type = f.helpers.weightedArrayElement([
@@ -415,9 +639,26 @@ export function generateDataset(seed = 20260101): Dataset {
       { weight: 1, value: "book-chapter" as const },
       { weight: 1, value: "preprint" as const },
     ]);
-    const status = i < 88 ? ("published" as const) : i < 92 ? ("review" as const) : ("draft" as const);
+    const status =
+      i < 88 ? ("published" as const) : i < 92 ? ("review" as const) : ("draft" as const);
     const venue = f.helpers.arrayElement(VENUES);
-    const tags = f.helpers.arrayElements(["smart grid", "VLSI", "deep learning", "MIMO", "inverter", "battery", "wearable", "FPGA", "antenna", "control", "PV", "protection"], { min: 1, max: 3 });
+    const tags = f.helpers.arrayElements(
+      [
+        "smart grid",
+        "VLSI",
+        "deep learning",
+        "MIMO",
+        "inverter",
+        "battery",
+        "wearable",
+        "FPGA",
+        "antenna",
+        "control",
+        "PV",
+        "protection",
+      ],
+      { min: 1, max: 3 },
+    );
     papers.push({
       id: nid("pp"),
       tenantId: "eee",
@@ -441,7 +682,10 @@ export function generateDataset(seed = 20260101): Dataset {
       status,
       featured: i < 4,
       citationCount: f.number.int({ min: 0, max: 140 }),
-      publishedAt: status === "published" ? `${year}-${String(f.number.int({ min: 1, max: 12 })).padStart(2, "0")}-15T00:00:00.000Z` : null,
+      publishedAt:
+        status === "published"
+          ? `${year}-${String(f.number.int({ min: 1, max: 12 })).padStart(2, "0")}-15T00:00:00.000Z`
+          : null,
       searchTokens: buildTextTokens(title, [...authors.map((a) => a.name), venue, ...tags]),
     });
   }
@@ -475,14 +719,25 @@ export function generateDataset(seed = 20260101): Dataset {
       type,
       startAt: iso(start),
       endAt: iso(new Date(start.getTime() + 3 * 3_600_000)),
-      location: type === "webinar" ? null : f.helpers.arrayElement(["Seminar Room 301, EEE Building", "Power Electronics Lab", "Main Auditorium", "Robotics Lab, Ground Floor"]),
+      location:
+        type === "webinar"
+          ? null
+          : f.helpers.arrayElement([
+              "Seminar Room 301, EEE Building",
+              "Power Electronics Lab",
+              "Main Auditorium",
+              "Robotics Lab, Ground Floor",
+            ]),
       isOnline: type === "webinar",
       coverPath: `https://picsum.photos/seed/eee-ev-${i}/1200/630`,
       status: "published",
       registrationOpen: offset > 0,
       registrationDeadline: offset > 0 ? iso(new Date(start.getTime() - 2 * 86_400_000)) : null,
       capacity,
-      registeredCount: offset > 0 ? f.number.int({ min: 5, max: capacity ? Math.floor(capacity * 0.8) : 90 }) : capacity ?? f.number.int({ min: 30, max: 150 }),
+      registeredCount:
+        offset > 0
+          ? f.number.int({ min: 5, max: capacity ? Math.floor(capacity * 0.8) : 90 })
+          : (capacity ?? f.number.int({ min: 30, max: 150 })),
       organizers,
       organizerIds: organizers.map((o) => o.personId),
       audience: type === "reunion" ? "alumni" : "public",
@@ -515,11 +770,26 @@ export function generateDataset(seed = 20260101): Dataset {
   // ---------- Projects ----------
   const projects: Project[] = [];
   for (let i = 0; i < 40; i++) {
-    const title = i < PROJECT_TITLES.length ? PROJECT_TITLES[i]! : `${f.helpers.arrayElement(["Smart", "Low-Cost", "Portable", "Solar-Powered", "IoT-Enabled"])} ${f.helpers.arrayElement(["Monitoring System", "Controller", "Sensor Node", "Test Bench", "Charger"])} for ${f.helpers.arrayElement(["Rural Clinics", "Campus Labs", "Small Farms", "Textile Mills", "Home Users"])}`;
+    const title =
+      i < PROJECT_TITLES.length
+        ? PROJECT_TITLES[i]!
+        : `${f.helpers.arrayElement(["Smart", "Low-Cost", "Portable", "Solar-Powered", "IoT-Enabled"])} ${f.helpers.arrayElement(["Monitoring System", "Controller", "Sensor Node", "Test Bench", "Charger"])} for ${f.helpers.arrayElement(["Rural Clinics", "Campus Labs", "Small Farms", "Textile Mills", "Home Users"])}`;
     const team = f.helpers.arrayElements(students, { min: 1, max: 3 });
     const sup = f.helpers.arrayElement(teachers);
-    const status = i < 26 ? ("published" as const) : i < 30 ? ("approved" as const) : i < 35 ? ("submitted" as const) : i < 38 ? ("changes_requested" as const) : ("draft" as const);
-    const tags = f.helpers.arrayElements(["IoT", "embedded", "solar", "robotics", "FPGA", "biomedical", "power", "wireless"], { min: 1, max: 3 });
+    const status =
+      i < 26
+        ? ("published" as const)
+        : i < 30
+          ? ("approved" as const)
+          : i < 35
+            ? ("submitted" as const)
+            : i < 38
+              ? ("changes_requested" as const)
+              : ("draft" as const);
+    const tags = f.helpers.arrayElements(
+      ["IoT", "embedded", "solar", "robotics", "FPGA", "biomedical", "power", "wireless"],
+      { min: 1, max: 3 },
+    );
     projects.push({
       id: nid("pr"),
       tenantId: "eee",
@@ -544,9 +814,16 @@ export function generateDataset(seed = 20260101): Dataset {
       coverPath: i < 12 ? `https://picsum.photos/seed/eee-pr-${i}/800/500` : null,
       status,
       submittedAt: status === "draft" ? null : daysAgo(f.number.int({ min: 3, max: 60 })),
-      reviewedAt: ["published", "approved", "changes_requested"].includes(status) ? daysAgo(f.number.int({ min: 0, max: 3 })) : null,
-      reviewedBy: ["published", "approved", "changes_requested"].includes(status) ? (sup.userUid ?? "demo-teacher") : null,
-      reviewSummary: status === "changes_requested" ? "Please add the test results section and clarify the power budget." : null,
+      reviewedAt: ["published", "approved", "changes_requested"].includes(status)
+        ? daysAgo(f.number.int({ min: 0, max: 3 }))
+        : null,
+      reviewedBy: ["published", "approved", "changes_requested"].includes(status)
+        ? (sup.userUid ?? "demo-teacher")
+        : null,
+      reviewSummary:
+        status === "changes_requested"
+          ? "Please add the test results section and clarify the power budget."
+          : null,
       featured: i < 3,
       searchTokens: buildTextTokens(title, [...team.map((t) => t.fullName), ...tags]),
     });
@@ -571,11 +848,16 @@ export function generateDataset(seed = 20260101): Dataset {
     const ra = researchAreas.find((r) => r.id === p.researchAreaIds[0]);
     if (ra) ra.projectCount++;
   }
-  for (const ra of researchAreas) ra.memberCount = people.filter((p) => p.researchAreaIds.includes(ra.id) && p.type !== "alumni").length;
+  for (const ra of researchAreas)
+    ra.memberCount = people.filter(
+      (p) => p.researchAreaIds.includes(ra.id) && p.type !== "alumni",
+    ).length;
 
   // ---------- Achievements ----------
   const achievements: Achievement[] = ACHIEVEMENTS.map(([kind, title, by], i) => {
-    const recipients = f.helpers.arrayElements(kind === "competition" ? students : teachers, { min: 1, max: 3 }).map(ref);
+    const recipients = f.helpers
+      .arrayElements(kind === "competition" ? students : teachers, { min: 1, max: 3 })
+      .map(ref);
     return {
       id: nid("ac"),
       tenantId: "eee",
@@ -597,7 +879,14 @@ export function generateDataset(seed = 20260101): Dataset {
   });
 
   // ---------- Gallery ----------
-  const albums: Dataset["albums"] = ["Research Symposium 2026", "Robotics Challenge", "Alumni Reunion Night", "Power Electronics Lab Opening", "Freshers' Orientation", "Industrial Visit: Grid Substation"].map((title, i) => {
+  const albums: Dataset["albums"] = [
+    "Research Symposium 2026",
+    "Robotics Challenge",
+    "Alumni Reunion Night",
+    "Power Electronics Lab Opening",
+    "Freshers' Orientation",
+    "Industrial Visit: Grid Substation",
+  ].map((title, i) => {
     const photos: GalleryPhoto[] = Array.from({ length: 9 + (i % 3) * 3 }, (_, k) => {
       const landscape = k % 3 !== 1;
       return {
@@ -630,7 +919,8 @@ export function generateDataset(seed = 20260101): Dataset {
   // ---------- Opportunities ----------
   const opportunities: Opportunity[] = OPPORTUNITIES.map(([kind, title, org], i) => {
     const poster = i % 3 === 0 ? demoAlumni : f.helpers.arrayElement([...alumni, ...teachers]);
-    const status = i < 7 ? ("published" as const) : i < 9 ? ("review" as const) : ("closed" as const);
+    const status =
+      i < 7 ? ("published" as const) : i < 9 ? ("review" as const) : ("closed" as const);
     return {
       id: nid("op"),
       tenantId: "eee",
@@ -664,7 +954,14 @@ export function generateDataset(seed = 20260101): Dataset {
     createdBy: null,
     name: `${f.person.firstName()} ${f.person.lastName()}`,
     email: f.internet.email().toLowerCase(),
-    subject: f.helpers.arrayElement(["Admission query for MSc programme", "Request for lab visit", "Collaboration on smart meter pilot", "Alumni data update", "Press enquiry: solar microgrid project", "Transcript verification"]),
+    subject: f.helpers.arrayElement([
+      "Admission query for MSc programme",
+      "Request for lab visit",
+      "Collaboration on smart meter pilot",
+      "Alumni data update",
+      "Press enquiry: solar microgrid project",
+      "Transcript verification",
+    ]),
     body: t.paragraphs(2, "\n\n"),
     topic: f.helpers.arrayElement(["general", "admission", "research", "alumni", "press", "other"]),
     read: i > 3,
@@ -677,7 +974,18 @@ export function generateDataset(seed = 20260101): Dataset {
   // ---------- Audit logs ----------
   const auditLogs: AuditLog[] = Array.from({ length: 30 }, (_, i) => {
     const actor = f.helpers.arrayElement(users.filter((u) => u.role !== "pending"));
-    const action = f.helpers.arrayElement(["paper.publish", "news.publish", "registration.approve", "person.update", "event.create", "project.review", "settings.update", "account.suspend", "invite.create", "opportunity.approve"]);
+    const action = f.helpers.arrayElement([
+      "paper.publish",
+      "news.publish",
+      "registration.approve",
+      "person.update",
+      "event.create",
+      "project.review",
+      "settings.update",
+      "account.suspend",
+      "invite.create",
+      "opportunity.approve",
+    ]);
     return {
       id: nid("au"),
       tenantId: "eee",
@@ -712,15 +1020,36 @@ export function generateDataset(seed = 20260101): Dataset {
     shortName: "EEE",
     tagline: "Electrical & Electronic Engineering",
     heroTitle: "Engineering the systems that power, connect and sense the world.",
-    heroSubtitle: "A community of students, researchers, teachers and alumni working across power, electronics, communications, control and biomedical engineering.",
+    heroSubtitle:
+      "A community of students, researchers, teachers and alumni working across power, electronics, communications, control and biomedical engineering.",
     contactEmail: "eee@university.edu",
     contactPhone: "+880 0000-000000",
     address: "Faculty of Engineering, University Campus",
-    social: { facebook: "https://facebook.com", linkedin: "https://linkedin.com", youtube: "https://youtube.com", twitter: "" },
+    social: {
+      facebook: "https://facebook.com",
+      linkedin: "https://linkedin.com",
+      youtube: "https://youtube.com",
+      twitter: "",
+    },
     features: { publicSignUp: true, opportunities: true, gallery: true, projectsShowcase: true },
     updatedAt: nowIso,
     updatedBy: null,
   };
 
-  return { researchAreas, people, users, papers, events, news, projects, achievements, albums, opportunities, messages, auditLogs, stats, settings };
+  return {
+    researchAreas,
+    people,
+    users,
+    papers,
+    events,
+    news,
+    projects,
+    achievements,
+    albums,
+    opportunities,
+    messages,
+    auditLogs,
+    stats,
+    settings,
+  };
 }

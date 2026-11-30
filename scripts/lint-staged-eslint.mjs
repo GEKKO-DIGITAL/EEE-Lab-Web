@@ -25,20 +25,30 @@ for (const file of process.argv.slice(2)) {
   groups.set(ws, list);
 }
 
-const pnpmHoisted = path.join(root, "node_modules", ".pnpm", "node_modules");
-const nodePath = [pnpmHoisted, process.env.NODE_PATH].filter(Boolean).join(path.delimiter);
+const npmExec = process.env.npm_execpath;
+const useNodePnpm = Boolean(npmExec && /\.[cm]?js$/i.test(npmExec));
 
 let failed = false;
 for (const [ws, files] of groups) {
   const wsDir = path.join(root, ws);
-  const eslintBin = path.join(wsDir, "node_modules", "eslint", "bin", "eslint.js");
-  // Invoke Node directly (no shell) so Next.js route paths like `(public)` and `[id]`
-  // are never misinterpreted by Windows cmd.exe.
-  const result = spawnSync(process.execPath, [eslintBin, "--fix", "--no-warn-ignored", ...files], {
-    cwd: wsDir,
-    stdio: "inherit",
-    env: { ...process.env, NODE_PATH: nodePath },
-  });
+  const eslintArgs = ["exec", "eslint", "--fix", "--no-warn-ignored", ...files];
+  let result;
+  if (useNodePnpm) {
+    result = spawnSync(process.execPath, [npmExec, ...eslintArgs], {
+      cwd: wsDir,
+      stdio: "inherit",
+    });
+  } else if (process.platform === "win32") {
+    // Quote paths for cmd.exe so Next.js route groups like `(public)` and `[id]` stay literal.
+    const quoted = files.map((f) => `"${f.replace(/"/g, '\\"')}"`);
+    result = spawnSync("pnpm", ["exec", "eslint", "--fix", "--no-warn-ignored", ...quoted], {
+      cwd: wsDir,
+      stdio: "inherit",
+      shell: true,
+    });
+  } else {
+    result = spawnSync("pnpm", eslintArgs, { cwd: wsDir, stdio: "inherit" });
+  }
   if (result.status !== 0) failed = true;
 }
 process.exit(failed ? 1 : 0);

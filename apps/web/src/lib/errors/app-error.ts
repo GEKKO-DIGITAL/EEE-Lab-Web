@@ -35,6 +35,10 @@ const STATUS: Record<ErrorCode, number> = {
   internal: 500,
 };
 
+export function statusForError(code: ErrorCode): number {
+  return STATUS[code];
+}
+
 export class AppError extends Error {
   readonly code: ErrorCode;
   readonly status: number;
@@ -48,7 +52,12 @@ export class AppError extends Error {
   constructor(
     code: ErrorCode,
     message?: string,
-    options?: { fieldErrors?: Record<string, string>; context?: Record<string, unknown>; cause?: unknown; userMessage?: string },
+    options?: {
+      fieldErrors?: Record<string, string>;
+      context?: Record<string, unknown>;
+      cause?: unknown;
+      userMessage?: string;
+    },
   ) {
     super(message ?? code, { cause: options?.cause });
     this.name = "AppError";
@@ -60,7 +69,10 @@ export class AppError extends Error {
   }
 
   static is(e: unknown): e is AppError {
-    return e instanceof AppError || (typeof e === "object" && e !== null && (e as AppError).name === "AppError");
+    return (
+      e instanceof AppError ||
+      (typeof e === "object" && e !== null && (e as AppError).name === "AppError")
+    );
   }
 }
 
@@ -69,6 +81,9 @@ export const forbidden = (msg?: string) => new AppError("forbidden", msg);
 export const notFound = (what = "Resource") => new AppError("not-found", `${what} not found`);
 export const conflict = (msg?: string) => new AppError("conflict", msg);
 /** A business-rule block with copy the user should actually read. */
-export const blocked = (userMessage: string, code: ErrorCode = "conflict") => new AppError(code, userMessage, { userMessage });
-export const validation = (fieldErrors: Record<string, string>, msg = "Please check the highlighted fields") =>
-  new AppError("validation", msg, { fieldErrors });
+export const blocked = (userMessage: string, code: ErrorCode = "conflict") =>
+  new AppError(code, userMessage, { userMessage });
+export const validation = (
+  fieldErrors: Record<string, string>,
+  msg = "Please check the highlighted fields",
+) => new AppError("validation", msg, { fieldErrors });

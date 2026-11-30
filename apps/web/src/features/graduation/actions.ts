@@ -6,6 +6,7 @@ import { outranks } from "@eee/rbac";
 import { personToSearchDoc } from "@eee/search";
 import {
   canSubmitGraduationRequest,
+  COLLECTIONS,
   DEFAULT_TENANT_ID,
   graduationExtendInput,
   graduationReviewDecisionInput,
@@ -13,28 +14,22 @@ import {
   validateExtensionTargetYear,
   type GraduationRequest,
   type Person,
+  type User,
 } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { getUserByUid } from "@/features/auth/users.repo";
-import { getPersonById, updatePerson } from "@/features/people/people.repo";
+import { getPersonById } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
 import { requirePermission, requireRole, requestMeta } from "@/lib/auth/guards";
+import { getDb, inc } from "@/lib/db";
 import { safeAction } from "@/lib/errors/action-result";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { assertRateLimit } from "@/lib/security/rate-limit";
 
-import {
-  getGraduationRequest,
-  saveGraduationRequest,
-  updateGraduationRequest,
-} from "./graduation.repo";
-import {
-  recountPublicStats,
-  runAlumniTransitionPass,
-  syncLinkedRoleForPersonType,
-} from "./transition";
+import { getGraduationRequest } from "./graduation.repo";
+import { runAlumniTransitionPass, syncPromotedAlumniAuth } from "./transition";
 
 const clean = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
@@ -74,40 +69,58 @@ async function loadStudentForSelfRequest() {
 /** Student requests an early transition to Alumni with non-image academic verification details. */
 export async function submitGraduationUpgradeAction(raw: unknown) {
   return safeAction("graduation.submitUpgrade", async () => {
-    const { user, person } = await loadStudentForSelfRequest();
-    const existing = await getGraduationRequest(person.id);
-    const gate = canSubmitGraduationRequest(person, existing, "upgrade");
-    if (!gate.allowed) throw blocked(gate.reason);
-
+    const { user, person: prePerson } = await loadStudentForSelfRequest();
     const data = graduationUpgradeInput.parse(raw);
-    const now = new Date().toISOString();
-    const req: GraduationRequest = {
-      id: person.id,
-      tenantId: DEFAULT_TENANT_ID,
-      personId: person.id,
-      personSlug: person.slug,
-      personName: person.fullName,
-      studentId: person.studentId,
-      batch: person.batch,
-      currentGraduationYear: person.graduationYear!,
-      userUid: user.uid,
-      kind: "upgrade",
-      status: "pending",
-      finalSemester: data.finalSemester,
-      thesisTitle: data.thesisTitle,
-      supervisorName: data.supervisorName,
-      currentPosition: clean(data.currentPosition),
-      currentOrganization: clean(data.currentOrganization),
-      declarationConfirmed: true,
-      requestedGraduationYear: null,
-      reason: null,
-      reviewedBy: null,
-      reviewedAt: null,
-      reviewNote: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await saveGraduationRequest(req);
+
+    const db = await getDb();
+    const peopleCol = db.collection<Person>(COLLECTIONS.people);
+    const reqCol = db.collection<GraduationRequest>(COLLECTIONS.graduationRequests);
+    const now = db.now();
+
+    const { person, req } = await db.transaction(async (tx) => {
+      const freshPerson = await tx.get(peopleCol, prePerson.id);
+      if (!freshPerson || freshPerson.userUid !== user.uid) {
+        throw new AppError("forbidden");
+      }
+      const existing = await tx.get(reqCol, freshPerson.id);
+      const gate = canSubmitGraduationRequest(freshPerson, existing, "upgrade");
+      if (!gate.allowed) throw blocked(gate.reason);
+
+      const nextReq: GraduationRequest = {
+        id: freshPerson.id,
+        tenantId: DEFAULT_TENANT_ID,
+        personId: freshPerson.id,
+        personSlug: freshPerson.slug,
+        personName: freshPerson.fullName,
+        studentId: freshPerson.studentId,
+        batch: freshPerson.batch,
+        currentGraduationYear: freshPerson.graduationYear!,
+        userUid: user.uid,
+        kind: "upgrade",
+        status: "pending",
+        finalSemester: data.finalSemester,
+        thesisTitle: data.thesisTitle,
+        supervisorName: data.supervisorName,
+        currentPosition: clean(data.currentPosition),
+        currentOrganization: clean(data.currentOrganization),
+        declarationConfirmed: true,
+        requestedGraduationYear: null,
+        reason: null,
+        rejectedExtensionYear:
+          existing?.rejectedExtensionYear ??
+          (existing?.kind === "extend" && existing.status === "rejected"
+            ? existing.currentGraduationYear
+            : null),
+        reviewedBy: null,
+        reviewedAt: null,
+        reviewNote: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      tx.set(reqCol, nextReq.personId, nextReq);
+      return { person: freshPerson, req: nextReq };
+    });
+
     await writeAudit({
       actor: user,
       action: "graduation.request-upgrade",
@@ -125,50 +138,64 @@ export async function submitGraduationUpgradeAction(raw: unknown) {
 /** Student requests a year-gap extension to push their expected graduation year forward. */
 export async function submitGraduationExtendAction(raw: unknown) {
   return safeAction("graduation.submitExtend", async () => {
-    const { user, person } = await loadStudentForSelfRequest();
-    const existing = await getGraduationRequest(person.id);
-    const gate = canSubmitGraduationRequest(person, existing, "extend");
-    if (!gate.allowed) throw blocked(gate.reason);
-
+    const { user, person: prePerson } = await loadStudentForSelfRequest();
     const data = graduationExtendInput.parse(raw);
-    const yearCheck = validateExtensionTargetYear(
-      person.graduationYear!,
-      data.requestedGraduationYear,
-    );
-    if (!yearCheck.ok) {
-      throw new AppError("validation", yearCheck.message, {
-        fieldErrors: { requestedGraduationYear: yearCheck.message },
-      });
-    }
 
-    const now = new Date().toISOString();
-    const req: GraduationRequest = {
-      id: person.id,
-      tenantId: DEFAULT_TENANT_ID,
-      personId: person.id,
-      personSlug: person.slug,
-      personName: person.fullName,
-      studentId: person.studentId,
-      batch: person.batch,
-      currentGraduationYear: person.graduationYear!,
-      userUid: user.uid,
-      kind: "extend",
-      status: "pending",
-      finalSemester: null,
-      thesisTitle: null,
-      supervisorName: null,
-      currentPosition: null,
-      currentOrganization: null,
-      declarationConfirmed: false,
-      requestedGraduationYear: data.requestedGraduationYear,
-      reason: data.reason,
-      reviewedBy: null,
-      reviewedAt: null,
-      reviewNote: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await saveGraduationRequest(req);
+    const db = await getDb();
+    const peopleCol = db.collection<Person>(COLLECTIONS.people);
+    const reqCol = db.collection<GraduationRequest>(COLLECTIONS.graduationRequests);
+    const now = db.now();
+
+    const { person, req } = await db.transaction(async (tx) => {
+      const freshPerson = await tx.get(peopleCol, prePerson.id);
+      if (!freshPerson || freshPerson.userUid !== user.uid) {
+        throw new AppError("forbidden");
+      }
+      const existing = await tx.get(reqCol, freshPerson.id);
+      const gate = canSubmitGraduationRequest(freshPerson, existing, "extend");
+      if (!gate.allowed) throw blocked(gate.reason);
+
+      const yearCheck = validateExtensionTargetYear(
+        freshPerson.graduationYear!,
+        data.requestedGraduationYear,
+      );
+      if (!yearCheck.ok) {
+        throw new AppError("validation", yearCheck.message, {
+          fieldErrors: { requestedGraduationYear: yearCheck.message },
+        });
+      }
+
+      const nextReq: GraduationRequest = {
+        id: freshPerson.id,
+        tenantId: DEFAULT_TENANT_ID,
+        personId: freshPerson.id,
+        personSlug: freshPerson.slug,
+        personName: freshPerson.fullName,
+        studentId: freshPerson.studentId,
+        batch: freshPerson.batch,
+        currentGraduationYear: freshPerson.graduationYear!,
+        userUid: user.uid,
+        kind: "extend",
+        status: "pending",
+        finalSemester: null,
+        thesisTitle: null,
+        supervisorName: null,
+        currentPosition: null,
+        currentOrganization: null,
+        declarationConfirmed: false,
+        requestedGraduationYear: data.requestedGraduationYear,
+        reason: data.reason,
+        rejectedExtensionYear: existing?.rejectedExtensionYear ?? null,
+        reviewedBy: null,
+        reviewedAt: null,
+        reviewNote: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      tx.set(reqCol, nextReq.personId, nextReq);
+      return { person: freshPerson, req: nextReq };
+    });
+
     await writeAudit({
       actor: user,
       action: "graduation.request-extend",
@@ -191,49 +218,106 @@ export async function approveGraduationRequestAction(raw: unknown) {
   return safeAction("graduation.approve", async () => {
     const actor = await requirePermission("registrations:review");
     const input = graduationReviewDecisionInput.parse(raw);
-    const req = await getGraduationRequest(input.personId);
-    if (!req) throw new AppError("not-found", "Graduation request");
-    if (req.status !== "pending") {
+
+    // Pre-check linked user rank outside the transaction (rank check reads `users`).
+    const preReq = await getGraduationRequest(input.personId);
+    if (!preReq) throw new AppError("not-found", "Graduation request");
+    if (preReq.status !== "pending") {
       throw blocked("This graduation request has already been processed.");
     }
-
-    const person = await getPersonById(req.personId);
-    if (!person) throw new AppError("not-found", "Profile");
-    if (person.type !== "student") {
-      await updateGraduationRequest(req.personId, {
-        status: "auto_completed",
-        reviewedBy: actor.uid,
-        reviewedAt: new Date().toISOString(),
-        reviewNote: "Profile is no longer listed as a student.",
-      });
-      throw blocked(`${person.fullName} is already listed as ${person.type}.`);
-    }
-
-    if (person.userUid) {
-      const linked = await getUserByUid(person.userUid);
+    const prePerson = await getPersonById(preReq.personId);
+    if (prePerson?.userUid) {
+      const linked = await getUserByUid(prePerson.userUid);
       if (linked && !outranks(actor.role, linked.role)) {
         throw new AppError("forbidden");
       }
     }
 
-    const now = new Date().toISOString();
+    const db = await getDb();
+    const reqCol = db.collection<GraduationRequest>(COLLECTIONS.graduationRequests);
+    const peopleCol = db.collection<Person>(COLLECTIONS.people);
+    const usersCol = db.collection<User & { id: string }>(COLLECTIONS.users);
+    const now = db.now();
     const reviewNote = clean(input.reviewNote);
 
-    if (req.kind === "upgrade") {
-      const patch: Partial<Person> = { type: "alumni" };
-      if (req.currentPosition) patch.currentPosition = req.currentPosition;
-      if (req.currentOrganization) patch.currentOrganization = req.currentOrganization;
+    const committed = await db.transaction(async (tx) => {
+      const req = await tx.get(reqCol, input.personId);
+      if (!req) throw new AppError("not-found", "Graduation request");
+      if (req.status !== "pending") {
+        throw blocked("This graduation request has already been processed.");
+      }
 
-      await updatePerson(person.id, patch);
-      await upsertSearchDoc(personToSearchDoc({ ...person, ...patch, updatedAt: now }, now));
-      await syncLinkedRoleForPersonType(person, "alumni");
-      await updateGraduationRequest(req.personId, {
+      const person = await tx.get(peopleCol, req.personId);
+      if (!person) throw new AppError("not-found", "Profile");
+      if (person.type !== "student") {
+        tx.update(reqCol, req.personId, {
+          status: "auto_completed",
+          reviewedBy: actor.uid,
+          reviewedAt: now,
+          reviewNote: "Profile is no longer listed as a student.",
+          updatedAt: now,
+        });
+        return { outcome: "already-not-student" as const, person };
+      }
+
+      if (req.kind === "upgrade") {
+        const patch: Partial<Person> = { type: "alumni", updatedAt: now };
+        if (req.currentPosition) patch.currentPosition = req.currentPosition;
+        if (req.currentOrganization) patch.currentOrganization = req.currentOrganization;
+
+        // The linked student login is promoted in the same commit; otherwise a failure
+        // between the two writes would strand an alumni profile with a student account
+        // (the nightly job only scans student profiles).
+        const linked = person.userUid ? await tx.get(usersCol, person.userUid) : null;
+        const promotedUid = linked && linked.role === "student" ? linked.uid : null;
+
+        tx.update(peopleCol, person.id, patch);
+        tx.update(reqCol, req.personId, {
+          status: "approved",
+          reviewedBy: actor.uid,
+          reviewedAt: now,
+          reviewNote,
+          updatedAt: now,
+        });
+        if (promotedUid) {
+          tx.update(usersCol, promotedUid, {
+            role: "alumni",
+            sessionVersion: inc(1),
+            authClaimsSyncPending: true,
+            updatedAt: now,
+          });
+        }
+        return { outcome: "upgrade" as const, req, person, patch, promotedUid };
+      }
+
+      const targetYear = req.requestedGraduationYear;
+      if (!targetYear) throw blocked("Requested graduation year is missing.");
+      const baseYear = person.graduationYear ?? req.currentGraduationYear;
+      const yearCheck = validateExtensionTargetYear(baseYear, targetYear);
+      if (!yearCheck.ok) throw blocked(yearCheck.message);
+
+      tx.update(peopleCol, person.id, { graduationYear: targetYear, updatedAt: now });
+      tx.update(reqCol, req.personId, {
         status: "approved",
         reviewedBy: actor.uid,
         reviewedAt: now,
         reviewNote,
+        updatedAt: now,
       });
-      await recountPublicStats();
+      return { outcome: "extend" as const, req, person, targetYear };
+    });
+
+    if (committed.outcome === "already-not-student") {
+      revalidateGraduationViews(committed.person.slug);
+      throw blocked(`${committed.person.fullName} is already listed as ${committed.person.type}.`);
+    }
+
+    if (committed.outcome === "upgrade") {
+      const { req, person, patch, promotedUid } = committed;
+      await upsertSearchDoc(personToSearchDoc({ ...person, ...patch, updatedAt: now }, now));
+      // Claims sync failures leave `authClaimsSyncPending` set; the nightly job retries them.
+      if (promotedUid) await syncPromotedAlumniAuth(promotedUid);
+      await recountPublicStatsIfMemory();
       await writeAudit({
         actor,
         action: "graduation.approve-upgrade",
@@ -247,22 +331,10 @@ export async function approveGraduationRequestAction(raw: unknown) {
       return { kind: "upgrade" as const, personId: person.id };
     }
 
-    // Extension request
-    const targetYear = req.requestedGraduationYear;
-    if (!targetYear) throw blocked("Requested graduation year is missing.");
-    const yearCheck = validateExtensionTargetYear(req.currentGraduationYear, targetYear);
-    if (!yearCheck.ok) throw blocked(yearCheck.message);
-
-    await updatePerson(person.id, { graduationYear: targetYear });
+    const { person, targetYear } = committed;
     await upsertSearchDoc(
       personToSearchDoc({ ...person, graduationYear: targetYear, updatedAt: now }, now),
     );
-    await updateGraduationRequest(req.personId, {
-      status: "approved",
-      reviewedBy: actor.uid,
-      reviewedAt: now,
-      reviewNote,
-    });
     await writeAudit({
       actor,
       action: "graduation.approve-extend",
@@ -282,20 +354,31 @@ export async function rejectGraduationRequestAction(raw: unknown) {
   return safeAction("graduation.reject", async () => {
     const actor = await requirePermission("registrations:review");
     const input = graduationReviewDecisionInput.parse(raw);
-    const req = await getGraduationRequest(input.personId);
-    if (!req) throw new AppError("not-found", "Graduation request");
-    if (req.status !== "pending") {
-      throw blocked("This graduation request has already been processed.");
-    }
 
-    const now = new Date().toISOString();
+    const db = await getDb();
+    const reqCol = db.collection<GraduationRequest>(COLLECTIONS.graduationRequests);
+    const now = db.now();
     const reviewNote = clean(input.reviewNote);
-    await updateGraduationRequest(req.personId, {
-      status: "rejected",
-      reviewedBy: actor.uid,
-      reviewedAt: now,
-      reviewNote,
+
+    const req = await db.transaction(async (tx) => {
+      const existing = await tx.get(reqCol, input.personId);
+      if (!existing) throw new AppError("not-found", "Graduation request");
+      if (existing.status !== "pending") {
+        throw blocked("This graduation request has already been processed.");
+      }
+      tx.update(reqCol, existing.personId, {
+        status: "rejected",
+        ...(existing.kind === "extend"
+          ? { rejectedExtensionYear: existing.currentGraduationYear }
+          : {}),
+        reviewedBy: actor.uid,
+        reviewedAt: now,
+        reviewNote,
+        updatedAt: now,
+      });
+      return existing;
     });
+
     await writeAudit({
       actor,
       action: req.kind === "upgrade" ? "graduation.reject-upgrade" : "graduation.reject-extend",

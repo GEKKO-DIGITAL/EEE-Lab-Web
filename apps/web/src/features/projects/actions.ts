@@ -30,7 +30,7 @@ import { getDb, inc } from "@/lib/db";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
-import { dropMediaObject, resolveCoverUpdate } from "@/lib/media/commit";
+import { withCoverUpdate } from "@/lib/media/commit";
 
 const idSchema = z.string().min(3).max(64);
 const EDITABLE: Project["status"][] = ["draft", "changes_requested"];
@@ -103,18 +103,17 @@ export async function saveProjectAction(input: { id?: string | null; data: unkno
         throw blocked(
           "This project is under review or already published, so it can't be edited. Ask your supervisor if something needs changing.",
         );
-      const {
-        coverPath,
-        change: coverChange,
-        previousToDelete,
-      } = await resolveCoverUpdate({
-        kind: "project-cover",
-        mediaId: data.coverMediaId,
-        previousPath: existing.coverPath,
-        actor: user,
-      });
-      await updateProject(existing.id, { ...fields, coverPath });
-      await dropMediaObject(previousToDelete);
+      const { change: coverChange } = await withCoverUpdate(
+        {
+          kind: "project-cover",
+          mediaId: data.coverMediaId,
+          previousPath: existing.coverPath,
+          actor: user,
+        },
+        async ({ coverPath }) => {
+          await updateProject(existing.id, { ...fields, coverPath });
+        },
+      );
       await writeAudit({
         actor: user,
         action: "project.update",
@@ -129,30 +128,35 @@ export async function saveProjectAction(input: { id?: string | null; data: unkno
       return { id: existing.id };
     }
 
-    const { coverPath } = await resolveCoverUpdate({
-      kind: "project-cover",
-      mediaId: data.coverMediaId,
-      previousPath: null,
-      actor: user,
-    });
-    const project: Project = {
-      id: newId(),
-      tenantId: "eee",
-      createdAt: now,
-      updatedAt: now,
-      createdBy: user.uid,
-      slug: slugWithSuffix(data.title),
-      ...fields,
-      reportPath: null,
-      coverPath,
-      status: "draft",
-      submittedAt: null,
-      reviewedAt: null,
-      reviewedBy: null,
-      reviewSummary: null,
-      featured: false,
-    };
-    await saveProject(project);
+    const { coverPath, result: project } = await withCoverUpdate(
+      {
+        kind: "project-cover",
+        mediaId: data.coverMediaId,
+        previousPath: null,
+        actor: user,
+      },
+      async ({ coverPath: nextCoverPath }) => {
+        const created: Project = {
+          id: newId(),
+          tenantId: "eee",
+          createdAt: now,
+          updatedAt: now,
+          createdBy: user.uid,
+          slug: slugWithSuffix(data.title),
+          ...fields,
+          reportPath: null,
+          coverPath: nextCoverPath,
+          status: "draft",
+          submittedAt: null,
+          reviewedAt: null,
+          reviewedBy: null,
+          reviewSummary: null,
+          featured: false,
+        };
+        await saveProject(created);
+        return created;
+      },
+    );
     await writeAudit({
       actor: user,
       action: "project.create",

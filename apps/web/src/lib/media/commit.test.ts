@@ -6,7 +6,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/env", () => ({ env: { DATA_SOURCE: "memory" } }));
 
 import { mediaPathOf, objectMeta, putObject, readObject } from "@/lib/storage";
-import { claimUploadedMedia, dropMediaObject, resolveCoverUpdate } from "./commit";
+import { claimUploadedMedia, dropMediaObject, withCoverUpdate, withUploadedMedia } from "./commit";
 
 describe("media commit & ownership", () => {
   it("claims an owned upload once, marks it committed, and rejects double-commit hijacking", async () => {
@@ -85,9 +85,9 @@ describe("media commit & ownership", () => {
     ).rejects.toSatisfy((e: unknown) => AppError.is(e) && e.code === "validation");
   });
 
-  it("defers deletion of replaced or removed covers until dropMediaObject is called post-write", async () => {
-    const oldId = "oldcover1234567890abcd";
-    const newId = "newcover1234567890abcd";
+  it("rolls back committed flag on DB failure so upload is cleanable and retry succeeds", async () => {
+    const oldId = "oldcover_rollback12345";
+    const newId = "newcover_rollback12345";
     const oldPath = mediaPathOf("news-cover", oldId);
     const newPath = mediaPathOf("news-cover", newId);
     await putObject(oldPath, Uint8Array.from([1]), "image/webp", {
@@ -101,48 +101,119 @@ describe("media commit & ownership", () => {
       committed: "false",
     });
 
-    const replaced = await resolveCoverUpdate({
-      kind: "news-cover",
-      mediaId: newId,
-      previousPath: oldPath,
-      actor: { uid: "u-admin" },
-    });
-    expect(replaced).toEqual({
-      coverPath: newPath,
-      change: "changed",
-      previousToDelete: oldPath,
-    });
-    // Old file stays intact until the DB write succeeds and dropMediaObject runs.
+    // Simulate a failing Firestore write: claim must roll back and old cover must stay intact.
+    await expect(
+      withCoverUpdate(
+        {
+          kind: "news-cover",
+          mediaId: newId,
+          previousPath: oldPath,
+          actor: { uid: "u-admin" },
+        },
+        async () => {
+          expect((await objectMeta(newPath))?.metadata.committed).toBe("true");
+          throw new Error("firestore-unavailable");
+        },
+      ),
+    ).rejects.toThrow("firestore-unavailable");
+
+    expect((await objectMeta(newPath))?.metadata.committed).toBe("false");
     expect(await readObject(oldPath)).not.toBeNull();
-    await dropMediaObject(replaced.previousToDelete);
+
+    // User retries Save with the exact same mediaId -> succeeds and drops the replaced cover.
+    const retried = await withCoverUpdate(
+      {
+        kind: "news-cover",
+        mediaId: newId,
+        previousPath: oldPath,
+        actor: { uid: "u-admin" },
+      },
+      async ({ coverPath }) => {
+        expect(coverPath).toBe(newPath);
+        return "saved";
+      },
+    );
+    expect(retried).toEqual({ coverPath: newPath, change: "changed", result: "saved" });
+    expect((await objectMeta(newPath))?.metadata.committed).toBe("true");
     expect(await readObject(oldPath)).toBeNull();
     expect(await readObject(newPath)).not.toBeNull();
+  });
 
-    const removed = await resolveCoverUpdate({
-      kind: "news-cover",
-      mediaId: null,
-      previousPath: newPath,
-      actor: { uid: "u-admin" },
+  it("rolls back withUploadedMedia when gallery write fails and allows only one concurrent claim", async () => {
+    const id = "gallery_rollback_12345";
+    const path = mediaPathOf("gallery-photo", id);
+    await putObject(path, Uint8Array.from([9]), "image/webp", {
+      uploadedBy: "u-admin",
+      kind: "gallery-photo",
+      committed: "false",
+      width: "800",
+      height: "600",
     });
-    expect(removed).toEqual({
-      coverPath: null,
-      change: "removed",
-      previousToDelete: newPath,
-    });
-    expect(await readObject(newPath)).not.toBeNull();
-    await dropMediaObject(removed.previousToDelete);
-    expect(await readObject(newPath)).toBeNull();
 
-    const kept = await resolveCoverUpdate({
+    await expect(
+      withUploadedMedia(
+        { kind: "gallery-photo", mediaId: id, actor: { uid: "u-admin" } },
+        async () => {
+          throw new Error("batch-failed");
+        },
+      ),
+    ).rejects.toThrow("batch-failed");
+    expect((await objectMeta(path))?.metadata.committed).toBe("false");
+
+    // Two parallel claims on the same mediaId: exactly one succeeds, one fails with validation.
+    const results = await Promise.allSettled([
+      claimUploadedMedia({ kind: "gallery-photo", mediaId: id, actor: { uid: "u-admin" } }),
+      claimUploadedMedia({ kind: "gallery-photo", mediaId: id, actor: { uid: "u-admin" } }),
+    ]);
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+  });
+
+  it("handles cover removal and unchanged fixture covers safely", async () => {
+    const coverId = "remove_cover_123456789";
+    const coverPath = mediaPathOf("news-cover", coverId);
+    await putObject(coverPath, Uint8Array.from([3]), "image/webp", {
+      uploadedBy: "u-admin",
       kind: "news-cover",
-      mediaId: undefined,
-      previousPath: "https://picsum.photos/seed/keep/800/400",
-      actor: { uid: "u-admin" },
+      committed: "true",
     });
+
+    const removed = await withCoverUpdate(
+      {
+        kind: "news-cover",
+        mediaId: null,
+        previousPath: coverPath,
+        actor: { uid: "u-admin" },
+      },
+      async ({ coverPath: next }) => {
+        expect(next).toBeNull();
+        // Old file stays intact until the DB write finishes.
+        expect(await readObject(coverPath)).not.toBeNull();
+        return "removed";
+      },
+    );
+    expect(removed).toEqual({ coverPath: null, change: "removed", result: "removed" });
+    expect(await readObject(coverPath)).toBeNull();
+
+    const kept = await withCoverUpdate(
+      {
+        kind: "news-cover",
+        mediaId: undefined,
+        previousPath: "https://picsum.photos/seed/keep/800/400",
+        actor: { uid: "u-admin" },
+      },
+      async () => "kept",
+    );
     expect(kept).toEqual({
       coverPath: "https://picsum.photos/seed/keep/800/400",
       change: "unchanged",
-      previousToDelete: null,
+      result: "kept",
     });
+    // Legacy external URLs are ignored by dropMediaObject.
+    await expect(
+      dropMediaObject("https://picsum.photos/seed/keep/800/400"),
+    ).resolves.toBeUndefined();
   });
 });

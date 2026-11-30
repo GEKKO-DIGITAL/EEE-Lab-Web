@@ -9,13 +9,13 @@ import { getDhakaYear } from "@eee/schemas";
 import { writeAudit } from "@/features/audit/audit.repo";
 import { revokeAllSessions, syncClaims } from "@/features/auth/service";
 import { getUserByUid, updateUser } from "@/features/auth/users.repo";
-import { recountPublicStats, syncLinkedPersonForUserRole } from "@/features/graduation/transition";
+import { syncLinkedPersonForUserRole } from "@/features/graduation/transition";
 import {
   getPersonById,
   linkPersonToUser,
   unlinkPersonFromUser,
 } from "@/features/people/people.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
@@ -75,7 +75,7 @@ export async function changeRoleAction(raw: unknown) {
     await revokeAllSessions(user.uid); // force re-login so the new role takes effect everywhere
     const syncedPerson = await syncLinkedPersonForUserRole(updated, role, now);
     if (syncedPerson) {
-      await recountPublicStats();
+      await recountPublicStatsIfMemory();
       revalidateTag(CACHE_TAGS.people);
       revalidatePath("/portal/admin/people");
       revalidatePath("/portal/admin/graduations");

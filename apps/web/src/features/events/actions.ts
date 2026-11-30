@@ -30,7 +30,7 @@ import { requireMember, requirePermission, requestMeta } from "@/lib/auth/guards
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
-import { dropMediaObject, resolveCoverUpdate } from "@/lib/media/commit";
+import { dropMediaObject, withCoverUpdate } from "@/lib/media/commit";
 
 const id = z.string().min(1).max(64);
 const saveInput = z.object({
@@ -108,21 +108,19 @@ export async function saveEventAction(raw: unknown) {
       const existing = await getEvent(input.id);
       if (!existing) throw new AppError("not-found", "Event");
       if (!canEditEvent(user, existing)) throw new AppError("forbidden");
-      const {
-        coverPath,
-        change: coverChange,
-        previousToDelete,
-      } = await resolveCoverUpdate({
-        kind: "event-cover",
-        mediaId: d.coverMediaId,
-        previousPath: existing.coverPath,
-        actor: user,
-        canOverrideOwner: can(user.role, "events:edit-any"),
-      });
-      const patch = { ...fields, coverPath };
-      await updateEvent(existing.id, patch);
-      await dropMediaObject(previousToDelete);
-      const merged: Event = { ...existing, ...patch, updatedAt: now };
+      const { coverPath, change: coverChange } = await withCoverUpdate(
+        {
+          kind: "event-cover",
+          mediaId: d.coverMediaId,
+          previousPath: existing.coverPath,
+          actor: user,
+          canOverrideOwner: can(user.role, "events:edit-any"),
+        },
+        async ({ coverPath: nextCoverPath }) => {
+          await updateEvent(existing.id, { ...fields, coverPath: nextCoverPath });
+        },
+      );
+      const merged: Event = { ...existing, ...fields, coverPath, updatedAt: now };
       await upsertSearchDoc(eventToSearchDoc(merged, now), `event_${existing.id}`);
       await writeAudit({
         actor: user,
@@ -140,25 +138,30 @@ export async function saveEventAction(raw: unknown) {
       return { id: existing.id, slug: existing.slug };
     }
 
-    const { coverPath } = await resolveCoverUpdate({
-      kind: "event-cover",
-      mediaId: d.coverMediaId,
-      previousPath: null,
-      actor: user,
-      canOverrideOwner: can(user.role, "events:edit-any"),
-    });
-    const ev: Event = {
-      id: newId(),
-      tenantId: "eee",
-      createdAt: now,
-      updatedAt: now,
-      createdBy: user.uid,
-      slug: slugWithSuffix(d.title),
-      coverPath,
-      registeredCount: 0,
-      ...fields,
-    };
-    await saveEvent(ev);
+    const { coverPath, result: ev } = await withCoverUpdate(
+      {
+        kind: "event-cover",
+        mediaId: d.coverMediaId,
+        previousPath: null,
+        actor: user,
+        canOverrideOwner: can(user.role, "events:edit-any"),
+      },
+      async ({ coverPath: nextCoverPath }) => {
+        const created: Event = {
+          id: newId(),
+          tenantId: "eee",
+          createdAt: now,
+          updatedAt: now,
+          createdBy: user.uid,
+          slug: slugWithSuffix(d.title),
+          coverPath: nextCoverPath,
+          registeredCount: 0,
+          ...fields,
+        };
+        await saveEvent(created);
+        return created;
+      },
+    );
     await upsertSearchDoc(eventToSearchDoc(ev, now));
     await writeAudit({
       actor: user,

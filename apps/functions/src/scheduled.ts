@@ -5,6 +5,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { app, commitInChunks, db } from "./lib/admin";
 import { writeSystemAudit } from "./lib/audit";
 import { createFirestoreGraduationDeps, runGraduatedStudentsTransition } from "./lib/graduation";
+import { runOrphanMediaCleanup } from "./lib/media-cleanup";
 import { SEARCH_SOURCES, syncSearchDoc } from "./lib/search-sync";
 import { computeStats, readStats, writeStats } from "./lib/stats";
 
@@ -131,36 +132,14 @@ export const repairSearchIndexDaily = onSchedule(
  * never committed by a form save and are older than 24 hours.
  */
 export const cleanupOrphanMediaDaily = onSchedule(
-  { schedule: "every day 04:30", timeZone: "Asia/Dhaka" },
+  { schedule: "every day 04:30", timeZone: "Asia/Dhaka", timeoutSeconds: 300 },
   async () => {
-    const cutoffMs = Date.now() - DAY;
-    const cutoff = new Date(cutoffMs).toISOString();
     const { getStorage } = await import("firebase-admin/storage");
     const bucket = getStorage(app()).bucket();
-    let pageToken: string | undefined;
-    let removed = 0;
-
-    do {
-      const [files, nextQuery] = await bucket.getFiles({
-        prefix: "media/",
-        maxResults: 400,
-        autoPaginate: false,
-        pageToken,
-      });
-      for (const file of files) {
-        const meta = file.metadata;
-        const custom = meta.metadata ?? {};
-        const createdMs = meta.timeCreated ? Date.parse(meta.timeCreated) : Number.NaN;
-        if (custom.committed === "false" && Number.isFinite(createdMs) && createdMs < cutoffMs) {
-          await file.delete({ ignoreNotFound: true });
-          removed++;
-        }
-      }
-      pageToken =
-        nextQuery && typeof (nextQuery as { pageToken?: unknown }).pageToken === "string"
-          ? (nextQuery as { pageToken: string }).pageToken
-          : undefined;
-    } while (pageToken && removed < 5000);
+    const { removed, cutoff } = await runOrphanMediaCleanup(async (opts) => {
+      const [files, nextQuery] = await bucket.getFiles(opts);
+      return [files, nextQuery as { pageToken?: unknown } | undefined];
+    });
 
     logger.info("[media] orphan cleanup", { removed, cutoff });
     if (removed > 0) {
@@ -178,15 +157,15 @@ export const cleanupOrphanMediaDaily = onSchedule(
  * Automated Alumni transition: runs daily on Cloud Run / Cloud Scheduler at
  * 02:00 Asia/Dhaka. Moves students whose expected graduation year is strictly
  * before the current Dhaka year into Alumni, syncs linked student login roles
- * and Auth claims, and respects active pending year-gap extensions up to the
- * fixed 60-day calendar backstop.
+ * and Auth claims (retrying any previously deferred Auth syncs), and respects
+ * active pending year-gap extensions up to the fixed 60-day calendar backstop.
  */
 export const transitionGraduatedStudentsDaily = onSchedule(
-  { schedule: "every day 02:00", timeZone: "Asia/Dhaka" },
+  { schedule: "every day 02:00", timeZone: "Asia/Dhaka", timeoutSeconds: 540 },
   async () => {
     const summary = await runGraduatedStudentsTransition(createFirestoreGraduationDeps());
     logger.info("[graduation] daily alumni transition", summary);
-    if (summary.transitionedPeople > 0) {
+    if (summary.transitionedPeople > 0 || summary.retriedAuthSync > 0) {
       await writeSystemAudit({
         action: "people.alumni-transition",
         targetType: "person",

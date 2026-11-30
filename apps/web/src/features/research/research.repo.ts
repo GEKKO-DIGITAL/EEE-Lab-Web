@@ -16,8 +16,7 @@ export function toResearchPublic(r: ResearchArea): ResearchAreaPublic {
 }
 
 export async function toResearchPublicWithCover(r: ResearchArea): Promise<ResearchAreaPublic> {
-  const { tenantId: _t, createdBy: _c, coverPath, ...rest } = r;
-  return { ...rest, coverUrl: await resolveUrl(coverPath) };
+  return { ...toResearchPublic(r), coverUrl: await resolveUrl(r.coverPath) };
 }
 
 export async function listResearchAreas(

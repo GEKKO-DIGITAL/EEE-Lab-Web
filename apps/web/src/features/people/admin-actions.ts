@@ -10,7 +10,6 @@ import { writeAudit } from "@/features/audit/audit.repo";
 import { getUserByUid, updateUser } from "@/features/auth/users.repo";
 import {
   closePendingGraduationRequest,
-  recountPublicStats,
   syncLinkedRoleForPersonType,
 } from "@/features/graduation/transition";
 import { fanOutPersonRename } from "@/features/people/fanout";
@@ -24,7 +23,7 @@ import {
 } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildPersonDoc } from "@/lib/domain/person";
 import { AppError, blocked } from "@/lib/errors/app-error";
@@ -56,7 +55,12 @@ export async function savePersonAction(raw: unknown) {
     });
 
     const currentYear = getDhakaYear();
+    const typeOrYearChanged =
+      !existing ||
+      existing.type !== person.type ||
+      existing.graduationYear !== person.graduationYear;
     if (
+      typeOrYearChanged &&
       person.type === "student" &&
       person.graduationYear !== null &&
       person.graduationYear < currentYear
@@ -89,9 +93,9 @@ export async function savePersonAction(raw: unknown) {
       if (existing.type === "student" && person.type === "alumni") {
         await closePendingGraduationRequest(person.id);
       }
-      await recountPublicStats();
+      await recountPublicStatsIfMemory();
     } else if (!existing && person.visibility === "public") {
-      await recountPublicStats();
+      await recountPublicStatsIfMemory();
     }
 
     await writeAudit({

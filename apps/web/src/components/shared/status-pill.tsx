@@ -17,6 +17,8 @@ const TONE: Record<string, string> = {
   confirmed: "bg-success/12 text-success",
   waitlisted: "bg-warning/12 text-warning",
   cancelled: "bg-muted text-muted-foreground",
+  upgrade: "bg-primary/10 text-primary",
+  extend: "bg-warning/12 text-warning",
 };
 
 /** Small uppercase status chip; colours map common workflow states. */

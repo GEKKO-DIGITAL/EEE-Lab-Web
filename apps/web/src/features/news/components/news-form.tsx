@@ -75,6 +75,7 @@ export function NewsForm({
     mediaId: undefined,
     previewUrl: initialCoverUrl ?? null,
   });
+  const [coverError, setCoverError] = useState<string | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -89,6 +90,7 @@ export function NewsForm({
 
   function submit(status: "draft" | "published") {
     return form.handleSubmit((v) => {
+      setCoverError(null);
       start(async () => {
         const res = await saveNewsAction({
           id: news?.id ?? null,
@@ -105,6 +107,7 @@ export function NewsForm({
           router.refresh();
         } else {
           applyFieldErrors(form, res.error.fieldErrors);
+          if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
           toast.error(res.error.title, { description: res.error.description });
         }
       });
@@ -161,7 +164,11 @@ export function NewsForm({
           <ImageUploadField
             kind="news-cover"
             value={cover}
-            onChange={setCover}
+            onChange={(next) => {
+              setCoverError(null);
+              setCover(next);
+            }}
+            error={coverError}
             disabled={pending}
             alt="Article cover preview"
           />

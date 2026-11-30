@@ -1,6 +1,6 @@
 # Implementation Plan — 2 MB Cap & Server-Side Image Compression Pipeline
 
-**Status:** Draft (ready for implementation)
+**Status:** Implemented
 **Requirement:** SRS §2.1 — _2 MB Upload Cap & Background/Server Compression_
 **Ruleset:** Aligned with `.cursor/rules/*.mdc`
 
@@ -171,12 +171,12 @@ Additional findings:
 
 ### Phase 5 — Wire Every Image Upload Section
 
-Create a shared server helper `apps/web/src/lib/media/commit.ts` (`import "server-only"`) used by all five features so ownership, kind, commit, and cleanup logic lives in one tested place:
+Create a shared server helper `apps/web/src/lib/media/commit.ts` (`import "server-only"`) used by all five features so ownership, kind, atomic claim, rollback, and cleanup logic lives in one tested place:
 
-- `commitCoverMedia({ kind, mediaId, actor, canOverrideOwner, previousPath })`:
+- `withCoverUpdate({ kind, mediaId, actor, canOverrideOwner, previousPath }, writeFn)` and `withUploadedMedia({ kind, mediaId, actor, canOverrideOwner }, writeFn)`:
   - `mediaId === undefined` → keep `previousPath` unchanged.
-  - `mediaId === null` → mark `previousPath` for cleanup and return `null`.
-  - `mediaId` present → rebuild path via `mediaPathOf(kind, mediaId)`, read `objectMeta(path)`, verify it exists, `meta.kind === kind`, and `meta.uploadedBy === actor.uid || canOverrideOwner`, mark `committed: "true"`, delete `previousPath` (best effort if it starts with `media/`), return new path.
+  - `mediaId === null` → clear cover and delete `previousPath` after `writeFn` succeeds.
+  - `mediaId` present → rebuild path via `mediaPathOf(kind, mediaId)`, verify `objectMeta` (`kind`, `committed === "false"`, `uploadedBy === actor.uid || canOverrideOwner`), atomically mark `committed: "true"` (`ifMetagenerationMatch`), run `writeFn`, roll back to `committed: "false"` if `writeFn` throws, and delete `previousPath` only after `writeFn` succeeds.
 
 | Step    | Section            | Changes                                                                                                                                                                                                                                                                                                                                                         |
 | ------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -202,9 +202,8 @@ Create a shared server helper `apps/web/src/lib/media/commit.ts` (`import "serve
 ### Phase 7 — Documentation & ADR
 
 - `apps/web/package.json`: add `"sharp": "^0.34.5"` to `dependencies`.
-- `README.md`: list `sharp` in the tech stack table, document uploads & 2 MB compression pipeline, `"media"` rate-limit bucket, and `cleanupOrphanMediaDaily`.
-- `docs/adr/0006-server-side-image-pipeline.md`: record the 2 MB cap, server-side `sharp` pipeline, opaque `mediaId` DTO boundary, public demo `/api/media` route, and the intentional route-handler exception (due to the 2 MB Server Action body limit).
-- `.cursor/rules/data-access-firebase.mdc`: add a concise note on the server-side media pipeline and opaque `mediaId` contract.
+- `README.md`: list `sharp` in the tech stack table, document Cloud Run / Node VPS hosting (15 MB multipart upload ceiling), uploads & 2 MB compression pipeline, `"media"` rate-limit bucket, and `cleanupOrphanMediaDaily`.
+- `docs/adr/0006-server-side-image-pipeline.md`: record the 2 MB cap, single-pass `.raw()` `sharp` pipeline, opaque `mediaId` write boundary + V4 signed read URLs, public demo `/api/media` route, and the middleware bypass + route-handler exception.
 
 ---
 

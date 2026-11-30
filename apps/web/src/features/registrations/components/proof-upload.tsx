@@ -7,8 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { PROOF_INTAKE_MAX_BYTES, PROOF_MAX_BYTES } from "@/lib/domain/proof";
-
-type Envelope = { ok: true } | { ok: false; error: { title: string; description: string } };
+import { uploadFile } from "@/lib/uploads";
 
 /** Lets an applicant attach a photo or PDF of their student ID for the reviewer. */
 export function ProofUpload({ current }: { current: { name: string } | null }) {
@@ -30,19 +29,14 @@ export function ProofUpload({ current }: { current: { name: string } | null }) {
       return;
     }
     start(async () => {
-      const body = new FormData();
-      body.set("file", file);
       try {
-        const res = await fetch("/api/registration/proof", { method: "POST", body });
-        const json = (await res.json()) as Envelope;
-        if (!json.ok) {
-          setError(json.error.description);
+        const uploaded = await uploadFile("/api/registration/proof", file);
+        if (!uploaded.ok) {
+          setError(uploaded.error);
           return;
         }
         toast.success("Proof added. The reviewer will see it with your request.");
         router.refresh();
-      } catch {
-        setError("We couldn't upload that file. Check your connection and try again.");
       } finally {
         if (input.current) input.current.value = "";
       }

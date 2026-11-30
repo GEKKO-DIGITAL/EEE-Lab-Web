@@ -1,6 +1,15 @@
 import { z } from "zod";
 
-import { DEFAULT_TENANT_ID, docId, isoDate, shortText, slug, yearSchema } from "./common";
+import {
+  DEFAULT_TENANT_ID,
+  docId,
+  isoDate,
+  MAX_YEAR,
+  MIN_YEAR,
+  shortText,
+  slug,
+  yearSchema,
+} from "./common";
 
 /** Standard undergraduate EEE program duration used for auto-calculating expected graduation. */
 export const DEFAULT_PROGRAM_YEARS = 4;
@@ -32,11 +41,14 @@ export const graduationRequestStatus = z.enum([
 ]);
 export type GraduationRequestStatus = z.infer<typeof graduationRequestStatus>;
 
+export const FINAL_SEMESTERS = ["Spring", "Summer", "Autumn", "Fall"] as const;
+export type FinalSemesterTerm = (typeof FINAL_SEMESTERS)[number];
+
 export const finalSemesterSchema = z
   .string()
   .trim()
   .regex(
-    /^(Spring|Summer|Autumn|Fall)\s+(19|20)\d{2}$/,
+    new RegExp(`^(${FINAL_SEMESTERS.join("|")})\\s+(19|20)\\d{2}$`),
     "Use format like Spring 2026 or Autumn 2026",
   );
 
@@ -68,6 +80,8 @@ export const graduationRequestSchema = z.object({
   // Extension (year-gap) fields
   requestedGraduationYear: yearSchema.nullable().default(null),
   reason: z.string().trim().max(600).nullable().default(null),
+  /** Sticky record of the graduation year whose extension was declined; preserved across later upgrade submissions. */
+  rejectedExtensionYear: yearSchema.nullable().optional(),
   // Admin decision metadata
   reviewedBy: z.string().nullable().default(null),
   reviewedAt: isoDate.nullable().default(null),
@@ -185,13 +199,12 @@ export function expectedGraduationFromBatch(
     const yy = Number(raw);
     year = yy >= 95 ? 1900 + yy : 2000 + yy;
   }
-  if (year === null || year < 1980 || year > currentYear + 1) return null;
+  if (year === null || year < MIN_YEAR || year > currentYear + 1) return null;
   return year + DEFAULT_PROGRAM_YEARS;
 }
 
 /**
  * Backend derivation of `requestedGraduationYear` from Student ID + Batch at sign-up / approval:
- * - If explicitly provided, preserves it.
  * - For `student`: uses 4-digit/2-digit admission Batch + 4, falling back to the IIUC Student ID
  *   admission year (`C221022` -> 2022 + 4 = 2026) when Batch is a cohort number (e.g. `54th`).
  * - For `alumni`: treats a 4-digit year in `requestedBatch` directly as Graduation Year, falling
@@ -202,11 +215,9 @@ export function deriveGraduationYearFromSignUp(
     requestedRole: "student" | "alumni";
     requestedStudentId?: string | null;
     requestedBatch?: string | null;
-    requestedGraduationYear?: number | null;
   },
   currentYear: number = getDhakaYear(),
 ): number | null {
-  if (typeof input.requestedGraduationYear === "number") return input.requestedGraduationYear;
   const batch = input.requestedBatch?.trim() ?? "";
   const idYear = input.requestedStudentId
     ? parseStudentIdAdmissionYear(input.requestedStudentId, currentYear)
@@ -215,7 +226,7 @@ export function deriveGraduationYearFromSignUp(
   if (input.requestedRole === "alumni") {
     if (/^(19|20)\d{2}$/.test(batch)) {
       const y = Number(batch);
-      if (y >= 1980 && y <= 2100) return y;
+      if (y >= MIN_YEAR && y <= MAX_YEAR) return y;
     }
     return idYear !== null ? idYear + DEFAULT_PROGRAM_YEARS : null;
   }
@@ -230,7 +241,10 @@ type PersonGraduationSlice = {
   graduationYear: number | null;
 };
 
-type RequestGraduationSlice = Pick<GraduationRequest, "kind" | "status" | "currentGraduationYear">;
+type RequestGraduationSlice = Pick<
+  GraduationRequest,
+  "kind" | "status" | "currentGraduationYear" | "rejectedExtensionYear"
+>;
 
 /** True when a student should see the graduation grace-window banner in `/portal`. */
 export function isInGraduationGraceWindow(
@@ -322,9 +336,10 @@ export function canSubmitGraduationRequest(
   if (
     kind === "extend" &&
     existing &&
-    existing.kind === "extend" &&
-    existing.status === "rejected" &&
-    existing.currentGraduationYear === person.graduationYear
+    (existing.rejectedExtensionYear === person.graduationYear ||
+      (existing.kind === "extend" &&
+        existing.status === "rejected" &&
+        existing.currentGraduationYear === person.graduationYear))
   ) {
     return {
       allowed: false,

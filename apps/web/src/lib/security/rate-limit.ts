@@ -47,7 +47,10 @@ async function getLimiter(bucket: Bucket): Promise<Limiter> {
   const cfg = LIMITS[bucket];
   let limiter: Limiter;
   if (env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
-    const [{ Ratelimit }, { Redis }] = await Promise.all([import("@upstash/ratelimit"), import("@upstash/redis")]);
+    const [{ Ratelimit }, { Redis }] = await Promise.all([
+      import("@upstash/ratelimit"),
+      import("@upstash/redis"),
+    ]);
     const rl = new Ratelimit({
       redis: new Redis({ url: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN }),
       limiter: Ratelimit.slidingWindow(cfg.tokens, cfg.window),
@@ -68,7 +71,11 @@ export function clientIp(req: NextRequest | Request) {
 }
 
 /** Returns a 429 response when limited, otherwise null. */
-export async function enforceRateLimit(req: NextRequest | Request, bucket: Bucket, key = clientIp(req)) {
+export async function enforceRateLimit(
+  req: NextRequest | Request,
+  bucket: Bucket,
+  key = clientIp(req),
+) {
   const limiter = await getLimiter(bucket);
   const { success, reset } = await limiter.limit(key);
   if (success) return null;

@@ -35,13 +35,15 @@ export const keys = {
   me: ["me"] as const,
   admin: {
     registrations: (params: Record<string, unknown>) => ["admin", "registrations", params] as const,
+    graduations: (params: Record<string, unknown>) => ["admin", "graduations", params] as const,
     accounts: (params: Record<string, unknown>) => ["admin", "accounts", params] as const,
     inbox: (params: Record<string, unknown>) => ["admin", "inbox", params] as const,
     audit: (params: Record<string, unknown>) => ["admin", "audit", params] as const,
     review: (params: Record<string, unknown>) => ["admin", "review", params] as const,
     invites: (params: Record<string, unknown>) => ["admin", "invites", params] as const,
     /** Generic admin content tables: `keys.admin.table("papers", params)`. */
-    table: (collection: string, params: Record<string, unknown>) => ["admin", "table", collection, params] as const,
+    table: (collection: string, params: Record<string, unknown>) =>
+      ["admin", "table", collection, params] as const,
     stats: ["admin", "stats"] as const,
   },
 } as const;

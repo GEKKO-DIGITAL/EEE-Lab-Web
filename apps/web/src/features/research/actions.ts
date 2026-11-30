@@ -14,7 +14,7 @@ import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
-import { dropMediaObject, resolveCoverUpdate } from "@/lib/media/commit";
+import { withCoverUpdate } from "@/lib/media/commit";
 
 import { getResearchArea, saveResearchArea, updateResearchArea } from "./research.repo";
 
@@ -41,40 +41,40 @@ export async function saveResearchAreaAction(raw: unknown) {
       throw new AppError("validation", undefined, {
         fieldErrors: { headPersonId: "That person no longer exists." },
       });
-    const {
-      coverPath,
-      change: coverChange,
-      previousToDelete,
-    } = await resolveCoverUpdate({
-      kind: "research-cover",
-      mediaId: data.coverMediaId,
-      previousPath: existing?.coverPath,
-      actor,
-      canOverrideOwner: true,
-    });
     const now = new Date().toISOString();
-    const area: ResearchArea = {
-      id: existing?.id ?? newId(),
-      tenantId: existing?.tenantId ?? "eee",
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-      createdBy: existing?.createdBy ?? actor.uid,
-      slug: existing?.slug ?? slugWithSuffix(data.name),
-      name: data.name.trim(),
-      summary: blank(data.summary),
-      description: blank(data.description),
-      headPersonId: head?.id ?? null,
-      headName: head?.fullName ?? null,
-      coverPath,
-      icon: data.icon || "cpu",
-      memberCount: existing?.memberCount ?? 0,
-      paperCount: existing?.paperCount ?? 0,
-      projectCount: existing?.projectCount ?? 0,
-      order: data.order,
-      active: data.active,
-    };
-    await saveResearchArea(area);
-    await dropMediaObject(previousToDelete);
+    const { change: coverChange, result: area } = await withCoverUpdate(
+      {
+        kind: "research-cover",
+        mediaId: data.coverMediaId,
+        previousPath: existing?.coverPath,
+        actor,
+        canOverrideOwner: true,
+      },
+      async ({ coverPath }) => {
+        const next: ResearchArea = {
+          id: existing?.id ?? newId(),
+          tenantId: existing?.tenantId ?? "eee",
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+          createdBy: existing?.createdBy ?? actor.uid,
+          slug: existing?.slug ?? slugWithSuffix(data.name),
+          name: data.name.trim(),
+          summary: blank(data.summary),
+          description: blank(data.description),
+          headPersonId: head?.id ?? null,
+          headName: head?.fullName ?? null,
+          coverPath,
+          icon: data.icon || "cpu",
+          memberCount: existing?.memberCount ?? 0,
+          paperCount: existing?.paperCount ?? 0,
+          projectCount: existing?.projectCount ?? 0,
+          order: data.order,
+          active: data.active,
+        };
+        await saveResearchArea(next);
+        return next;
+      },
+    );
     await upsertSearchDoc(researchAreaToSearchDoc(area, now), `research_${area.id}`);
     await writeAudit({
       actor,

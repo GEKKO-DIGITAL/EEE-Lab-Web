@@ -1,5 +1,17 @@
 import { buildTextTokens, normalize } from "@eee/search";
-import type { Paper, PaperInput, Event, EventInput, News, NewsInput, Project, ProjectInput, Opportunity, OpportunityInput, PersonRef } from "@eee/schemas";
+import type {
+  Paper,
+  PaperInput,
+  Event,
+  EventInput,
+  News,
+  NewsInput,
+  Project,
+  ProjectInput,
+  Opportunity,
+  OpportunityInput,
+  PersonRef,
+} from "@eee/schemas";
 
 import { newId, slugWithSuffix } from "@/lib/ids";
 
@@ -7,7 +19,12 @@ const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null
 
 export function buildPaperDoc(
   input: PaperInput,
-  ctx: { now: string; by: string | null; resolve: (personId: string) => PersonRef | null; existing?: Paper },
+  ctx: {
+    now: string;
+    by: string | null;
+    resolve: (personId: string) => PersonRef | null;
+    existing?: Paper;
+  },
 ): Paper {
   const authors = input.authors.map((a, i) => {
     const ref = a.personId ? ctx.resolve(a.personId) : null;
@@ -45,7 +62,11 @@ export function buildPaperDoc(
     featured: input.featured,
     citationCount: ctx.existing?.citationCount ?? null,
     publishedAt: ctx.existing?.publishedAt ?? null,
-    searchTokens: buildTextTokens(input.title, [...authors.map((a) => a.name), input.venue ?? "", ...input.tags]),
+    searchTokens: buildTextTokens(input.title, [
+      ...authors.map((a) => a.name),
+      input.venue ?? "",
+      ...input.tags,
+    ]),
   };
 }
 
@@ -109,7 +130,13 @@ export function buildNewsDoc(
 
 export function buildProjectDoc(
   input: ProjectInput,
-  ctx: { now: string; by: string | null; students: PersonRef[]; supervisor: PersonRef | null; existing?: Project },
+  ctx: {
+    now: string;
+    by: string | null;
+    students: PersonRef[];
+    supervisor: PersonRef | null;
+    existing?: Project;
+  },
 ): Project {
   return {
     id: ctx.existing?.id ?? newId(),
@@ -167,6 +194,10 @@ export function buildOpportunityDoc(
     postedByUid: ctx.existing?.postedByUid ?? ctx.by,
     status: ctx.existing?.status ?? "review",
     applicantCount: ctx.existing?.applicantCount ?? 0,
-    searchTokens: buildTextTokens(input.title, [input.organization, input.kind, input.location ?? ""]),
+    searchTokens: buildTextTokens(input.title, [
+      input.organization,
+      input.kind,
+      input.location ?? "",
+    ]),
   };
 }

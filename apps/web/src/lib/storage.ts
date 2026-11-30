@@ -24,18 +24,30 @@ function pruneUrlCache(now: number) {
   }
 }
 
+function isEvictableMemoryObject(path: string, entry: MemoryObject): boolean {
+  return path.startsWith("media/") && entry.metadata.committed === "false";
+}
+
 function setMemoryObject(path: string, entry: MemoryObject) {
   const store = memoryStore();
-  // Refresh insertion order so eviction drops the oldest objects first.
+  // Refresh insertion order so eviction drops the oldest uncommitted media/ objects first.
   store.delete(path);
   store.set(path, entry);
   let totalBytes = 0;
   for (const v of store.values()) totalBytes += v.bytes.byteLength;
+
   while (store.size > MAX_MEMORY_OBJECTS || (totalBytes > MAX_MEMORY_BYTES && store.size > 1)) {
-    const oldestKey = store.keys().next().value;
-    if (!oldestKey) break;
-    const evicted = store.get(oldestKey);
-    store.delete(oldestKey);
+    let victimKey: string | null = null;
+    for (const [k, v] of store) {
+      if (k !== path && isEvictableMemoryObject(k, v)) {
+        victimKey = k;
+        break;
+      }
+    }
+    // Never evict committed covers or pending registration proofs.
+    if (!victimKey) break;
+    const evicted = store.get(victimKey);
+    store.delete(victimKey);
     if (evicted) totalBytes -= evicted.bytes.byteLength;
   }
 }
@@ -44,12 +56,14 @@ export type ObjectMeta = {
   contentType: string;
   size: number;
   metadata: Record<string, string>;
+  metageneration?: string;
 };
 
 type MemoryObject = {
   bytes: Uint8Array;
   contentType: string;
   metadata: Record<string, string>;
+  metageneration: number;
 };
 
 declare global {
@@ -122,7 +136,7 @@ export async function putObject(
   metadata: Record<string, string> = {},
 ) {
   if (env.DATA_SOURCE === "memory") {
-    setMemoryObject(path, { bytes, contentType, metadata: { ...metadata } });
+    setMemoryObject(path, { bytes, contentType, metadata: { ...metadata }, metageneration: 1 });
     return;
   }
   const { adminStorage } = await import("@/lib/firebase/admin");
@@ -159,13 +173,26 @@ export async function objectMeta(path: string): Promise<ObjectMeta | null> {
       contentType: item.contentType,
       size: item.bytes.length,
       metadata: { ...item.metadata },
+      metageneration: String(item.metageneration),
     };
   }
   const { adminStorage } = await import("@/lib/firebase/admin");
   const file = adminStorage.bucket().file(path);
-  const [exists] = await file.exists();
-  if (!exists) return null;
-  const [meta] = await file.getMetadata();
+  let meta: {
+    contentType?: string;
+    size?: string | number;
+    metadata?: Record<string, string | number | boolean | null>;
+    metageneration?: string | number;
+  };
+  try {
+    const [raw] = await file.getMetadata();
+    meta = raw;
+  } catch (err) {
+    if (typeof err === "object" && err !== null && (err as { code?: unknown }).code === 404) {
+      return null;
+    }
+    throw err;
+  }
   const custom: Record<string, string> = {};
   if (meta.metadata) {
     for (const [k, v] of Object.entries(meta.metadata)) {
@@ -176,21 +203,53 @@ export async function objectMeta(path: string): Promise<ObjectMeta | null> {
     contentType: String(meta.contentType ?? "application/octet-stream"),
     size: Number(meta.size ?? 0),
     metadata: custom,
+    metageneration: meta.metageneration !== undefined ? String(meta.metageneration) : undefined,
   };
 }
 
-export async function setObjectMeta(path: string, patch: Record<string, string>) {
+/**
+ * Patch custom object metadata. When `ifMetagenerationMatch` is provided, the
+ * update is atomic: returns `false` on a concurrent modification (412) or missing object.
+ */
+export async function setObjectMeta(
+  path: string,
+  patch: Record<string, string>,
+  opts: { ifMetagenerationMatch?: string; baseMetadata?: Record<string, string> } = {},
+): Promise<boolean> {
   if (env.DATA_SOURCE === "memory") {
     const item = memoryStore().get(path);
-    if (!item) return;
+    if (!item) return false;
+    if (
+      opts.ifMetagenerationMatch !== undefined &&
+      String(item.metageneration) !== opts.ifMetagenerationMatch
+    ) {
+      return false;
+    }
     item.metadata = { ...item.metadata, ...patch };
-    return;
+    item.metageneration += 1;
+    return true;
   }
   const { adminStorage } = await import("@/lib/firebase/admin");
   const file = adminStorage.bucket().file(path);
-  const existing = await objectMeta(path);
-  if (!existing) return;
-  await file.setMetadata({ metadata: { ...existing.metadata, ...patch } });
+  let base = opts.baseMetadata;
+  let metageneration = opts.ifMetagenerationMatch;
+  if (!base) {
+    const existing = await objectMeta(path);
+    if (!existing) return false;
+    base = existing.metadata;
+    metageneration = metageneration ?? existing.metageneration;
+  }
+  try {
+    await file.setMetadata(
+      { metadata: { ...base, ...patch } },
+      metageneration !== undefined ? { ifMetagenerationMatch: Number(metageneration) } : undefined,
+    );
+    return true;
+  } catch (err) {
+    const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : null;
+    if (code === 404 || code === 412) return false;
+    throw err;
+  }
 }
 
 export async function deleteObject(path: string) {

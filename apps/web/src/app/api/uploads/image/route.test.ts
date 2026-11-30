@@ -59,13 +59,21 @@ async function samplePngFile() {
   return new File([new Uint8Array(buf)], "cover.png", { type: "image/png" });
 }
 
-function makeUploadReq(query: string, file?: File, extraHeaders?: Record<string, string>) {
+function makeUploadReq(
+  query: string,
+  file?: File,
+  extraHeaders?: Record<string, string>,
+  opts: { omitOrigin?: boolean } = {},
+) {
   const form = new FormData();
   if (file) form.set("file", file);
+  const headers: Record<string, string> = opts.omitOrigin
+    ? { ...extraHeaders }
+    : { origin: "http://localhost:3000", ...extraHeaders };
   return new NextRequest(`http://localhost:3000/api/uploads/image${query}`, {
     method: "POST",
     body: form,
-    headers: extraHeaders,
+    headers,
   });
 }
 
@@ -74,8 +82,13 @@ describe("POST /api/uploads/image", () => {
     state.user = null;
   });
 
-  it("rejects cross-site origin and sec-fetch-site headers with 403", async () => {
+  it("rejects missing Origin, cross-site origin, and cross-site sec-fetch-site with 403", async () => {
     state.user = fakeUser("admin");
+    const missingOrigin = await POST(
+      makeUploadReq("?kind=event-cover", await samplePngFile(), undefined, { omitOrigin: true }),
+    );
+    expect(missingOrigin.status).toBe(403);
+
     const badOrigin = await POST(
       makeUploadReq("?kind=event-cover", await samplePngFile(), {
         origin: "https://evil.example",
@@ -84,15 +97,20 @@ describe("POST /api/uploads/image", () => {
     expect(badOrigin.status).toBe(403);
 
     const crossSite = await POST(
-      makeUploadReq("?kind=event-cover", await samplePngFile(), {
-        "sec-fetch-site": "cross-site",
-      }),
+      makeUploadReq(
+        "?kind=event-cover",
+        await samplePngFile(),
+        { "sec-fetch-site": "cross-site" },
+        { omitOrigin: true },
+      ),
     );
     expect(crossSite.status).toBe(403);
   });
 
-  it("returns 401 when anonymous", async () => {
-    const res = await POST(makeUploadReq("?kind=event-cover", await samplePngFile()));
+  it("returns 401 when anonymous (even without Origin header)", async () => {
+    const res = await POST(
+      makeUploadReq("?kind=event-cover", await samplePngFile(), undefined, { omitOrigin: true }),
+    );
     expect(res.status).toBe(401);
     const json = await res.json();
     expect(json.ok).toBe(false);
@@ -128,6 +146,7 @@ describe("POST /api/uploads/image", () => {
     const req = new NextRequest("http://localhost:3000/api/uploads/image?kind=event-cover", {
       method: "POST",
       headers: {
+        origin: "http://localhost:3000",
         "content-type": "multipart/form-data; boundary=test",
         "content-length": String(MEDIA_INTAKE_MAX_BYTES + 128 * 1024),
       },
@@ -154,7 +173,10 @@ describe("POST /api/uploads/image", () => {
     });
     const req = new NextRequest("http://localhost:3000/api/uploads/image?kind=event-cover", {
       method: "POST",
-      headers: { "content-type": "multipart/form-data; boundary=test" },
+      headers: {
+        origin: "http://localhost:3000",
+        "content-type": "multipart/form-data; boundary=test",
+      },
       body: stream,
       duplex: "half",
     });

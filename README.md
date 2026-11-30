@@ -49,7 +49,7 @@ Only what the product needs, taken from the GEKKO DIGITAL tech stack guide:
 | Abuse control  | Upstash Ratelimit (sliding window; in-memory fallback when unset), Firebase App Check (reCAPTCHA v3)                                                                  |
 | Testing        | Vitest + Testing Library (unit), Playwright (e2e, desktop + mobile), Firebase Emulators                                                                               |
 | Quality        | ESLint (flat config), Prettier, Husky + lint-staged, Commitlint (conventional commits)                                                                                |
-| CI / hosting   | GitHub Actions (format, lint, typecheck, unit, build, e2e, rules check), Vercel for the web app                                                                       |
+| CI / hosting   | GitHub Actions (format, lint, typecheck, unit, build, e2e, rules check), Cloud Run / Node VPS for the web app (supports 15 MB multipart upload intake)                |
 
 Deliberately **not** used: client-side Firestore SDK, a global state library (Zustand is in the guide but nothing needs shared client state yet), a charting library, a headless CMS or a search SaaS.
 
@@ -206,7 +206,7 @@ The web app performs the same search projection and counter updates inline on wr
 - **Media uploads.** Cover images (`event-cover`, `news-cover`, `project-cover`, `research-cover`), gallery photos (`gallery-photo`), and registration proofs upload originals (up to 15 MB) to `/api/uploads/image` or `/api/registration/proof`. The server strips EXIF/GPS and compresses every image with `sharp` to `≤ 2 MB` WebP (PDF proofs must be `≤ 2 MB`), returning only an opaque `mediaId` + preview URL. Uncommitted uploads are purged after 24 h by `cleanupOrphanMediaDaily`.
 - **App Check.** reCAPTCHA v3 token sent as `x-firebase-appcheck` on session exchange and contact form; verified server-side when `APP_CHECK_ENFORCE=true`.
 - **Audit log.** Every admin mutation records actor (by display name), action, target label and a diff; viewable at Admin → Activity, retained 365 days.
-- **Registration proof.** While waiting for approval an applicant can attach a photo or PDF of their student ID (`POST /api/registration/proof`, 4 MB, JPG/PNG/WebP/PDF, checked by file signature, rate limited under the `upload` bucket). Reviewers with `registrations:review` open **Review** on a request to see every detail plus the proof (`GET /api/admin/registrations/proof`, private, never cached). The file is stored under `registration-proofs/` (in memory in demo mode) and deleted as soon as the request is approved or declined.
+- **Registration proof.** While waiting for approval an applicant can attach a photo (up to 15 MB original, compressed server-side to ≤ 2 MB WebP) or PDF (≤ 2 MB) of their student ID (`POST /api/registration/proof`, checked by file signature, rate limited under the `upload` bucket). Reviewers with `registrations:review` open **Review** on a request to see every detail plus the proof (`GET /api/admin/registrations/proof`, private, never cached). The file is stored under `registration-proofs/` (in memory in demo mode) and deleted as soon as the request is approved or declined.
 - **No identifiers in the UI.** Viewer chips, account tables, exports and invite screens are built from DTOs (`ViewerChip`, `AccountRow`) that omit uids, `sessionVersion`, providers and tokens. The e2e suite asserts this.
 
 ## Testing and quality gates
@@ -227,7 +227,7 @@ Pre-commit runs lint-staged (ESLint + Prettier) and Commitlint enforces conventi
 
 1. **Firebase**: create a project, enable Auth (Email/Password + Google), Firestore, Storage, App Check. Copy `firebase/.firebaserc.example` → `.firebaserc`. `pnpm firebase:deploy:rules`, then `pnpm firebase:deploy:functions`.
 2. **Bootstrap**: set `MASTERADMIN_EMAIL` and run `pnpm bootstrap:masteradmin` with Admin credentials. Optionally `pnpm seed --yes`.
-3. **Vercel**: import the repo, root directory `apps/web`, framework Next.js, install command `pnpm install --frozen-lockfile`. Set the production env (`DATA_SOURCE=firestore`, `AUTH_MODE=firebase`, `NEXT_PUBLIC_AUTH_MODE=firebase`, secrets above). Add the Vercel domain to Firebase Auth authorised domains and to the reCAPTCHA key.
+3. **Web hosting (Cloud Run / Node VPS)**: build and run `apps/web` (`pnpm install --frozen-lockfile && pnpm --filter @eee/web build && pnpm --filter @eee/web start`) behind a reverse proxy or Cloud Run service allowing multipart request bodies up to `15 MiB` (see ADR 0006 — platforms with a 4.5 MB request body cap such as Vercel reject large original photo uploads before compression runs). Set the production env (`DATA_SOURCE=firestore`, `AUTH_MODE=firebase`, `NEXT_PUBLIC_AUTH_MODE=firebase`, secrets above), and add your production domain to Firebase Auth authorised domains and to the reCAPTCHA key.
 4. CI (`.github/workflows/ci.yml`) runs the quality gates, e2e and the rules check on every push/PR; Dependabot keeps dependencies current.
 
 ## Known tradeoffs

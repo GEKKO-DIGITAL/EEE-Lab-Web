@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { attachProof } from "@/features/registrations/proof";
+import { errorResponse } from "@/lib/api/error-response";
 import { getCurrentUser } from "@/lib/auth/session";
 import { PROOF_INTAKE_MAX_BYTES } from "@/lib/domain/proof";
-import { fail, toFailure } from "@/lib/errors/action-result";
-import { AppError } from "@/lib/errors/app-error";
+import { fail } from "@/lib/errors/action-result";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { assertSameOrigin, readBoundedFormData } from "@/lib/security/upload-guard";
 
@@ -14,10 +14,9 @@ export const dynamic = "force-dynamic";
 /** A signed-in applicant adds (or replaces) the proof their reviewer will see. */
 export async function POST(req: NextRequest) {
   try {
-    assertSameOrigin(req);
-
     const user = await getCurrentUser();
     if (!user) return NextResponse.json(fail("unauthenticated"), { status: 401 });
+    assertSameOrigin(req);
     if (user.status !== "pending") return NextResponse.json(fail("forbidden"), { status: 403 });
 
     const limited = await enforceRateLimit(req, "upload", `proof:${user.uid}`);
@@ -34,8 +33,6 @@ export async function POST(req: NextRequest) {
     const saved = await attachProof(user, file.name, bytes);
     return NextResponse.json({ ok: true, data: saved });
   } catch (e) {
-    const failure = toFailure("registration.proof", e);
-    const status = AppError.is(e) ? e.status : 500;
-    return NextResponse.json(failure, { status });
+    return errorResponse("registration.proof", e);
   }
 }

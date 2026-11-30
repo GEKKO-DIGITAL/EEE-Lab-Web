@@ -89,7 +89,8 @@ class FirestoreCollection<T extends WithId> implements Collection<T> {
     try {
       await this.ref.doc(id).update(toFirestoreData(data as Record<string, unknown>));
     } catch (e) {
-      if ((e as { code?: number }).code === 5) throw new AppError("not-found", `No document ${this.path}/${id}`);
+      if ((e as { code?: number }).code === 5)
+        throw new AppError("not-found", `No document ${this.path}/${id}`);
       throw e;
     }
   }
@@ -121,11 +122,17 @@ class FirestoreBatch implements Batch {
     private readonly wb: WriteBatch = fs.batch(),
   ) {}
   set<T extends WithId>(col: Collection<T>, id: string, data: Omit<T, "id"> & Partial<WithId>) {
-    this.wb.set(this.fs.collection(col.path).doc(id), toFirestoreData(data as Record<string, unknown>));
+    this.wb.set(
+      this.fs.collection(col.path).doc(id),
+      toFirestoreData(data as Record<string, unknown>),
+    );
     return this;
   }
   update<T extends WithId>(col: Collection<T>, id: string, data: UpdateData<T>) {
-    this.wb.update(this.fs.collection(col.path).doc(id), toFirestoreData(data as Record<string, unknown>));
+    this.wb.update(
+      this.fs.collection(col.path).doc(id),
+      toFirestoreData(data as Record<string, unknown>),
+    );
     return this;
   }
   delete<T extends WithId>(col: Collection<T>, id: string) {
@@ -155,9 +162,15 @@ export class FirestoreDb implements Db {
           return snap.exists ? ({ ...snap.data(), id: snap.id } as never) : null;
         },
         set: (col, id, data) =>
-          void t.set(this.fs.collection(col.path).doc(id), toFirestoreData(data as Record<string, unknown>)),
+          void t.set(
+            this.fs.collection(col.path).doc(id),
+            toFirestoreData(data as Record<string, unknown>),
+          ),
         update: (col, id, data) =>
-          void t.update(this.fs.collection(col.path).doc(id), toFirestoreData(data as Record<string, unknown>)),
+          void t.update(
+            this.fs.collection(col.path).doc(id),
+            toFirestoreData(data as Record<string, unknown>),
+          ),
         delete: (col, id) => void t.delete(this.fs.collection(col.path).doc(id)),
       };
       return fn(tx);

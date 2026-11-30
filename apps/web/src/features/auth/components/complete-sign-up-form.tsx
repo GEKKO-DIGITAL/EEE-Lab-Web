@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+
+import { signUpInput, type SignUpInput } from "@eee/schemas";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,21 +26,12 @@ import { cn } from "@/lib/utils";
 
 import { AuthError } from "./auth-shared";
 
-const formSchema = z.object({
-  displayName: z.string().trim().min(2).max(120),
-  requestedRole: z.enum(["student", "alumni"]),
-  requestedStudentId: z.string().trim().min(3).max(40),
-  requestedBatch: z.string().trim().min(1).max(20),
-  note: z.string().trim().max(600).optional(),
-});
-type Values = z.infer<typeof formSchema>;
-
 export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const form = useForm<Values>({
-    resolver: zodResolver(formSchema),
+  const form = useForm<SignUpInput>({
+    resolver: zodResolver(signUpInput),
     defaultValues: {
       displayName: defaultName,
       requestedRole: "student",
@@ -50,7 +42,7 @@ export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
   });
   const role = form.watch("requestedRole");
 
-  function submit(values: Values) {
+  function submit(values: SignUpInput) {
     setError(null);
     start(async () => {
       const res = await completeSignUpAction({

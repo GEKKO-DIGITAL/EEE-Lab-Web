@@ -51,6 +51,8 @@ export const userSchema = z.object({
   proof: registrationProofSchema.nullable().default(null),
   /** Bumped to invalidate every session for this account. */
   sessionVersion: z.number().int().min(0).default(0),
+  /** Set when an automated transition promoted `users.role` but Firebase Auth claims sync failed and must be retried. */
+  authClaimsSyncPending: z.boolean().optional(),
   lastLoginAt: isoDate.nullable().default(null),
   approvedAt: isoDate.nullable().default(null),
   approvedBy: z.string().nullable().default(null),
@@ -64,12 +66,6 @@ export const signUpInput = z.object({
   requestedRole: z.enum(["student", "alumni"]),
   requestedStudentId: z.string().trim().min(3).max(40),
   requestedBatch: z.string().trim().min(1).max(20),
-  requestedGraduationYear: z.coerce
-    .number()
-    .int()
-    .min(1980, "Enter a 4-digit year")
-    .max(2100, "Enter a valid year")
-    .optional(),
   note: z.string().trim().max(600).optional(),
 });
 export type SignUpInput = z.infer<typeof signUpInput>;

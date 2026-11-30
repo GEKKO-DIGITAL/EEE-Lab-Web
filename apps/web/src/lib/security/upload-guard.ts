@@ -6,17 +6,15 @@ import { AppError } from "@/lib/errors/app-error";
 
 /**
  * Defense-in-depth CSRF check for state-changing upload route handlers.
- * Rejects cross-site fetches and mismatched `Origin` headers while respecting
+ * Requires a same-origin signal (`Origin`, `Referer`, or `Sec-Fetch-Site: same-origin`)
+ * and rejects cross-site/same-site fetches or mismatched origins while respecting
  * `X-Forwarded-Host` / `X-Forwarded-Proto` behind reverse proxies (Nginx/Caddy/Cloud Run).
  */
 export function assertSameOrigin(req: NextRequest) {
   const fetchSite = req.headers.get("sec-fetch-site");
-  if (fetchSite === "cross-site") {
+  if (fetchSite && fetchSite !== "same-origin") {
     throw new AppError("forbidden", "Cross-site upload rejected");
   }
-
-  const origin = req.headers.get("origin");
-  if (!origin) return;
 
   const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const host = forwardedHost || req.headers.get("host");
@@ -25,9 +23,29 @@ export function assertSameOrigin(req: NextRequest) {
     req.nextUrl.protocol.replace(/:$/, "");
   const expected = host ? `${proto}://${host}` : req.nextUrl.origin;
 
-  if (origin !== req.nextUrl.origin && origin !== expected) {
-    throw new AppError("forbidden", "Origin mismatch on upload");
+  const isAllowedOrigin = (candidate: string) =>
+    candidate === req.nextUrl.origin || candidate === expected;
+
+  const origin = req.headers.get("origin");
+  if (origin) {
+    if (!isAllowedOrigin(origin)) {
+      throw new AppError("forbidden", "Origin mismatch on upload");
+    }
+    return;
   }
+
+  const referer = req.headers.get("referer");
+  if (referer) {
+    try {
+      if (isAllowedOrigin(new URL(referer).origin)) return;
+    } catch {
+      // Invalid Referer falls through to rejection below.
+    }
+    throw new AppError("forbidden", "Referer mismatch on upload");
+  }
+
+  if (fetchSite === "same-origin") return;
+  throw new AppError("forbidden", "Missing Origin header on upload");
 }
 
 /**

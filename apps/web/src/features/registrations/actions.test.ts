@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signUpInput, type Person, type User } from "@eee/schemas";
 
@@ -107,37 +107,82 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
 
 describe("signUpInput & approveRegistrationAction graduationYear flow", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(NOW));
     resetMemoryDb();
     sessionState.user = mkUser({ uid: "admin-1", role: "admin" });
   });
 
-  it("accepts signUpInput without client-supplied graduationYear and rejects out-of-range overrides", () => {
-    const backendDerived = signUpInput.safeParse({
-      displayName: "Tanvir Ahmed",
-      requestedRole: "student",
-      requestedStudentId: "C221022",
-      requestedBatch: "2022",
-    });
-    expect(backendDerived.success).toBe(true);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-    const explicitOk = signUpInput.safeParse({
+  it("accepts signUpInput without graduationYear and strips client-supplied requestedGraduationYear", () => {
+    const parsed = signUpInput.safeParse({
       displayName: "Tanvir Ahmed",
       requestedRole: "student",
       requestedStudentId: "C221022",
       requestedBatch: "2022",
-      requestedGraduationYear: "2026",
+      requestedGraduationYear: 2099,
     });
-    expect(explicitOk.success).toBe(true);
-    if (explicitOk.success) expect(explicitOk.data.requestedGraduationYear).toBe(2026);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect("requestedGraduationYear" in parsed.data).toBe(false);
+    }
+  });
 
-    const outOfRange = signUpInput.safeParse({
-      displayName: "Tanvir Ahmed",
+  it("blocks approving a student with a past derived graduationYear (e.g. 2021 batch -> 2025) unless overridden or approved as Alumni", async () => {
+    const applicant = mkUser({
+      uid: "pending-2021-student",
+      email: "batch2021@example.com",
+      displayName: "Kamrul Hasan",
+      role: "pending",
+      status: "pending",
       requestedRole: "student",
-      requestedStudentId: "C221022",
-      requestedBatch: "2022",
-      requestedGraduationYear: 1920,
+      requestedStudentId: "ET211042",
+      requestedBatch: "2021",
+      requestedGraduationYear: 2025,
+      approvedAt: null,
     });
-    expect(outOfRange.success).toBe(false);
+    await upsertUser(applicant);
+
+    // 1. Direct approval as student with derived year 2025 (< 2026) is blocked.
+    const blockedRes = await approveRegistrationAction({
+      uid: applicant.uid,
+      role: "student",
+      link: { mode: "create" },
+    });
+    expect(blockedRes.ok).toBe(false);
+    if (!blockedRes.ok) {
+      expect(blockedRes.error.code).toBe("validation");
+      expect(blockedRes.error.fieldErrors?.graduationYear).toContain("2025");
+    }
+    expect((await getUserByUid(applicant.uid))?.status).toBe("pending");
+
+    // 2. Linking an existing profile whose graduationYear is also in the past is blocked.
+    const pastPerson = mkPerson({ id: "p-past-2025", graduationYear: 2025 });
+    await savePerson(pastPerson);
+    const blockedLink = await approveRegistrationAction({
+      uid: applicant.uid,
+      role: "student",
+      link: { mode: "existing", personId: pastPerson.id },
+    });
+    expect(blockedLink.ok).toBe(false);
+    if (!blockedLink.ok) expect(blockedLink.error.code).toBe("validation");
+    expect((await getPersonById(pastPerson.id))?.userUid).toBeNull();
+
+    // 3. Approving as Alumni with past graduationYear (2025) succeeds.
+    const alumniRes = await approveRegistrationAction({
+      uid: applicant.uid,
+      role: "alumni",
+      graduationYear: 2025,
+      link: { mode: "create" },
+    });
+    expect(alumniRes.ok).toBe(true);
+    if (!alumniRes.ok || !alumniRes.data.personId) throw new Error("expected personId");
+    const createdAlumni = await getPersonById(alumniRes.data.personId);
+    expect(createdAlumni?.type).toBe("alumni");
+    expect(createdAlumni?.graduationYear).toBe(2025);
   });
 
   it("derives graduationYear on the backend from IIUC Student ID when not explicitly stored", async () => {

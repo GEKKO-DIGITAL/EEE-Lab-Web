@@ -23,6 +23,7 @@ import {
   updatePhotoAction,
 } from "@/features/gallery/actions";
 import { AlbumDialog } from "@/features/gallery/components/gallery-admin";
+import { uploadFile } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 
 type Album = {
@@ -33,10 +34,6 @@ type Album = {
   status: string;
   coverPhotoId: string | null;
 };
-
-type UploadEnvelope =
-  | { ok: true; data: MediaUploadResult }
-  | { ok: false; error: { title: string; description: string } };
 
 export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPhotoPublic[] }) {
   const router = useRouter();
@@ -61,30 +58,24 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
         setUploadError(`${file.name} is larger than 15 MB. Skipped.`);
         continue;
       }
-      try {
-        const body = new FormData();
-        body.set("file", file);
-        const res = await fetch("/api/uploads/image?kind=gallery-photo", {
-          method: "POST",
-          body,
-        });
-        const json = (await res.json()) as UploadEnvelope;
-        if (!json.ok) {
-          setUploadError(json.error.description);
-          continue;
-        }
-        const saved = await addPhotoAction({
-          albumId: album.id,
-          mediaId: json.data.mediaId,
-          caption: list.length === 1 && caption.trim() ? caption.trim() : undefined,
-        });
-        if (saved.ok) {
-          added++;
-        } else {
-          setUploadError(saved.error.description);
-        }
-      } catch {
-        setUploadError("We couldn't upload that photo. Check your connection and try again.");
+      const uploaded = await uploadFile<MediaUploadResult>(
+        "/api/uploads/image?kind=gallery-photo",
+        file,
+        "We couldn't upload that photo. Check your connection and try again.",
+      );
+      if (!uploaded.ok) {
+        setUploadError(uploaded.error);
+        continue;
+      }
+      const saved = await addPhotoAction({
+        albumId: album.id,
+        mediaId: uploaded.data.mediaId,
+        caption: list.length === 1 && caption.trim() ? caption.trim() : undefined,
+      });
+      if (saved.ok) {
+        added++;
+      } else {
+        setUploadError(saved.error.description);
       }
     }
 

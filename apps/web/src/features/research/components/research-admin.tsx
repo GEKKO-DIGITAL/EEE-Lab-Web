@@ -135,6 +135,7 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
     mediaId: undefined,
     previewUrl: area?.coverUrl ?? null,
   });
+  const [coverError, setCoverError] = useState<string | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -148,6 +149,7 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
   });
 
   function onSubmit(v: Values) {
+    setCoverError(null);
     start(async () => {
       const res = await saveResearchAreaAction({
         id: area?.id,
@@ -159,6 +161,7 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
         onClose();
       } else {
         applyFieldErrors(form, res.error.fieldErrors);
+        if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
         toast.error(res.error.title, { description: res.error.description });
       }
     });
@@ -230,7 +233,11 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
             <ImageUploadField
               kind="research-cover"
               value={cover}
-              onChange={setCover}
+              onChange={(next) => {
+                setCoverError(null);
+                setCover(next);
+              }}
+              error={coverError}
               disabled={pending}
               alt="Research area cover preview"
             />

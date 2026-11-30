@@ -7,6 +7,8 @@ import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { signUpInput } from "@eee/schemas";
+
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -25,12 +27,7 @@ import { cn } from "@/lib/utils";
 import { AuthError, AuthHeading, GoogleButton, OrDivider } from "./auth-shared";
 import { useFirebaseAuth } from "./use-firebase-auth";
 
-const schema = z.object({
-  displayName: z.string().trim().min(2).max(120),
-  requestedRole: z.enum(["student", "alumni"]),
-  requestedStudentId: z.string().trim().min(3).max(40),
-  requestedBatch: z.string().trim().min(1).max(20),
-  note: z.string().trim().max(600).optional(),
+const schema = signUpInput.extend({
   email: z.string().trim().email("Enter a valid email address"),
   password: z.string().min(8, "Use at least 8 characters"),
 });

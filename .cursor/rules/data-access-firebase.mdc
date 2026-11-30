@@ -43,9 +43,3 @@ import { getFirestore } from "firebase/firestore";
 
 - Scripts (`apps/web/scripts`) and Functions use Admin SDK with ADC/service account, never a browser SDK.
 - Functions must be idempotent (triggers can retry). Use `docOf`, `commitInChunks`, `bumpStat`.
-
-## Media uploads
-
-- Every uploaded image goes through `POST /api/uploads/image` (or `POST /api/registration/proof` for pending ID proofs) and `lib/media/process-image.ts` (`sharp`), which strips EXIF/GPS and enforces the **2 MiB** stored cap (see ADR 0006).
-- Never return raw storage paths to the browser: return an opaque `mediaId` + `previewUrl`, and commit via `lib/media/commit.ts` inside the feature's Server Action.
-- Reuse `components/shared/image-upload-field.tsx` for cover uploads; delete replaced or removed `media/` objects via `dropMediaObject`.

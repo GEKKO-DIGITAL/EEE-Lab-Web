@@ -5,6 +5,13 @@ async function demoSignIn(page: Page, role: string) {
   expect(res.ok()).toBeTruthy();
 }
 
+const PRIVACY_LEAK_RE =
+  /demo-[a-z0-9-]+|pending-\d+|media\/[a-z-]+|registration-proofs|eyJ[\w-]{10,}|uid["']?\s*[:=]/i;
+
+function assertNoPrivacyLeaks(text: string) {
+  expect(text).not.toMatch(PRIVACY_LEAK_RE);
+}
+
 test.describe("public site", () => {
   test("pages hydrate without mismatch warnings", async ({ page }) => {
     const problems: string[] = [];
@@ -391,6 +398,69 @@ test.describe("admin CMS", () => {
     await expect(page.getByText(/event published/i).first()).toBeVisible({ timeout: 15_000 });
 
     const visible = await page.locator("body").innerText();
-    expect(visible).not.toMatch(/media\/event-cover|demo-admin|eyJ[\w-]{10,}/);
+    assertNoPrivacyLeaks(visible);
+  });
+
+  test("student submits graduation extension, admin reviews on paginated queue, and masteradmin runs transition without privacy leaks", async ({
+    page,
+  }) => {
+    const privateReason = `Private thesis extension note ${Date.now()} never public`;
+
+    // 1. Student in graduation grace window submits a year-gap extension.
+    await demoSignIn(page, "student");
+    await page.goto("/portal");
+    await expect(page.getByText(/expected graduation:/i)).toBeVisible();
+    await page.getByRole("button", { name: /i have a year gap/i }).click();
+    const extendDialog = page.getByRole("dialog");
+    await extendDialog.getByLabel(/reason/i).fill(privateReason);
+    await extendDialog.getByRole("button", { name: /submit extension request/i }).click();
+    await expect(page.getByText(/pending review/i).first()).toBeVisible({ timeout: 15_000 });
+    assertNoPrivacyLeaks(await page.locator("body").innerText());
+
+    // 2. Public people directory never leaks the private graduation extension reason or internal IDs.
+    await page.goto("/people/students");
+    const publicText = await page.locator("main").innerText();
+    expect(publicText).not.toContain(privateReason);
+    assertNoPrivacyLeaks(publicText);
+
+    // 3. Admin reviews the request on cursor-paginated /portal/admin/graduations with AdminTable and ?view= toggle.
+    await demoSignIn(page, "admin");
+    await page.goto("/portal/admin/graduations");
+    await expect(page.locator("main table")).toHaveCount(1);
+    await expect(page.getByText(/year-gap extension/i).first()).toBeVisible();
+
+    // Switch to List/Grid view (?view=grid) and back to Table view.
+    await page.getByRole("radio", { name: /list view/i }).click();
+    await expect(page).toHaveURL(/view=grid/);
+    await expect(page.getByText(privateReason)).toBeVisible();
+    await page.getByRole("radio", { name: /table view/i }).click();
+    await expect(page.locator("main table")).toHaveCount(1);
+
+    // Approve the extension so the student stays active with an extended graduation year.
+    await page
+      .getByRole("button", { name: /^approve$/i })
+      .first()
+      .click();
+    const confirmDialog = page.getByRole("dialog");
+    await confirmDialog.getByRole("button", { name: /confirm approval/i }).click();
+    await expect(page.getByText(/expected graduation updated/i).first()).toBeVisible({
+      timeout: 15_000,
+    });
+    assertNoPrivacyLeaks(await page.locator("body").innerText());
+
+    // Reviewed status chip shows the approved request.
+    await page.getByRole("radio", { name: /^reviewed$/i }).click();
+    await expect(page).toHaveURL(/status=reviewed/);
+    await expect(page.getByText(/approved/i).first()).toBeVisible();
+
+    // 4. Masteradmin triggers the shared alumni transition pass on /portal/admin/system.
+    await demoSignIn(page, "masteradmin");
+    await page.goto("/portal/admin/system");
+    await expect(page.getByText(/automated alumni transition/i)).toBeVisible();
+    await page.getByRole("button", { name: /run transition now/i }).click();
+    await expect(page.getByText(/transitioned|already up to date/i).first()).toBeVisible({
+      timeout: 15_000,
+    });
+    assertNoPrivacyLeaks(await page.locator("body").innerText());
   });
 });

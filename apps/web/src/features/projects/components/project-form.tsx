@@ -80,6 +80,7 @@ export function ProjectForm({
     mediaId: undefined,
     previewUrl: initialCoverUrl ?? null,
   });
+  const [coverError, setCoverError] = useState<string | null>(null);
   const [students, setStudents] = useState<PickedPerson[]>(
     initialStudents.length ? initialStudents : [self],
   );
@@ -105,6 +106,7 @@ export function ProjectForm({
 
   function onSubmit(v: Values) {
     setPeopleError(null);
+    setCoverError(null);
     start(async () => {
       const res = await saveProjectAction({
         id: project?.id ?? null,
@@ -139,6 +141,7 @@ export function ProjectForm({
         applyFieldErrors(form, res.error.fieldErrors);
         const pe = res.error.fieldErrors?.studentIds ?? res.error.fieldErrors?.supervisorId;
         if (pe) setPeopleError(pe);
+        if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
         toast.error(res.error.title, { description: res.error.description });
       }
     });
@@ -235,7 +238,11 @@ export function ProjectForm({
           <ImageUploadField
             kind="project-cover"
             value={cover}
-            onChange={setCover}
+            onChange={(next) => {
+              setCoverError(null);
+              setCover(next);
+            }}
+            error={coverError}
             disabled={pending}
             alt="Project cover preview"
           />

@@ -6,7 +6,9 @@ import { z } from "zod";
 import { MEMBER_ROLES } from "@eee/rbac";
 import { personToSearchDoc } from "@eee/search";
 import {
+  COLLECTIONS,
   deriveGraduationYearFromSignUp,
+  getDhakaYear,
   personAdminInput,
   yearSchema,
   type Person,
@@ -15,18 +17,13 @@ import {
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { revokeAllSessions, syncClaims } from "@/features/auth/service";
-import { getUserByUid, updateUser } from "@/features/auth/users.repo";
-import {
-  getPersonById,
-  getPersonByStudentId,
-  linkPersonToUser,
-  savePerson,
-  updatePerson,
-} from "@/features/people/people.repo";
-import { clearProof } from "@/features/registrations/proof";
+import { getUserByUid } from "@/features/auth/users.repo";
+import { getPersonById, getPersonByStudentId } from "@/features/people/people.repo";
+import { dropProofFile } from "@/features/registrations/proof";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
+import { getDb } from "@/lib/db";
 import { buildPersonDoc } from "@/lib/domain/person";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
@@ -48,6 +45,8 @@ const approveInput = z.object({
 });
 export type ApproveRegistrationInput = z.infer<typeof approveInput>;
 
+const ALREADY_HANDLED = "This request has already been handled.";
+
 function splitName(displayName: string) {
   const parts = displayName.trim().split(/\s+/);
   if (parts.length === 1) return { firstName: parts[0]!, lastName: parts[0]! };
@@ -55,18 +54,33 @@ function splitName(displayName: string) {
 }
 
 function resolveApprovalGraduationYear(
-  user: Pick<User, "requestedGraduationYear" | "requestedStudentId" | "requestedBatch">,
+  user: Pick<
+    User,
+    "requestedRole" | "requestedGraduationYear" | "requestedStudentId" | "requestedBatch"
+  >,
   role: (typeof MEMBER_ROLES)[number],
   override?: number | null,
 ): number | null {
   if (role === "teacher") return null;
   if (override !== undefined) return override;
+  if (role === user.requestedRole && user.requestedGraduationYear !== null) {
+    return user.requestedGraduationYear;
+  }
   return deriveGraduationYearFromSignUp({
     requestedRole: role,
     requestedStudentId: user.requestedStudentId,
     requestedBatch: user.requestedBatch,
-    requestedGraduationYear: user.requestedGraduationYear,
   });
+}
+
+function assertStudentApprovalYearNotPast(graduationYear: number | null, currentYear: number) {
+  if (graduationYear !== null && graduationYear < currentYear) {
+    const message = `Expected graduation year (${graduationYear}) is in the past. Set it to ${currentYear} or later, or approve this account as Alumni.`;
+    throw new AppError("validation", "Past graduation year for student approval", {
+      fieldErrors: { graduationYear: message },
+      userMessage: message,
+    });
+  }
 }
 
 async function personFromRequest(
@@ -90,21 +104,28 @@ async function personFromRequest(
   return buildPersonDoc(input, { now, by, researchAreaNames: [] });
 }
 
+/** What the approval will write to `people`, decided before the transaction opens. */
+type ProfilePlan =
+  | { kind: "none" }
+  | { kind: "create"; person: Person }
+  | { kind: "existing"; personId: string; patch: Partial<Person>; person: Person };
+
 export async function approveRegistrationAction(raw: unknown) {
   return safeAction("registrations.approve", async () => {
     const actor = await requirePermission("registrations:review");
     const input = approveInput.parse(raw);
     const user = await getUserByUid(input.uid);
     if (!user) throw new AppError("not-found", "Registration");
-    if (user.status !== "pending") throw blocked("This request has already been handled.");
+    if (user.status !== "pending") throw blocked(ALREADY_HANDLED);
     const now = new Date().toISOString();
+    const currentYear = getDhakaYear();
     const resolvedGraduationYear = resolveApprovalGraduationYear(
       user,
       input.role,
       input.graduationYear,
     );
 
-    let personId: string | null = user.personId;
+    let plan: ProfilePlan = { kind: "none" };
     if (input.link.mode === "existing") {
       const person = await getPersonById(input.link.personId);
       if (!person)
@@ -115,23 +136,27 @@ export async function approveRegistrationAction(raw: unknown) {
         throw blocked(
           "That profile is already linked to another account. Pick a different one or create a new profile.",
         );
-      await linkPersonToUser(person.id, user.uid);
       const shouldSetGradYear =
         input.role !== "teacher" &&
         resolvedGraduationYear !== null &&
         (person.graduationYear === null ||
           (input.graduationYear !== undefined && input.graduationYear !== person.graduationYear));
-      if (shouldSetGradYear) {
-        await updatePerson(person.id, { graduationYear: resolvedGraduationYear });
-        await upsertSearchDoc(
-          personToSearchDoc(
-            { ...person, userUid: user.uid, graduationYear: resolvedGraduationYear },
-            now,
-          ),
-        );
+      const effectiveGradYear = shouldSetGradYear ? resolvedGraduationYear : person.graduationYear;
+      if (input.role === "student") {
+        assertStudentApprovalYearNotPast(effectiveGradYear, currentYear);
       }
-      personId = person.id;
+      const shouldSyncType =
+        (input.role === "student" || input.role === "alumni") &&
+        (person.type === "student" || person.type === "alumni") &&
+        person.type !== input.role;
+      const patch: Partial<Person> = { userUid: user.uid };
+      if (shouldSetGradYear) patch.graduationYear = resolvedGraduationYear;
+      if (shouldSyncType) patch.type = input.role;
+      plan = { kind: "existing", personId: person.id, patch, person };
     } else if (input.link.mode === "create") {
+      if (input.role === "student") {
+        assertStudentApprovalYearNotPast(resolvedGraduationYear, currentYear);
+      }
       const person = await personFromRequest(
         user,
         input.role,
@@ -147,21 +172,66 @@ export async function approveRegistrationAction(raw: unknown) {
           );
       }
       person.userUid = user.uid;
-      await savePerson(person);
-      await upsertSearchDoc(personToSearchDoc(person, now));
-      personId = person.id;
+      plan = { kind: "create", person };
     }
 
-    await updateUser(user.uid, {
-      role: input.role,
-      status: "active",
-      personId,
-      approvedAt: now,
-      approvedBy: actor.uid,
-      requestedRole: null,
-      note: input.note?.trim() || user.note,
+    // Single atomic flip: the account leaves `pending`, the profile is written and the
+    // proof reference is cleared together, so a double click, a concurrent decline or a
+    // proof re-upload can never leave half of this applied.
+    const db = await getDb();
+    const users = db.collection<User & { id: string }>(COLLECTIONS.users);
+    const people = db.collection<Person>(COLLECTIONS.people);
+    const { personId, proofPath } = await db.transaction(async (tx) => {
+      const fresh = await tx.get(users, input.uid);
+      if (!fresh) throw new AppError("not-found", "Registration");
+      if (fresh.status !== "pending") throw blocked(ALREADY_HANDLED);
+
+      let linkedId: string | null = fresh.personId;
+      if (plan.kind === "existing") {
+        const live = await tx.get(people, plan.personId);
+        if (!live)
+          throw new AppError("validation", undefined, {
+            fieldErrors: { personId: "That profile no longer exists." },
+          });
+        if (live.userUid && live.userUid !== fresh.uid)
+          throw blocked(
+            "That profile is already linked to another account. Pick a different one or create a new profile.",
+          );
+        tx.update(people, plan.personId, { ...plan.patch, updatedAt: now });
+        linkedId = plan.personId;
+      } else if (plan.kind === "create") {
+        tx.set(people, plan.person.id, plan.person);
+        linkedId = plan.person.id;
+      }
+
+      tx.update(users, fresh.uid, {
+        role: input.role,
+        status: "active",
+        personId: linkedId,
+        approvedAt: now,
+        approvedBy: actor.uid,
+        requestedRole: null,
+        note: input.note?.trim() || fresh.note,
+        proof: null,
+        updatedAt: now,
+      });
+      return { personId: linkedId, proofPath: fresh.proof?.path ?? null };
     });
-    await clearProof(user);
+
+    await dropProofFile(proofPath);
+    if (plan.kind === "create") {
+      await upsertSearchDoc(personToSearchDoc(plan.person, now));
+    } else if (plan.kind === "existing") {
+      await upsertSearchDoc(
+        personToSearchDoc(
+          { ...plan.person, ...plan.patch, userUid: user.uid, updatedAt: now },
+          now,
+        ),
+      );
+    }
+    if (plan.kind === "create" || (plan.kind === "existing" && plan.patch.type)) {
+      await recountPublicStatsIfMemory();
+    }
     const updated = (await getUserByUid(user.uid))!;
     await syncClaims(updated);
     await writeAudit({
@@ -193,11 +263,24 @@ export async function rejectRegistrationAction(raw: unknown) {
     const { uid, reason } = z
       .object({ uid: uidSchema, reason: z.string().trim().max(600).optional() })
       .parse(raw);
-    const user = await getUserByUid(uid);
-    if (!user) throw new AppError("not-found", "Registration");
-    if (user.status !== "pending") throw blocked("This request has already been handled.");
-    await updateUser(uid, { status: "rejected", note: reason?.trim() || user.note });
-    await clearProof(user);
+
+    const db = await getDb();
+    const users = db.collection<User & { id: string }>(COLLECTIONS.users);
+    const now = db.now();
+    const { user, proofPath } = await db.transaction(async (tx) => {
+      const fresh = await tx.get(users, uid);
+      if (!fresh) throw new AppError("not-found", "Registration");
+      if (fresh.status !== "pending") throw blocked(ALREADY_HANDLED);
+      tx.update(users, uid, {
+        status: "rejected",
+        note: reason?.trim() || fresh.note,
+        proof: null,
+        updatedAt: now,
+      });
+      return { user: fresh, proofPath: fresh.proof?.path ?? null };
+    });
+
+    await dropProofFile(proofPath);
     await revokeAllSessions(uid);
     await writeAudit({
       actor,

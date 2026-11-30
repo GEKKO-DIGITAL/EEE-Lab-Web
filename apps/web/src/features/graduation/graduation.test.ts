@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getDhakaYear, type Person, type User } from "@eee/schemas";
+import { type Person, type User } from "@eee/schemas";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
@@ -33,13 +33,16 @@ import {
   submitGraduationExtendAction,
   submitGraduationUpgradeAction,
 } from "@/features/graduation/actions";
-import { getGraduationRequest } from "@/features/graduation/graduation.repo";
+import {
+  getGraduationRequest,
+  listGraduationRequestsPage,
+} from "@/features/graduation/graduation.repo";
 import { previewAlumniTransition, runAlumniTransitionPass } from "@/features/graduation/transition";
 import { savePersonAction } from "@/features/people/admin-actions";
 import { getPersonById, savePerson, toPublic } from "@/features/people/people.repo";
 
 const NOW = "2026-11-29T12:00:00.000Z";
-const CURRENT_YEAR = getDhakaYear();
+const CURRENT_YEAR = 2026;
 
 function resetMemoryDb() {
   globalThis.__eeeMemoryDb = undefined;
@@ -118,7 +121,13 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
 
 describe("graduation request workflow & security guards", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(NOW));
     resetMemoryDb();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("blocks premature students, non-students, mass-assigned payloads, and oversized extensions", async () => {
@@ -500,6 +509,112 @@ describe("graduation request workflow & security guards", () => {
     expect(toAlumni.ok).toBe(true);
     expect((await getPersonById(person.id))?.type).toBe("alumni");
     expect((await getUserByUid(linked.uid))?.role).toBe("alumni");
+  });
+
+  it("allows editing unrelated fields on a student who already has a past graduationYear", async () => {
+    const admin = mkUser({ uid: "u-admin-bio", role: "admin" });
+    const pausedOverdue = mkPerson({
+      id: "p-paused-bio",
+      slug: "paused-bio-student",
+      type: "student",
+      studentId: "ET211088",
+      studentIdNorm: "et211088",
+      batch: "2021",
+      graduationYear: CURRENT_YEAR - 1,
+      userUid: null,
+    });
+    await upsertUser(admin);
+    await savePerson(pausedOverdue);
+    sessionState.user = admin;
+
+    // Editing bio without changing type or graduationYear must succeed.
+    const bioEdit = await savePersonAction({
+      id: pausedOverdue.id,
+      data: {
+        type: "student",
+        firstName: pausedOverdue.firstName,
+        lastName: pausedOverdue.lastName,
+        studentId: pausedOverdue.studentId ?? "",
+        batch: pausedOverdue.batch ?? "",
+        session: pausedOverdue.session ?? "",
+        graduationYear: CURRENT_YEAR - 1,
+        headline: "Updated capstone headline",
+        bio: "Fixed typo while extension is pending.",
+        researchAreaIds: [],
+        interests: [],
+        visibility: "public",
+        rank: 100,
+      },
+    });
+    expect(bioEdit.ok).toBe(true);
+    expect((await getPersonById(pausedOverdue.id))?.headline).toBe("Updated capstone headline");
+
+    // Changing graduationYear to another past year is still blocked.
+    const badYearChange = await savePersonAction({
+      id: pausedOverdue.id,
+      data: {
+        type: "student",
+        firstName: pausedOverdue.firstName,
+        lastName: pausedOverdue.lastName,
+        studentId: pausedOverdue.studentId ?? "",
+        batch: pausedOverdue.batch ?? "",
+        session: pausedOverdue.session ?? "",
+        graduationYear: CURRENT_YEAR - 2,
+        researchAreaIds: [],
+        interests: [],
+        visibility: "public",
+        rank: 100,
+      },
+    });
+    expect(badYearChange.ok).toBe(false);
+    if (!badYearChange.ok) expect(badYearChange.error.fieldErrors?.graduationYear).toBeTruthy();
+  });
+
+  it("cursor-paginates graduation requests strictly by status without dropping older pending rows", async () => {
+    const admin = mkUser({ uid: "u-admin-page", role: "admin" });
+    await upsertUser(admin);
+
+    // Create 3 pending and 2 approved requests; verify status filter & cursor pagination.
+    for (let i = 1; i <= 5; i++) {
+      const p = mkPerson({
+        id: `p-page-${i}`,
+        slug: `page-student-${i}`,
+        studentId: `ET22120${i}`,
+        studentIdNorm: `et22120${i}`,
+        graduationYear: CURRENT_YEAR,
+        userUid: `u-page-${i}`,
+      });
+      const u = mkUser({ uid: `u-page-${i}`, role: "student", personId: p.id });
+      await savePerson(p);
+      await upsertUser(u);
+      sessionState.user = u;
+      vi.setSystemTime(new Date(Date.parse(NOW) + i * 60_000));
+      const sub = await submitGraduationExtendAction({
+        requestedGraduationYear: CURRENT_YEAR + 1,
+        reason: `Extension reason number ${i} for thesis defense.`,
+      });
+      expect(sub.ok).toBe(true);
+      if (i <= 2) {
+        sessionState.user = admin;
+        const dec = await approveGraduationRequestAction({ personId: p.id });
+        expect(dec.ok).toBe(true);
+      }
+    }
+
+    const page1 = await listGraduationRequestsPage({ status: "pending", limit: 2 });
+    expect(page1.items.map((r) => r.personId)).toEqual(["p-page-3", "p-page-4"]);
+    expect(page1.nextCursor).toBeTruthy();
+
+    const page2 = await listGraduationRequestsPage({
+      status: "pending",
+      limit: 2,
+      cursor: page1.nextCursor,
+    });
+    expect(page2.items.map((r) => r.personId)).toEqual(["p-page-5"]);
+    expect(page2.nextCursor).toBeNull();
+
+    const reviewed = await listGraduationRequestsPage({ status: "reviewed", limit: 10 });
+    expect(reviewed.items.map((r) => r.personId)).toEqual(["p-page-2", "p-page-1"]);
   });
 
   it("rate-limits graduation request submissions at 5 per 10 minutes", async () => {

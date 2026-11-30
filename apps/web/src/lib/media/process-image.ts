@@ -4,9 +4,10 @@ import sharp from "sharp";
 
 import { MEDIA_MAX_BYTES } from "@eee/schemas";
 
+import { sniffImageType, type AllowedImageMime } from "@/lib/domain/proof";
 import { AppError, blocked } from "@/lib/errors/app-error";
 
-export type AllowedImageMime = "image/jpeg" | "image/png" | "image/webp";
+export { sniffImageType, type AllowedImageMime };
 
 const MAX_INPUT_PIXELS = 60_000_000;
 const QUALITY_LADDER = [82, 74, 66, 58, 50] as const;
@@ -21,36 +22,16 @@ const waitQueue: Array<() => void> = [];
 async function withProcessingSlot<T>(fn: () => Promise<T>): Promise<T> {
   if (activeJobs >= MAX_CONCURRENT_JOBS) {
     await new Promise<void>((resolve) => waitQueue.push(resolve));
+  } else {
+    activeJobs++;
   }
-  activeJobs++;
   try {
     return await fn();
   } finally {
-    activeJobs--;
     const next = waitQueue.shift();
     if (next) next();
+    else activeJobs--;
   }
-}
-
-/** Identify image type by magic bytes only; browser-supplied Content-Type is never trusted. */
-export function sniffImageType(bytes: Uint8Array): AllowedImageMime | null {
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "image/jpeg";
-  }
-  if (
-    bytes.length >= 8 &&
-    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => bytes[i] === v)
-  ) {
-    return "image/png";
-  }
-  if (
-    bytes.length >= 12 &&
-    String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
-    String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
-  ) {
-    return "image/webp";
-  }
-  return null;
 }
 
 export type ProcessedImage = {
@@ -63,6 +44,7 @@ export type ProcessedImage = {
 /**
  * Decode, orient, strip EXIF/GPS, resize and compress an image into WebP at or
  * under `maxBytes` (default 2 MiB). Never trusts client metadata or upscales.
+ * Uses raw pixel buffers between passes so JPEGs are never lossily double-compressed.
  */
 export async function processImage(
   input: Uint8Array,
@@ -85,8 +67,9 @@ export async function processImage(
     let base: Buffer;
     let baseWidth: number;
     let baseHeight: number;
+    let baseChannels: 1 | 2 | 3 | 4;
     try {
-      // Normalise orientation and strip all EXIF/GPS once; pages: 1 prevents animated WebP amplification.
+      // Decode once to raw pixels (auto-oriented, EXIF/GPS stripped, pages: 1 prevents animated WebP amplification).
       const { data, info } = await sharp(input, {
         limitInputPixels: MAX_INPUT_PIXELS,
         pages: 1,
@@ -99,10 +82,12 @@ export async function processImage(
           fit: "inside",
           withoutEnlargement: true,
         })
+        .raw()
         .toBuffer({ resolveWithObject: true });
       base = data;
       baseWidth = info.width;
       baseHeight = info.height;
+      baseChannels = info.channels;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       if (/pixel limit/i.test(msg)) {
@@ -110,29 +95,31 @@ export async function processImage(
           userMessage: "That image has too many pixels to process. Try a smaller photo.",
         });
       }
-      throw blocked("We couldn't read that image. Use a valid JPG, PNG or WebP file.", "validation");
+      throw blocked(
+        "We couldn't read that image. Use a valid JPG, PNG or WebP file.",
+        "validation",
+      );
     }
 
     let currentEdge = Math.max(baseWidth, baseHeight);
     let lastInfo: { width: number; height: number } = { width: baseWidth, height: baseHeight };
 
-    // Try progressively lower WebP quality first; if still over cap, step down dimensions.
+    // Try progressively lower WebP quality first; if still over cap, step down dimensions in one pipeline.
     for (let pass = 0; pass < 8; pass++) {
-      const resized =
-        pass === 0
-          ? base
-          : await sharp(base)
-              .resize({
-                width: currentEdge,
-                height: currentEdge,
-                fit: "inside",
-                withoutEnlargement: true,
-              })
-              .toBuffer();
-
       const qualities = pass === 0 ? QUALITY_LADDER : ([50, 42] as const);
       for (const quality of qualities) {
-        const { data, info } = await sharp(resized)
+        const pipeline = sharp(base, {
+          raw: { width: baseWidth, height: baseHeight, channels: baseChannels },
+        });
+        if (pass > 0) {
+          pipeline.resize({
+            width: currentEdge,
+            height: currentEdge,
+            fit: "inside",
+            withoutEnlargement: true,
+          });
+        }
+        const { data, info } = await pipeline
           .webp({ quality, effort: 4 })
           .toBuffer({ resolveWithObject: true });
         lastInfo = { width: info.width, height: info.height };

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Download, GraduationCap, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
+import { MultimeterStat } from "@/components/eee/multimeter-stat";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -195,26 +196,15 @@ export function AlumniTransitionPanel({
             </Button>
           ) : null}
         </div>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="bg-muted/30 rounded-lg border px-3 py-2">
-            <dt className="text-muted-foreground text-[11px] uppercase tracking-wide">
-              Cutoff year
-            </dt>
-            <dd className="num text-lg font-semibold">&lt; {currentYear}</dd>
-          </div>
-          <div className="bg-muted/30 rounded-lg border px-3 py-2">
-            <dt className="text-muted-foreground text-[11px] uppercase tracking-wide">
-              Ready to transition
-            </dt>
-            <dd className="num text-lg font-semibold">{eligibleCount}</dd>
-          </div>
-          <div className="bg-muted/30 rounded-lg border px-3 py-2">
-            <dt className="text-muted-foreground text-[11px] uppercase tracking-wide">
-              Paused (year-gap)
-            </dt>
-            <dd className="num text-lg font-semibold">{pausedCount}</dd>
-          </div>
-        </dl>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <MultimeterStat label="Cutoff year" value={`< ${currentYear}`} />
+          <MultimeterStat
+            label="Ready to transition"
+            value={eligibleCount}
+            tone={eligibleCount > 0 ? "copper" : "default"}
+          />
+          <MultimeterStat label="Paused (year-gap)" value={pausedCount} />
+        </div>
       </CardContent>
     </Card>
   );

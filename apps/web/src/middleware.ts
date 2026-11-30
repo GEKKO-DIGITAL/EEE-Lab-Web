@@ -28,8 +28,9 @@ export async function middleware(req: NextRequest) {
   const role = claims && claims.status !== "suspended" ? claims.role : null;
 
   // Signed-in users skip the auth pages unless arriving from an explicit session-expiry redirect.
-  const hasAuthReason = Boolean(req.nextUrl.searchParams.get("reason"));
-  if (claims && role && !hasAuthReason && (pathname === "/sign-in" || pathname === "/sign-up")) {
+  const isSessionReset =
+    pathname === "/sign-in" && req.nextUrl.searchParams.get("reason") === "session";
+  if (claims && role && !isSessionReset && (pathname === "/sign-in" || pathname === "/sign-up")) {
     return NextResponse.redirect(new URL(homeFor(role), req.url));
   }
 

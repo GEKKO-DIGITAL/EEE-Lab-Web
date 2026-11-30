@@ -18,7 +18,7 @@ import {
 import { toast } from "sonner";
 
 import { MEMBER_ROLES, ROLE_LABEL, type MemberRole } from "@eee/rbac";
-import { deriveGraduationYearFromSignUp } from "@eee/schemas";
+import { deriveGraduationYearFromSignUp, MAX_YEAR, MIN_YEAR, yearSchema } from "@eee/schemas";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PaginationBar } from "@/components/shared/pagination-bar";
@@ -213,18 +213,24 @@ function ApproveDialog({ row, onClose }: { row: RegistrationRow; onClose: () => 
   const [role, setRole] = useState<MemberRole>(
     (row.requestedRole as MemberRole | null) ?? "student",
   );
-  const defaultGradYear =
-    role === "teacher"
-      ? null
-      : deriveGraduationYearFromSignUp({
-          requestedRole: role,
-          requestedStudentId: row.requestedStudentId,
-          requestedBatch: row.requestedBatch,
-          requestedGraduationYear: row.requestedGraduationYear,
-        });
-  const [graduationYear, setGraduationYear] = useState(
-    defaultGradYear ? String(defaultGradYear) : "",
-  );
+  const defaultYearFor = (r: MemberRole): string => {
+    if (r === "teacher") return "";
+    const year =
+      r === row.requestedRole && row.requestedGraduationYear !== null
+        ? row.requestedGraduationYear
+        : deriveGraduationYearFromSignUp({
+            requestedRole: r,
+            requestedStudentId: row.requestedStudentId,
+            requestedBatch: row.requestedBatch,
+          });
+    return year ? String(year) : "";
+  };
+  const [graduationYear, setGraduationYear] = useState(() => defaultYearFor(role));
+  /** The year is role-specific (expected vs actual), so re-derive it whenever the role changes. */
+  function changeRole(next: MemberRole) {
+    setRole(next);
+    setGraduationYear(defaultYearFor(next));
+  }
   const [mode, setMode] = useState<"existing" | "create" | "none">(
     row.suggested ? "existing" : "create",
   );
@@ -236,16 +242,17 @@ function ApproveDialog({ row, onClose }: { row: RegistrationRow; onClose: () => 
       return toast.error("Pick a profile to link, or create a new one.");
     const trimmedYear = graduationYear.trim();
     let parsedGradYear: number | null | undefined;
-    if (role !== "teacher" && trimmedYear) {
+    // With "Skip for now" the year field is hidden, so it is neither validated nor overridden.
+    if (role !== "teacher" && mode !== "none" && trimmedYear) {
       if (!/^\d{4}$/.test(trimmedYear)) {
         return toast.error("Enter a 4-digit graduation year.");
       }
-      const n = Number(trimmedYear);
-      if (n < 1980 || n > 2100) {
-        return toast.error("Graduation year must be between 1980 and 2100.");
+      const checked = yearSchema.safeParse(trimmedYear);
+      if (!checked.success) {
+        return toast.error(`Graduation year must be between ${MIN_YEAR} and ${MAX_YEAR}.`);
       }
-      parsedGradYear = n;
-    } else if (role !== "teacher") {
+      parsedGradYear = checked.data;
+    } else if (role !== "teacher" && mode !== "none") {
       parsedGradYear = null;
     }
     start(async () => {
@@ -276,7 +283,7 @@ function ApproveDialog({ row, onClose }: { row: RegistrationRow; onClose: () => 
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-1.5">
             <Label>Role</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as MemberRole)}>
+            <Select value={role} onValueChange={(v) => changeRole(v as MemberRole)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>

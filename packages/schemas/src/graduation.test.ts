@@ -6,6 +6,7 @@ import {
   DEFAULT_PROGRAM_YEARS,
   deriveGraduationYearFromSignUp,
   expectedGraduationFromBatch,
+  FINAL_SEMESTERS,
   getDhakaYear,
   getExtensionPauseDeadline,
   graduationExtendInput,
@@ -16,6 +17,7 @@ import {
   MAX_EXTENSION_YEARS,
   parseStudentIdAdmissionYear,
   shouldAutoTransitionStudent,
+  signUpInput,
   validateExtensionTargetYear,
 } from "./index";
 
@@ -60,6 +62,26 @@ describe("graduation collection & schemas", () => {
       declarationConfirmed: true,
     });
     expect(badSemester.success).toBe(false);
+
+    expect(FINAL_SEMESTERS).toContain("Fall");
+    expect(
+      graduationUpgradeInput.safeParse({
+        finalSemester: "Fall 2026",
+        thesisTitle: "Grid-Tied PV Inverter MPPT Control",
+        supervisorName: "Dr. Mahbubur Rahman",
+        declarationConfirmed: true,
+      }).success,
+    ).toBe(true);
+
+    // signUpInput strips client-supplied requestedGraduationYear so a direct POST cannot spoof it.
+    const parsedSignUp = signUpInput.parse({
+      displayName: "Test Student",
+      requestedRole: "student",
+      requestedStudentId: "C221022",
+      requestedBatch: "2022",
+      requestedGraduationYear: 2099,
+    });
+    expect("requestedGraduationYear" in parsedSignUp).toBe(false);
   });
 
   it("validates extend input and rejects mass-assigned fields", () => {
@@ -281,6 +303,21 @@ describe("canSubmitGraduationRequest & validateExtensionTargetYear", () => {
         nov2026,
       ).allowed,
     ).toBe(true);
+
+    // Sticky rejectedExtensionYear blocks re-submitting an extension even after a later rejected upgrade.
+    expect(
+      canSubmitGraduationRequest(
+        senior,
+        {
+          kind: "upgrade",
+          status: "rejected",
+          currentGraduationYear: 2026,
+          rejectedExtensionYear: 2026,
+        },
+        "extend",
+        nov2026,
+      ).allowed,
+    ).toBe(false);
 
     // Rejected upgrade allows re-submitting upgrade with corrected details
     expect(

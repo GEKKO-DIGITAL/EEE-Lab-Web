@@ -11,6 +11,7 @@ import { PortalPageHeader } from "@/components/shared/portal-page";
 import { Button } from "@/components/ui/button";
 import { GraduationBanner } from "@/features/graduation/components/graduation-banner";
 import { getGraduationRequest } from "@/features/graduation/graduation.repo";
+import { toGraduationRequestSummary } from "@/features/graduation/presenters";
 import { ProfileForm } from "@/features/people/components/profile-form";
 import { getPersonById, getPrivateContact, toMember } from "@/features/people/people.repo";
 import { requireMember } from "@/lib/auth/guards";
@@ -102,20 +103,7 @@ export default async function ProfilePage() {
         <GraduationBanner
           graduationYear={person.graduationYear}
           currentYear={currentYear}
-          request={
-            graduationRequest
-              ? {
-                  kind: graduationRequest.kind,
-                  status: graduationRequest.status,
-                  currentGraduationYear: graduationRequest.currentGraduationYear,
-                  finalSemester: graduationRequest.finalSemester,
-                  thesisTitle: graduationRequest.thesisTitle,
-                  requestedGraduationYear: graduationRequest.requestedGraduationYear,
-                  reviewNote: graduationRequest.reviewNote,
-                  createdAt: graduationRequest.createdAt,
-                }
-              : null
-          }
+          request={toGraduationRequestSummary(graduationRequest)}
         />
       ) : null}
       <ProfileForm person={me} contact={contact} />

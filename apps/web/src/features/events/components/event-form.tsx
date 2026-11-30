@@ -90,6 +90,7 @@ export function EventForm({
     mediaId: undefined,
     previewUrl: initialCoverUrl ?? null,
   });
+  const [coverError, setCoverError] = useState<string | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -112,6 +113,7 @@ export function EventForm({
 
   function submit(status: "draft" | "published") {
     return form.handleSubmit((v) => {
+      setCoverError(null);
       start(async () => {
         const res = await saveEventAction({
           id: event?.id ?? null,
@@ -140,6 +142,7 @@ export function EventForm({
           router.refresh();
         } else {
           applyFieldErrors(form, res.error.fieldErrors);
+          if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
           toast.error(res.error.title, { description: res.error.description });
         }
       });
@@ -245,7 +248,11 @@ export function EventForm({
           <ImageUploadField
             kind="event-cover"
             value={cover}
-            onChange={setCover}
+            onChange={(next) => {
+              setCoverError(null);
+              setCover(next);
+            }}
+            error={coverError}
             disabled={pending}
             alt="Event cover preview"
           />

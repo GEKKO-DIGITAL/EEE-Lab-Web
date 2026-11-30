@@ -43,7 +43,9 @@ export const personRef = z.object({
 });
 export type PersonRef = z.infer<typeof personRef>;
 
-export const yearSchema = z.coerce.number().int().min(1950).max(2100);
+export const MIN_YEAR = 1950;
+export const MAX_YEAR = 2100;
+export const yearSchema = z.coerce.number().int().min(MIN_YEAR).max(MAX_YEAR);
 
 export const linksSchema = z
   .object({

@@ -20,7 +20,8 @@ export type CommittedMedia = {
 /**
  * Verify an uploaded mediaId belongs to the expected kind, is uncommitted
  * (single-use, preventing cross-record reference hijacking), and belongs to the
- * uploader (or staff with override permission), then mark it committed.
+ * uploader (or staff with override permission), then atomically mark it committed
+ * using GCS `ifMetagenerationMatch` (and an equivalent guard in memory mode).
  */
 export async function claimUploadedMedia(opts: {
   kind: MediaKind;
@@ -48,54 +49,112 @@ export async function claimUploadedMedia(opts: {
   if (!opts.canOverrideOwner && meta.metadata.uploadedBy !== opts.actor.uid) {
     throw new AppError("forbidden", "Uploaded image belongs to another user");
   }
-  await setObjectMeta(path, { committed: "true" });
+  const claimed = await setObjectMeta(
+    path,
+    { committed: "true" },
+    { ifMetagenerationMatch: meta.metageneration, baseMetadata: meta.metadata },
+  );
+  if (!claimed) {
+    throw new AppError("validation", "Uploaded image already committed", {
+      fieldErrors: { cover: "That uploaded image is already in use. Please upload a new one." },
+    });
+  }
   const width = Math.max(1, Number(meta.metadata.width) || 1600);
   const height = Math.max(1, Number(meta.metadata.height) || 1067);
   return { path, width, height };
 }
 
 /**
+ * Best-effort rollback of a newly claimed object when the subsequent DB write fails.
+ * Restores `committed: "false"` so the user can retry saving and orphan cleanup can
+ * reclaim the file if they abandon the form.
+ */
+export async function releaseUploadedMedia(path: string | null | undefined) {
+  if (!path || !parseMediaPath(path)) return;
+  try {
+    await setObjectMeta(path, { committed: "false" });
+  } catch (e) {
+    console.error("[media] could not release uncommitted media flag", path, e);
+  }
+}
+
+/**
+ * Atomically claim an uploaded media object, execute `writeFn`, and roll back the
+ * `committed` flag if `writeFn` throws so failed saves never orphan uploads or block retries.
+ */
+export async function withUploadedMedia<T>(
+  opts: {
+    kind: MediaKind;
+    mediaId: string;
+    actor: Pick<User, "uid">;
+    canOverrideOwner?: boolean;
+  },
+  writeFn: (media: CommittedMedia) => Promise<T>,
+): Promise<T> {
+  const claimed = await claimUploadedMedia(opts);
+  try {
+    return await writeFn(claimed);
+  } catch (err) {
+    await releaseUploadedMedia(claimed.path);
+    throw err;
+  }
+}
+
+export type CoverChange = "unchanged" | "changed" | "removed";
+
+/**
  * Resolve the next `coverPath` for a content save action:
  * - `mediaId === undefined`: keep `previousPath` untouched.
- * - `mediaId === null`: clear the cover and return `previousToDelete` for post-write cleanup.
- * - `mediaId` string: claim the new upload and return `previousToDelete` for post-write cleanup.
- *
- * Callers MUST invoke `dropMediaObject(previousToDelete)` only AFTER the DB write succeeds
- * so a failed write never orphans a live document's previous cover.
+ * - `mediaId === null`: clear the cover and delete `previousPath` after `writeFn` succeeds.
+ * - `mediaId` string: atomically claim the new upload, run `writeFn`, undo the claim if
+ *   `writeFn` throws, and delete `previousPath` only after `writeFn` succeeds.
  */
-export async function resolveCoverUpdate(opts: {
-  kind: Exclude<MediaKind, "gallery-photo">;
-  mediaId: string | null | undefined;
-  previousPath: string | null | undefined;
-  actor: Pick<User, "uid">;
-  canOverrideOwner?: boolean;
-}): Promise<{
-  coverPath: string | null;
-  change: "unchanged" | "changed" | "removed";
-  previousToDelete: string | null;
-}> {
+export async function withCoverUpdate<T>(
+  opts: {
+    kind: Exclude<MediaKind, "gallery-photo">;
+    mediaId: string | null | undefined;
+    previousPath: string | null | undefined;
+    actor: Pick<User, "uid">;
+    canOverrideOwner?: boolean;
+  },
+  writeFn: (resolved: { coverPath: string | null; change: CoverChange }) => Promise<T>,
+): Promise<{ coverPath: string | null; change: CoverChange; result: T }> {
   const previous = opts.previousPath ?? null;
+  let coverPath: string | null;
+  let change: CoverChange;
+  let previousToDelete: string | null = null;
+  let newlyClaimedPath: string | null = null;
+
   if (opts.mediaId === undefined) {
-    return { coverPath: previous, change: "unchanged", previousToDelete: null };
+    coverPath = previous;
+    change = "unchanged";
+  } else if (opts.mediaId === null) {
+    coverPath = null;
+    change = previous ? "removed" : "unchanged";
+    previousToDelete = previous;
+  } else {
+    const claimed = await claimUploadedMedia({
+      kind: opts.kind,
+      mediaId: opts.mediaId,
+      actor: opts.actor,
+      canOverrideOwner: opts.canOverrideOwner,
+    });
+    coverPath = claimed.path;
+    change = "changed";
+    newlyClaimedPath = claimed.path;
+    previousToDelete = previous && previous !== claimed.path ? previous : null;
   }
-  if (opts.mediaId === null) {
-    return {
-      coverPath: null,
-      change: previous ? "removed" : "unchanged",
-      previousToDelete: previous,
-    };
+
+  let result: T;
+  try {
+    result = await writeFn({ coverPath, change });
+  } catch (err) {
+    if (newlyClaimedPath) await releaseUploadedMedia(newlyClaimedPath);
+    throw err;
   }
-  const claimed = await claimUploadedMedia({
-    kind: opts.kind,
-    mediaId: opts.mediaId,
-    actor: opts.actor,
-    canOverrideOwner: opts.canOverrideOwner,
-  });
-  return {
-    coverPath: claimed.path,
-    change: "changed",
-    previousToDelete: previous && previous !== claimed.path ? previous : null,
-  };
+
+  await dropMediaObject(previousToDelete);
+  return { coverPath, change, result };
 }
 
 /** Best-effort delete for objects under `media/`; ignores legacy external fixture URLs. */

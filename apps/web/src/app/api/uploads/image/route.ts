@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { NextResponse, type NextRequest } from "next/server";
 
-import { can, type Permission } from "@eee/rbac";
+import { can, decideRoute, type Permission } from "@eee/rbac";
 import {
   MEDIA_INTAKE_MAX_BYTES,
   MEDIA_LIMITS,
@@ -11,9 +11,9 @@ import {
   type MediaUploadResult,
 } from "@eee/schemas";
 
+import { errorResponse } from "@/lib/api/error-response";
 import { getCurrentUser } from "@/lib/auth/session";
-import { fail, toFailure } from "@/lib/errors/action-result";
-import { AppError } from "@/lib/errors/app-error";
+import { fail } from "@/lib/errors/action-result";
 import { processImage } from "@/lib/media/process-image";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { assertSameOrigin, readBoundedFormData } from "@/lib/security/upload-guard";
@@ -36,13 +36,16 @@ const KIND_PERMISSION: Record<MediaKind, Permission> = {
  */
 export async function POST(req: NextRequest) {
   try {
-    assertSameOrigin(req);
-
     const user = await getCurrentUser();
     if (!user) return NextResponse.json(fail("unauthenticated"), { status: 401 });
+    assertSameOrigin(req);
     if (user.status === "suspended") return NextResponse.json(fail("suspended"), { status: 403 });
-    if (user.role === "pending" || user.status !== "active") {
+    const decision = decideRoute(req.nextUrl.pathname, user.role);
+    if (decision === "pending" || user.status !== "active") {
       return NextResponse.json(fail("pending-approval"), { status: 403 });
+    }
+    if (decision !== "allow") {
+      return NextResponse.json(fail("forbidden"), { status: 403 });
     }
 
     // Validate query strictly so unknown params cannot slip through.
@@ -98,14 +101,6 @@ export async function POST(req: NextRequest) {
     };
     return NextResponse.json({ ok: true, data });
   } catch (e) {
-    const failure = toFailure("media.upload", e);
-    const status = failure.ok
-      ? 200
-      : AppError.is(e)
-        ? e.status
-        : failure.error.code === "validation"
-          ? 422
-          : 500;
-    return NextResponse.json(failure, { status });
+    return errorResponse("media.upload", e);
   }
 }

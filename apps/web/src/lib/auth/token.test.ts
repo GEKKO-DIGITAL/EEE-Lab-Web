@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { needsRevalidation, REVALIDATE_AFTER_SECONDS, signSession, verifySession, type SessionClaims } from "./token";
+import {
+  needsRevalidation,
+  REVALIDATE_AFTER_SECONDS,
+  signSession,
+  verifySession,
+  type SessionClaims,
+} from "./token";
 
 const SECRET = "unit-test-secret-unit-test-secret-unit-test";
 const claims: SessionClaims = {
@@ -36,6 +42,8 @@ describe("session token", () => {
   it("flags stale claims for revalidation", () => {
     const now = 1_000_000;
     expect(needsRevalidation({ ...claims, rv: now - 10 }, now)).toBe(false);
-    expect(needsRevalidation({ ...claims, rv: now - REVALIDATE_AFTER_SECONDS - 1 }, now)).toBe(true);
+    expect(needsRevalidation({ ...claims, rv: now - REVALIDATE_AFTER_SECONDS - 1 }, now)).toBe(
+      true,
+    );
   });
 });

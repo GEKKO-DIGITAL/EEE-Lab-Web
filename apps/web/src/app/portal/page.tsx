@@ -19,6 +19,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { listEvents, listMyRegistrations } from "@/features/events/events.repo";
 import { GraduationBanner } from "@/features/graduation/components/graduation-banner";
 import { getGraduationRequest } from "@/features/graduation/graduation.repo";
+import { toGraduationRequestSummary } from "@/features/graduation/presenters";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
 import { listOpportunities } from "@/features/opportunities/opportunities.repo";
 import { getPersonById, toPublic } from "@/features/people/people.repo";
@@ -89,20 +90,7 @@ export default async function PortalDashboard() {
         <GraduationBanner
           graduationYear={person.graduationYear}
           currentYear={currentYear}
-          request={
-            graduationRequest
-              ? {
-                  kind: graduationRequest.kind,
-                  status: graduationRequest.status,
-                  currentGraduationYear: graduationRequest.currentGraduationYear,
-                  finalSemester: graduationRequest.finalSemester,
-                  thesisTitle: graduationRequest.thesisTitle,
-                  requestedGraduationYear: graduationRequest.requestedGraduationYear,
-                  reviewNote: graduationRequest.reviewNote,
-                  createdAt: graduationRequest.createdAt,
-                }
-              : null
-          }
+          request={toGraduationRequestSummary(graduationRequest)}
         />
       ) : null}
 

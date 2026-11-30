@@ -1,5 +1,6 @@
 export * from "./common";
 export * from "./graduation";
+export * from "./graduation-runner";
 export * from "./media";
 export * from "./pagination";
 export * from "./user";

@@ -179,12 +179,99 @@ describe("runGraduatedStudentsTransition", () => {
       pausedExtensions: 1,
       closedRequests: 1, // 005 pending upgrade auto-closed
       skippedAuthSync: 1, // u-006 Auth error isolated without aborting batch
+      retriedAuthSync: 0,
+      droppedAuthSync: 0,
     });
 
     expect(applied.map((u) => u.personId)).toEqual(["001", "002", "003", "005", "006"]);
     expect(applied.find((u) => u.personId === "003")?.promoteUserUid).toBeNull();
     expect(applied.find((u) => u.personId === "005")?.closePendingRequest).not.toBeNull();
     expect(syncedUids).toEqual(["u-001", "u-005"]);
+  });
+
+  it("retries previously failed Auth claim syncs on the next cron run and clears the retry flag", async () => {
+    const cleared: string[] = [];
+    const synced: string[] = [];
+    const deps: GraduationTransitionDeps = {
+      fetchPendingAuthSyncUsers: vi.fn(async () => ({
+        users: [
+          {
+            uid: "u-retry-1",
+            tenantId: "eee",
+            status: "active" as const,
+            role: "alumni" as const,
+            personId: "p-retry-1",
+          },
+        ],
+        nextCursor: null,
+        hasMore: false,
+      })),
+      clearAuthSyncPending: vi.fn(async (uid) => {
+        cleared.push(uid);
+      }),
+      fetchOverduePage: vi.fn(async () => ({ people: [], nextCursor: null, hasMore: false })),
+      fetchRequests: vi.fn(async () => new Map()),
+      fetchUsers: vi.fn(async () => new Map()),
+      applyTransitions: vi.fn(async () => undefined),
+      syncAuthForAlumni: vi.fn(async ({ uid }) => {
+        synced.push(uid);
+      }),
+    };
+
+    const summary = await runGraduatedStudentsTransition(deps, new Date(NOW_ISO));
+    expect(summary.retriedAuthSync).toBe(1);
+    expect(summary.skippedAuthSync).toBe(0);
+    expect(synced).toEqual(["u-retry-1"]);
+    expect(cleared).toEqual(["u-retry-1"]);
+  });
+
+  it("pages through the whole retry queue so permanently failing users cannot starve the rest", async () => {
+    const mkPending = (uid: string, role: User["role"] = "alumni", personId = `p-${uid}`) => ({
+      uid,
+      tenantId: "eee",
+      status: "active" as const,
+      role,
+      personId: role === "alumni" || personId ? personId : null,
+    });
+    const pages = [
+      [mkPending("u-fail"), mkPending("u-gone")],
+      [mkPending("u-ok"), mkPending("u-teacher", "teacher"), mkPending("u-nolink", "alumni", "")],
+    ];
+    const cleared: string[] = [];
+    const synced: string[] = [];
+    const deps: GraduationTransitionDeps = {
+      fetchPendingAuthSyncUsers: vi.fn(async (_limit, cursor) => {
+        const idx = typeof cursor === "number" ? cursor : 0;
+        return {
+          users: pages[idx] ?? [],
+          nextCursor: idx + 1,
+          hasMore: idx + 1 < pages.length,
+        };
+      }),
+      clearAuthSyncPending: vi.fn(async (uid) => {
+        cleared.push(uid);
+      }),
+      fetchOverduePage: vi.fn(async () => ({ people: [], nextCursor: null, hasMore: false })),
+      fetchRequests: vi.fn(async () => new Map()),
+      fetchUsers: vi.fn(async () => new Map()),
+      applyTransitions: vi.fn(async () => undefined),
+      syncAuthForAlumni: vi.fn(async ({ uid }) => {
+        if (uid === "u-fail") throw new Error("auth/internal-error");
+        if (uid === "u-gone")
+          throw Object.assign(new Error("gone"), { code: "auth/user-not-found" });
+        synced.push(uid);
+      }),
+    };
+
+    const summary = await runGraduatedStudentsTransition(deps, new Date(NOW_ISO));
+
+    expect(synced).toEqual(["u-ok"]);
+    // transient failure keeps its flag; vanished account, role-changed and unlinked users are dropped
+    expect(cleared.sort()).toEqual(["u-gone", "u-nolink", "u-ok", "u-teacher"]);
+    expect(summary.retriedAuthSync).toBe(1);
+    expect(summary.skippedAuthSync).toBe(1);
+    expect(summary.droppedAuthSync).toBe(3);
+    expect(deps.fetchPendingAuthSyncUsers).toHaveBeenCalledTimes(2);
   });
 
   it("auto-transitions a paused extension student once the fixed 60-day deadline passes", async () => {
@@ -195,9 +282,7 @@ describe("runGraduatedStudentsTransition", () => {
         nextCursor: null,
         hasMore: false,
       })),
-      fetchRequests: vi.fn(
-        async () => new Map([["004", mkRequest("004", "extend", "pending")]]),
-      ),
+      fetchRequests: vi.fn(async () => new Map([["004", mkRequest("004", "extend", "pending")]])),
       fetchUsers: vi.fn(async () => new Map([["u-004", mkUser("u-004", "student", "004")]])),
       applyTransitions: vi.fn(async () => undefined),
       syncAuthForAlumni: vi.fn(async () => undefined),
