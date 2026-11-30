@@ -1,9 +1,15 @@
 import { redirect } from "next/navigation";
 
-import { toViewerChip } from "@eee/schemas";
+import { isNotificationRole, toViewerChip } from "@eee/schemas";
 
 import { PortalSidebar, type PortalBadges } from "@/components/layout/portal-sidebar";
 import { PortalTopbar } from "@/components/layout/portal-topbar";
+import { NotificationsProvider } from "@/features/notifications/client/notifications-provider";
+import {
+  getInitialNotifications,
+  getNotificationState,
+} from "@/features/notifications/notifications.repo";
+import { resolveUserBroadcastRooms } from "@/features/notifications/rooms";
 import { getPortalBadges } from "@/features/portal/badges";
 import { getCurrentUser, toSessionUser } from "@/lib/auth/session";
 
@@ -28,7 +34,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   const badges: PortalBadges = await getPortalBadges(viewer);
 
-  return (
+  const shell = (
     <div className="flex min-h-dvh">
       <aside className="bg-sidebar sticky top-0 hidden h-dvh w-64 shrink-0 border-r lg:block">
         <PortalSidebar role={viewer.role} badges={badges} />
@@ -41,4 +47,17 @@ export default async function PortalLayout({ children }: { children: React.React
       </div>
     </div>
   );
+
+  // Strictly Student, Alumni, and Teacher hydrate notifications and connect to Socket.IO.
+  if (isNotificationRole(currentUser.role) && currentUser.status === "active") {
+    const state = await getNotificationState(currentUser);
+    const rooms = await resolveUserBroadcastRooms(
+      { ...currentUser, role: currentUser.role },
+      state,
+    );
+    const initialNotifications = await getInitialNotifications(currentUser, rooms, state);
+    return <NotificationsProvider initial={initialNotifications}>{shell}</NotificationsProvider>;
+  }
+
+  return shell;
 }

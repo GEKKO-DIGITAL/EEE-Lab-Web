@@ -19,6 +19,7 @@ import {
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { getUserByUid } from "@/features/auth/users.repo";
+import { emitDirectNotification } from "@/features/notifications/emit";
 import { getPersonById } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
@@ -26,6 +27,7 @@ import { requirePermission, requireRole, requestMeta } from "@/lib/auth/guards";
 import { getDb, inc } from "@/lib/db";
 import { safeAction } from "@/lib/errors/action-result";
 import { AppError, blocked } from "@/lib/errors/app-error";
+import { getRealtimeBus } from "@/lib/realtime/hub";
 import { assertRateLimit } from "@/lib/security/rate-limit";
 
 import { getGraduationRequest } from "./graduation.repo";
@@ -316,7 +318,21 @@ export async function approveGraduationRequestAction(raw: unknown) {
       const { req, person, patch, promotedUid } = committed;
       await upsertSearchDoc(personToSearchDoc({ ...person, ...patch, updatedAt: now }, now));
       // Claims sync failures leave `authClaimsSyncPending` set; the nightly job retries them.
-      if (promotedUid) await syncPromotedAlumniAuth(promotedUid);
+      if (promotedUid) {
+        await syncPromotedAlumniAuth(promotedUid);
+        await emitDirectNotification({
+          recipientUid: promotedUid,
+          excludeUid: actor.uid,
+          type: "graduation.upgrade_approved",
+          category: "graduation",
+          title: "Welcome to EEE Alumni",
+          body: "Your early Alumni upgrade request was approved. Refresh your session to access Alumni features.",
+          href: "/portal/profile",
+          actorName: actor.displayName,
+          dedupeKey: `graduation:approve-upgrade:${person.id}:${now}`,
+        });
+        getRealtimeBus().notifyRoleChanged(promotedUid, "alumni");
+      }
       await recountPublicStatsIfMemory();
       await writeAudit({
         actor,
@@ -344,6 +360,19 @@ export async function approveGraduationRequestAction(raw: unknown) {
       diff: { from: person.graduationYear, to: targetYear },
       ...(await requestMeta()),
     });
+    if (person.userUid) {
+      await emitDirectNotification({
+        recipientUid: person.userUid,
+        excludeUid: actor.uid,
+        type: "graduation.extend_approved",
+        category: "graduation",
+        title: "Graduation extension approved",
+        body: `Your expected graduation year has been updated to ${targetYear}.`,
+        href: "/portal/profile",
+        actorName: actor.displayName,
+        dedupeKey: `graduation:approve-extend:${person.id}:${now}`,
+      });
+    }
     revalidateGraduationViews(person.slug);
     return { kind: "extend" as const, personId: person.id, graduationYear: targetYear };
   });
@@ -387,6 +416,22 @@ export async function rejectGraduationRequestAction(raw: unknown) {
       targetLabel: req.personName,
       diff: { kind: req.kind, reviewNote },
       ...(await requestMeta()),
+    });
+    await emitDirectNotification({
+      recipientUid: req.userUid,
+      excludeUid: actor.uid,
+      type: "graduation.request_rejected",
+      category: "graduation",
+      title:
+        req.kind === "upgrade"
+          ? "Alumni upgrade request declined"
+          : "Graduation extension declined",
+      body: reviewNote
+        ? `Review note: ${reviewNote}`
+        : "Your graduation request was not approved. Check your profile for details.",
+      href: "/portal/profile",
+      actorName: actor.displayName,
+      dedupeKey: `graduation:reject:${req.personId}:${now}`,
     });
     revalidateGraduationViews(req.personSlug);
     return { personId: req.personId };

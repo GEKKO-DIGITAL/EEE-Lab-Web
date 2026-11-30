@@ -22,6 +22,7 @@ describe("functions entry", () => {
         "onProjectWritten",
         "onResearchAreaWritten",
         "purgeAuditLogsDaily",
+        "purgeNotificationsDaily",
         "recomputeStatsHourly",
         "repairSearchIndexDaily",
         "transitionGraduatedStudentsDaily",

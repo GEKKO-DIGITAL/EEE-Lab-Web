@@ -6,6 +6,7 @@ import { app, commitInChunks, db } from "./lib/admin";
 import { writeSystemAudit } from "./lib/audit";
 import { createFirestoreGraduationDeps, runGraduatedStudentsTransition } from "./lib/graduation";
 import { runOrphanMediaCleanup } from "./lib/media-cleanup";
+import { purgeExpiredNotifications } from "./lib/notifications";
 import { SEARCH_SOURCES, syncSearchDoc } from "./lib/search-sync";
 import { computeStats, readStats, writeStats } from "./lib/stats";
 
@@ -99,6 +100,19 @@ export const purgeAuditLogsDaily = onSchedule(
       20_000,
     );
     logger.info("[audit] retention purge", { removed });
+  },
+);
+
+/**
+ * Notification retention (90 days). Purges expired direct and broadcast
+ * notification documents in bounded batches.
+ */
+export const purgeNotificationsDaily = onSchedule(
+  { schedule: "every day 03:45", timeZone: "Asia/Dhaka" },
+  async () => {
+    const now = new Date().toISOString();
+    const { removedDirect, removedBroadcast } = await purgeExpiredNotifications(now);
+    logger.info("[notifications] retention purge", { removedDirect, removedBroadcast });
   },
 );
 

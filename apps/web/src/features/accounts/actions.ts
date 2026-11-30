@@ -4,12 +4,13 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { assignableRoles, can, outranks, ROLE_LABEL, type Role } from "@eee/rbac";
-import { getDhakaYear } from "@eee/schemas";
+import { getDhakaYear, isNotificationRole } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { revokeAllSessions, syncClaims } from "@/features/auth/service";
 import { getUserByUid, updateUser } from "@/features/auth/users.repo";
 import { syncLinkedPersonForUserRole } from "@/features/graduation/transition";
+import { emitDirectNotification } from "@/features/notifications/emit";
 import {
   getPersonById,
   linkPersonToUser,
@@ -19,6 +20,7 @@ import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.rep
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
+import { getRealtimeBus } from "@/lib/realtime/hub";
 
 const uid = z.string().min(1).max(128);
 
@@ -72,7 +74,21 @@ export async function changeRoleAction(raw: unknown) {
     });
     const updated = (await getUserByUid(user.uid))!;
     await syncClaims(updated);
-    await revokeAllSessions(user.uid); // force re-login so the new role takes effect everywhere
+    await revokeAllSessions(user.uid, { skipSocketRevoke: true }); // force re-login so the new role takes effect everywhere
+    if (isNotificationRole(role)) {
+      await emitDirectNotification({
+        recipientUid: user.uid,
+        excludeUid: actor.uid,
+        type: "account.role_changed",
+        category: "account",
+        title: "Account role updated",
+        body: `Your portal role has been updated to ${ROLE_LABEL[role]}.`,
+        href: "/portal",
+        actorName: actor.displayName,
+        dedupeKey: `account:role:${user.uid}:${role}:${now}`,
+      });
+    }
+    getRealtimeBus().notifyRoleChanged(user.uid, role);
     const syncedPerson = await syncLinkedPersonForUserRole(updated, role, now);
     if (syncedPerson) {
       await recountPublicStatsIfMemory();
@@ -109,7 +125,10 @@ export async function setAccountStatusAction(raw: unknown) {
     await updateUser(user.uid, { status: input.status, note: input.reason?.trim() || user.note });
     const updated = (await getUserByUid(user.uid))!;
     await syncClaims(updated);
-    if (input.status === "suspended") await revokeAllSessions(user.uid);
+    if (input.status === "suspended") {
+      await revokeAllSessions(user.uid, { skipSocketRevoke: true });
+      getRealtimeBus().revokeUserSockets(user.uid, "suspended");
+    }
     await writeAudit({
       actor,
       action: input.status === "suspended" ? "account.suspend" : "account.reinstate",

@@ -12,6 +12,7 @@ import {
 import { logger } from "firebase-functions";
 
 import { app, db, docOf, FieldValue } from "./admin";
+import { emitAutoTransitionNotifications } from "./notifications";
 
 export {
   runGraduatedStudentsTransition,
@@ -130,6 +131,18 @@ export function createFirestoreGraduationDeps(): GraduationTransitionDeps {
           }
         }
         await batch.commit();
+
+        const notifyTargets = updates
+          .slice(i, i + CHUNK)
+          .filter((u): u is typeof u & { promoteUserUid: string } => Boolean(u.promoteUserUid))
+          .map((u) => ({
+            uid: u.promoteUserUid,
+            personId: u.personId,
+            graduationYear: u.person.graduationYear,
+          }));
+        if (notifyTargets.length > 0) {
+          await emitAutoTransitionNotifications(notifyTargets, nowIso);
+        }
       }
     },
 

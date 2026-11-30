@@ -35,6 +35,7 @@ export {
   recomputeStatsHourly,
   cleanupInvitesDaily,
   purgeAuditLogsDaily,
+  purgeNotificationsDaily,
   repairSearchIndexDaily,
   cleanupOrphanMediaDaily,
   transitionGraduatedStudentsDaily,

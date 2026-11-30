@@ -3,7 +3,7 @@ import "server-only";
 import { headers } from "next/headers";
 
 import { atLeast, can, type Permission, type Role } from "@eee/rbac";
-import type { User } from "@eee/schemas";
+import { isNotificationRole, type NotificationRole, type User } from "@eee/schemas";
 
 import { AppError } from "@/lib/errors/app-error";
 
@@ -22,6 +22,13 @@ export async function requireMember(): Promise<User> {
   const user = await requireUser();
   if (user.role === "pending" || user.status !== "active") throw new AppError("pending-approval");
   return user;
+}
+
+/** Strictly Student, Alumni, or Teacher — Admin/Staff roles are excluded from notifications. */
+export async function requireNotificationUser(): Promise<User & { role: NotificationRole }> {
+  const user = await requireMember();
+  if (!isNotificationRole(user.role)) throw new AppError("forbidden");
+  return user as User & { role: NotificationRole };
 }
 
 export async function requireRole(min: Role): Promise<User> {

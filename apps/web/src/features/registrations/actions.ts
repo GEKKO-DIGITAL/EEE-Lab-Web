@@ -18,6 +18,7 @@ import {
 import { writeAudit } from "@/features/audit/audit.repo";
 import { revokeAllSessions, syncClaims } from "@/features/auth/service";
 import { getUserByUid } from "@/features/auth/users.repo";
+import { emitDirectNotification } from "@/features/notifications/emit";
 import { getPersonById, getPersonByStudentId } from "@/features/people/people.repo";
 import { dropProofFile } from "@/features/registrations/proof";
 import { upsertSearchDoc } from "@/features/search/search.repo";
@@ -234,6 +235,17 @@ export async function approveRegistrationAction(raw: unknown) {
     }
     const updated = (await getUserByUid(user.uid))!;
     await syncClaims(updated);
+    await emitDirectNotification({
+      recipientUid: updated.uid,
+      excludeUid: actor.uid,
+      type: "account.approved",
+      category: "account",
+      title: "Registration approved",
+      body: `Welcome to the EEE portal! Your account is now active as ${input.role}.`,
+      href: "/portal",
+      actorName: actor.displayName,
+      dedupeKey: `registration:approve:${updated.uid}`,
+    });
     await writeAudit({
       actor,
       action: "registration.approve",

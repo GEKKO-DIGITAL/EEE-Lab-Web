@@ -83,6 +83,23 @@ describe("route policy", () => {
     expect(decideRoute("/portal/admin/system", "masteradmin")).toBe("allow");
     expect(decideRoute("/portal/admin/system/export", "superadmin")).toBe("forbidden");
     expect(decideRoute("/portal/admin/system/export", "masteradmin")).toBe("allow");
+    // Notifications are strictly for Student, Alumni, and Teacher (not Admin/Staff).
+    expect(decideRoute("/portal/notifications", null)).toBe("sign-in");
+    expect(decideRoute("/portal/notifications", "pending")).toBe("pending");
+    expect(decideRoute("/portal/notifications", "student")).toBe("allow");
+    expect(decideRoute("/portal/notifications", "alumni")).toBe("allow");
+    expect(decideRoute("/portal/notifications", "teacher")).toBe("allow");
+    expect(decideRoute("/portal/notifications", "admin")).toBe("forbidden");
+    expect(decideRoute("/portal/notifications", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/portal/notifications", "masteradmin")).toBe("forbidden");
+    expect(decideRoute("/api/portal/notifications", null)).toBe("sign-in");
+    expect(decideRoute("/api/portal/notifications", "pending")).toBe("pending");
+    expect(decideRoute("/api/portal/notifications", "student")).toBe("allow");
+    expect(decideRoute("/api/portal/notifications", "alumni")).toBe("allow");
+    expect(decideRoute("/api/portal/notifications", "teacher")).toBe("allow");
+    expect(decideRoute("/api/portal/notifications", "admin")).toBe("forbidden");
+    expect(decideRoute("/api/portal/notifications", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/api/portal/notifications", "masteradmin")).toBe("forbidden");
   });
 
   it("routes users home by role", () => {

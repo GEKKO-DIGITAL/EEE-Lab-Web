@@ -1,4 +1,4 @@
-import type { Permission, Role } from "@eee/rbac";
+import { atLeast, can, type Permission, type Role } from "@eee/rbac";
 
 export type NavItem = {
   label: string;
@@ -101,6 +101,8 @@ export type PortalNavItem = {
   icon: string;
   /** Shown only when the role holds this permission (if set). */
   permission?: Permission;
+  /** Explicit role allow-list (e.g. Student/Alumni/Teacher only, excluding Admin). */
+  roles?: Role[];
   /** Exact-match highlighting (for index routes). */
   exact?: boolean;
   badgeKey?: "pendingRegistrations" | "pendingGraduations" | "unreadMessages" | "reviewQueue";
@@ -131,6 +133,12 @@ export const PORTAL_NAV: PortalNavGroup[] = [
   {
     heading: "Activity",
     items: [
+      {
+        label: "Notifications",
+        href: "/portal/notifications",
+        icon: "bell",
+        roles: ["student", "alumni", "teacher"],
+      },
       { label: "Events", href: "/portal/events", icon: "calendar", permission: "events:register" },
       {
         label: "News & notices",
@@ -286,3 +294,15 @@ export const PORTAL_NAV: PortalNavGroup[] = [
     ],
   },
 ];
+
+/** Filters PORTAL_NAV for a role: hides groups below minRole and items without permission or role match. */
+export function visibleNav(role: Role): PortalNavGroup[] {
+  return PORTAL_NAV.map((g) => ({
+    ...g,
+    items: g.items.filter(
+      (i) =>
+        (i.roles ? i.roles.includes(role) : true) &&
+        (i.permission ? can(role, i.permission) : true),
+    ),
+  })).filter((g) => g.items.length > 0 && (g.minRole ? atLeast(role, g.minRole) : true));
+}

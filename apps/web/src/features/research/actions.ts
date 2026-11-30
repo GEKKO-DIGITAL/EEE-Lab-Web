@@ -7,6 +7,7 @@ import { researchAreaToSearchDoc } from "@eee/search";
 import { researchAreaInput, type ResearchArea } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { emitDirectToPeople } from "@/features/notifications/emit";
 import { getPersonById } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS } from "@/features/site/site.repo";
@@ -85,6 +86,19 @@ export async function saveResearchAreaAction(raw: unknown) {
       ...(coverChange !== "unchanged" ? { diff: { cover: coverChange } } : {}),
       ...(await requestMeta()),
     });
+    if (head && head.id !== existing?.headPersonId) {
+      await emitDirectToPeople({
+        personIds: [head.id],
+        excludeUid: actor.uid,
+        type: "research.head_assigned",
+        category: "system",
+        title: "Research area assignment",
+        body: `You have been assigned as head of the ${area.name} research area.`,
+        href: `/research/${area.slug}`,
+        actorName: actor.displayName,
+        dedupeKey: `research:head:${area.id}:${head.id}:${now}`,
+      });
+    }
     invalidate(area.slug);
     return { id: area.id };
   });

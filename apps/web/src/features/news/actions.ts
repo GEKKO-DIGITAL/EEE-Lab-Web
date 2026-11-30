@@ -5,9 +5,10 @@ import { z } from "zod";
 
 import { can } from "@eee/rbac";
 import { newsToSearchDoc } from "@eee/search";
-import { newsInput, publishStatus, type News } from "@eee/schemas";
+import { audienceToRoleRooms, newsInput, publishStatus, type News } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { emitBroadcastNotification } from "@/features/notifications/emit";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
@@ -93,6 +94,19 @@ export async function saveNewsAction(raw: unknown) {
       ...(coverChange !== "unchanged" ? { diff: { cover: coverChange } } : {}),
       ...(await requestMeta()),
     });
+    if (input.status === "published" && (!existing || existing.status !== "published")) {
+      await emitBroadcastNotification({
+        targetRooms: audienceToRoleRooms(doc.audience),
+        excludeUid: actor.uid,
+        type: "news.published",
+        category: "news",
+        title: doc.kind === "notice" ? `Notice: ${doc.title}` : doc.title,
+        body: doc.excerpt?.trim() || "A new department update has been published.",
+        href: `/portal/news/${doc.slug}`,
+        actorName: actor.displayName,
+        dedupeKey: `news:publish:${doc.id}`,
+      });
+    }
     invalidateNews(doc.slug);
     return { id: doc.id, slug: doc.slug };
   });
@@ -126,6 +140,19 @@ export async function setNewsStatusAction(raw: unknown) {
       targetLabel: n.title,
       ...(await requestMeta()),
     });
+    if (status === "published" && n.status !== "published") {
+      await emitBroadcastNotification({
+        targetRooms: audienceToRoleRooms(next.audience),
+        excludeUid: actor.uid,
+        type: "news.published",
+        category: "news",
+        title: next.kind === "notice" ? `Notice: ${next.title}` : next.title,
+        body: next.excerpt?.trim() || "A new department update has been published.",
+        href: `/portal/news/${next.slug}`,
+        actorName: actor.displayName,
+        dedupeKey: `news:publish:${next.id}`,
+      });
+    }
     invalidateNews(n.slug);
   });
 }

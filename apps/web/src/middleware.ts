@@ -91,6 +91,16 @@ export async function middleware(req: NextRequest) {
 }
 
 function buildCsp(nonce: string) {
+  let wsOrigin = "";
+  try {
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    if (siteUrl) {
+      const u = new URL(siteUrl);
+      wsOrigin = ` ${u.protocol === "https:" ? "wss:" : "ws:"}//${u.host}`;
+    }
+  } catch {
+    wsOrigin = "";
+  }
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com https://www.google.com${IS_DEV ? " 'unsafe-eval'" : ""}`,
@@ -98,6 +108,7 @@ function buildCsp(nonce: string) {
     "img-src 'self' blob: data: https:",
     "font-src 'self' data:",
     "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google.com https://*.cloudfunctions.net wss://*.firebaseio.com" +
+      wsOrigin +
       (IS_DEV ? " http://127.0.0.1:* http://localhost:* ws://localhost:*" : ""),
     "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com",
     "object-src 'none'",
@@ -111,10 +122,8 @@ function buildCsp(nonce: string) {
 
 export const config = {
   matcher: [
-    // Everything except static assets, Next internals, and multipart upload streams.
-    // Excluding the upload routes avoids Next.js `cloneBodyStream()` buffering whole
-    // payloads into RAM; both routes enforce same-origin, live DB auth, RBAC and
-    // streaming byte limits directly (see ADR 0006).
-    "/((?!_next/static|_next/image|api/uploads/image$|api/registration/proof$|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
+    // Everything except static assets, Next internals, Socket.IO realtime path,
+    // and multipart upload streams.
+    "/((?!_next/static|_next/image|api/realtime|api/uploads/image$|api/registration/proof$|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
   ],
 };

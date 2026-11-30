@@ -35,7 +35,8 @@ Only what the product needs, taken from the GEKKO DIGITAL tech stack guide:
 
 | Area           | Choice                                                                                                                                                                |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework      | Next.js 15.5 (App Router, RSC, Server Actions, Turbopack dev), React 19, TypeScript strict                                                                            |
+| Framework      | Next.js 15.5 (App Router, RSC, Server Actions, custom Node HTTP server `apps/web/server.ts`), React 19, TypeScript strict                                             |
+| Realtime       | Socket.IO (`socket.io` / `socket.io-client`) over same-origin `/api/realtime` WebSockets for Student, Teacher, and Alumni notifications                               |
 | Monorepo       | pnpm workspaces + Turborepo                                                                                                                                           |
 | Styling / UI   | Tailwind CSS v4, shadcn/ui (Radix primitives), Lucide icons, `next-themes`, `sonner` toasts, `cmdk`                                                                   |
 | Animation      | `motion` (Framer Motion, `LazyMotion` + `m.*`) with an Astryx / Aceternity-style layer in `components/astryx`                                                         |
@@ -129,7 +130,7 @@ Root (`pnpm <script>`):
 
 | Script                                            | Description                                                                           |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `dev`                                             | Next dev server with Turbopack on :3000                                               |
+| `dev`                                             | Custom Node + Next dev server with Socket.IO on :3000 (`dev:next` for Turbopack only) |
 | `build` / `lint` / `typecheck` / `test`           | Turborepo across all workspaces                                                       |
 | `test:e2e`                                        | Playwright smoke suite (starts its own server in demo mode)                           |
 | `format` / `format:check`                         | Prettier                                                                              |
@@ -169,7 +170,7 @@ Sessions: the client signs in with Firebase Auth, posts the ID token to `/api/au
 
 ## Data model and search
 
-Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `graduationRequests`, `users`, `papers`, `events` (+ `registrations` subcollection), `news`, `researchAreas`, `projects`, `achievements`, `galleryAlbums`, `opportunities`, `messages` (contact inbox), `invites`, `auditLogs`, `searchDocs`, `settings`, `stats`.
+Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `graduationRequests`, `users`, `papers`, `events` (+ `registrations` subcollection), `news`, `researchAreas`, `projects`, `achievements`, `galleryAlbums`, `opportunities`, `messages` (contact inbox), `invites`, `auditLogs`, `searchDocs`, `settings`, `stats`, `userNotifications`, `broadcastNotifications`, `notificationState`.
 
 - `people` is the public identity (students, alumni, teachers, staff) and is decoupled from `users` (login accounts). A person may exist without an account; an account links to at most one person via `userUid`.
 - Every entity stores both `createdAt`/`updatedAt` ISO strings and a stable **human slug** (`people/<slug>`, `events/<slug>`); the UI and URLs never expose Firestore document ids or uids. Admin tables show student IDs, emails and names instead.
@@ -190,6 +191,7 @@ Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `graduationRequests`, `
 | `recomputeStatsHourly`                                                                                                                           | Schedule (hourly) | Recomputes aggregate counts and self-heals drift (audited)                                                                                             |
 | `cleanupInvitesDaily`                                                                                                                            | Schedule (daily)  | Deletes invites expired more than 30 days ago                                                                                                          |
 | `purgeAuditLogsDaily`                                                                                                                            | Schedule (daily)  | Deletes audit entries past their 365-day `expiresAt`                                                                                                   |
+| `purgeNotificationsDaily`                                                                                                                        | Schedule (daily)  | Deletes expired direct and broadcast notifications past their 90-day `expiresAt`                                                                       |
 | `repairSearchIndexDaily`                                                                                                                         | Schedule (daily)  | Re-projects everything updated in the last 25 h, catching any missed trigger                                                                           |
 | `cleanupOrphanMediaDaily`                                                                                                                        | Schedule (daily)  | Deletes uncommitted `media/` uploads older than 24 h (audited)                                                                                         |
 | `transitionGraduatedStudentsDaily`                                                                                                               | Schedule (daily)  | Transitions students whose `graduationYear < currentDhakaYear` to Alumni, syncs linked student roles/claims, respects active year-gap extensions       |
@@ -264,3 +266,4 @@ See `docs/adr/`:
 - [0005 — Hybrid sign-up](docs/adr/0005-hybrid-signup.md)
 - [0006 — Server-side image pipeline & 2 MB cap](docs/adr/0006-server-side-image-pipeline.md)
 - [0007 — Automated Alumni transition (cron + grace window)](docs/adr/0007-automated-alumni-transition.md)
+- [0008 — Real-time Socket.IO notifications (Student, Teacher, Alumni)](docs/adr/0008-realtime-notifications-socketio.md)

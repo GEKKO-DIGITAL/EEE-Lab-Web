@@ -15,6 +15,7 @@ import {
 } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { emitDirectToPeople } from "@/features/notifications/emit";
 import { getPeopleByIds, getPersonById, toRef } from "@/features/people/people.repo";
 import {
   addReviewNote,
@@ -184,10 +185,22 @@ export async function submitProjectAction(id: string) {
       throw blocked("Add a supervisor before submitting so the right teacher gets the review.");
     if (!project.abstract || project.abstract.length < 50)
       throw blocked("Write an abstract of at least a few sentences before submitting.");
+    const submittedAt = new Date().toISOString();
     await updateProject(project.id, {
       status: "submitted",
-      submittedAt: new Date().toISOString(),
+      submittedAt,
       reviewSummary: null,
+    });
+    await emitDirectToPeople({
+      personIds: [project.supervisorId],
+      excludeUid: user.uid,
+      type: "project.submitted",
+      category: "project",
+      title: "Project submitted for review",
+      body: `${user.displayName} submitted "${project.title}" for your review.`,
+      href: `/portal/teach/reviews/${project.id}`,
+      actorName: user.displayName,
+      dedupeKey: `project:submit:${project.id}:${submittedAt}`,
     });
     await writeAudit({
       actor: user,
@@ -211,7 +224,21 @@ export async function withdrawProjectAction(id: string) {
     if (!project) throw new AppError("not-found", "Project");
     assertOwner(project, user);
     if (project.status !== "submitted") throw blocked("Only submitted projects can be withdrawn.");
+    const withdrawnAt = new Date().toISOString();
     await updateProject(project.id, { status: "draft", submittedAt: null });
+    if (project.supervisorId) {
+      await emitDirectToPeople({
+        personIds: [project.supervisorId],
+        excludeUid: user.uid,
+        type: "project.withdrawn",
+        category: "project",
+        title: "Project submission withdrawn",
+        body: `${user.displayName} withdrew "${project.title}" from review.`,
+        href: "/portal/teach/reviews",
+        actorName: user.displayName,
+        dedupeKey: `project:withdraw:${project.id}:${withdrawnAt}`,
+      });
+    }
     await writeAudit({
       actor: user,
       action: "project.withdraw",
@@ -275,6 +302,23 @@ export async function reviewProjectAction(id: string, input: unknown) {
       targetId: project.id,
       targetLabel: project.title,
       ...(await requestMeta()),
+    });
+    const decisionTitle =
+      review.decision === "approve"
+        ? "Project approved and published"
+        : review.decision === "changes"
+          ? "Project changes requested"
+          : "Project not accepted";
+    await emitDirectToPeople({
+      personIds: project.studentIds,
+      excludeUid: user.uid,
+      type: "project.reviewed",
+      category: "project",
+      title: decisionTitle,
+      body: `${user.displayName} reviewed "${project.title}": ${review.text}`,
+      href: `/portal/projects/${project.id}`,
+      actorName: user.displayName,
+      dedupeKey: `project:review:${project.id}:${now}`,
     });
     revalidatePath(`/portal/teach/reviews/${project.id}`);
     revalidatePath("/portal/teach/reviews");

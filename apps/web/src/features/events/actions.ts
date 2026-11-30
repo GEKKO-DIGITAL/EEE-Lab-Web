@@ -6,7 +6,10 @@ import { z } from "zod";
 import { can } from "@eee/rbac";
 import { buildTextTokens, eventToSearchDoc } from "@eee/search";
 import {
+  audienceToRoleRooms,
   eventInput,
+  eventRoom,
+  isNotificationRole,
   publishStatus,
   type Event,
   type EventRegistration,
@@ -23,6 +26,15 @@ import {
   saveEvent,
   updateEvent,
 } from "@/features/events/events.repo";
+import {
+  emitBroadcastNotification,
+  emitDirectNotification,
+  emitDirectToPeople,
+} from "@/features/notifications/emit";
+import {
+  trackEventRoomRegistration,
+  untrackEventRoomRegistration,
+} from "@/features/notifications/notifications.repo";
 import { getPeopleByIds } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS } from "@/features/site/site.repo";
@@ -31,6 +43,7 @@ import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
 import { dropMediaObject, withCoverUpdate } from "@/lib/media/commit";
+import { getRealtimeBus } from "@/lib/realtime/hub";
 
 const id = z.string().min(1).max(64);
 const saveInput = z.object({
@@ -134,6 +147,67 @@ export async function saveEventAction(raw: unknown) {
         },
         ...(await requestMeta()),
       });
+      const addedOrganizers = merged.organizerIds.filter(
+        (oid) => !existing.organizerIds.includes(oid),
+      );
+      if (addedOrganizers.length > 0) {
+        await emitDirectToPeople({
+          personIds: addedOrganizers,
+          excludeUid: user.uid,
+          type: "event.organizer_assigned",
+          category: "event",
+          title: "Assigned as event organizer",
+          body: `You were added as an organizer for "${merged.title}".`,
+          href: "/portal/teach/events",
+          actorName: user.displayName,
+          dedupeKey: `event:organizer:${existing.id}:${now}`,
+        });
+      }
+      if (input.status === "published" && existing.status !== "published") {
+        await emitBroadcastNotification({
+          targetRooms: audienceToRoleRooms(merged.audience),
+          excludeUid: user.uid,
+          type: "event.published",
+          category: "event",
+          title: `New event: ${merged.title}`,
+          body:
+            merged.summary ||
+            `Scheduled for ${merged.location ?? (merged.isOnline ? "Online" : "EEE Department")}.`,
+          href: `/portal/events/${existing.slug}`,
+          actorName: user.displayName,
+          dedupeKey: `event:publish:${existing.id}`,
+        });
+      } else if (existing.status === "published") {
+        const scheduleChanged =
+          existing.startAt !== merged.startAt ||
+          existing.location !== merged.location ||
+          existing.isOnline !== merged.isOnline;
+        if (input.status !== "published") {
+          await emitBroadcastNotification({
+            targetRooms: [eventRoom(existing.id)],
+            excludeUid: user.uid,
+            type: "event.cancelled",
+            category: "event",
+            title: `Event cancelled: ${merged.title}`,
+            body: "An event you registered for has been unpublished or cancelled.",
+            href: "/portal/events",
+            actorName: user.displayName,
+            dedupeKey: `event:cancel:${existing.id}:${now}`,
+          });
+        } else if (scheduleChanged) {
+          await emitBroadcastNotification({
+            targetRooms: [eventRoom(existing.id)],
+            excludeUid: user.uid,
+            type: "event.updated",
+            category: "event",
+            title: `Event updated: ${merged.title}`,
+            body: "The schedule or location for an event you registered for has changed.",
+            href: `/portal/events/${existing.slug}`,
+            actorName: user.displayName,
+            dedupeKey: `event:update:${existing.id}:${now}`,
+          });
+        }
+      }
       invalidateEvents(existing.slug);
       return { id: existing.id, slug: existing.slug };
     }
@@ -172,6 +246,34 @@ export async function saveEventAction(raw: unknown) {
       ...(coverPath ? { diff: { cover: "changed" } } : {}),
       ...(await requestMeta()),
     });
+    if (ev.organizerIds.length > 0) {
+      await emitDirectToPeople({
+        personIds: ev.organizerIds,
+        excludeUid: user.uid,
+        type: "event.organizer_assigned",
+        category: "event",
+        title: "Assigned as event organizer",
+        body: `You were added as an organizer for "${ev.title}".`,
+        href: "/portal/teach/events",
+        actorName: user.displayName,
+        dedupeKey: `event:organizer:${ev.id}:create`,
+      });
+    }
+    if (ev.status === "published") {
+      await emitBroadcastNotification({
+        targetRooms: audienceToRoleRooms(ev.audience),
+        excludeUid: user.uid,
+        type: "event.published",
+        category: "event",
+        title: `New event: ${ev.title}`,
+        body:
+          ev.summary ||
+          `Scheduled for ${ev.location ?? (ev.isOnline ? "Online" : "EEE Department")}.`,
+        href: `/portal/events/${ev.slug}`,
+        actorName: user.displayName,
+        dedupeKey: `event:publish:${ev.id}`,
+      });
+    }
     invalidateEvents(ev.slug);
     return { id: ev.id, slug: ev.slug };
   });
@@ -197,6 +299,19 @@ export async function deleteEventAction(eventId: string) {
       targetLabel: ev.title,
       ...(await requestMeta()),
     });
+    if (ev.status === "published" && ev.registeredCount > 0) {
+      await emitBroadcastNotification({
+        targetRooms: [eventRoom(ev.id)],
+        excludeUid: user.uid,
+        type: "event.cancelled",
+        category: "event",
+        title: `Event cancelled: ${ev.title}`,
+        body: "An event you registered for has been removed.",
+        href: "/portal/events",
+        actorName: user.displayName,
+        dedupeKey: `event:delete:${ev.id}`,
+      });
+    }
     invalidateEvents(ev.slug);
   });
 }
@@ -223,6 +338,14 @@ export async function registerForEventAction(eventId: string) {
       status: "registered",
     };
     const status = await registerForEvent(ev.id, reg);
+    if (isNotificationRole(user.role)) {
+      try {
+        await trackEventRoomRegistration(user, ev.id);
+      } catch (err) {
+        console.error("[notifications] failed to track event room registration", err);
+      }
+      getRealtimeBus().joinRoomForUser(user.uid, eventRoom(ev.id));
+    }
     await writeAudit({
       actor: user,
       action: "event.register",
@@ -232,6 +355,32 @@ export async function registerForEventAction(eventId: string) {
       diff: { status },
       ...(await requestMeta()),
     });
+    const dedupeKey = `event:reg:${ev.id}:${user.uid}:${reg.registeredAt}`;
+    if (ev.organizerIds.length > 0) {
+      await emitDirectToPeople({
+        personIds: ev.organizerIds,
+        excludeUid: user.uid,
+        type: "event.registration_received",
+        category: "event",
+        title: `New event ${status === "waitlisted" ? "waitlist entry" : "registration"}`,
+        body: `${user.displayName} ${status === "waitlisted" ? "joined the waitlist for" : "registered for"} "${ev.title}".`,
+        href: "/portal/teach/events",
+        actorName: user.displayName,
+        dedupeKey,
+      });
+    } else if (ev.createdBy) {
+      await emitDirectNotification({
+        recipientUid: ev.createdBy,
+        excludeUid: user.uid,
+        type: "event.registration_received",
+        category: "event",
+        title: `New event ${status === "waitlisted" ? "waitlist entry" : "registration"}`,
+        body: `${user.displayName} ${status === "waitlisted" ? "joined the waitlist for" : "registered for"} "${ev.title}".`,
+        href: "/portal/teach/events",
+        actorName: user.displayName,
+        dedupeKey,
+      });
+    }
     revalidatePath(`/portal/events/${ev.slug}`);
     revalidatePath("/portal/events");
     revalidatePath("/portal");
@@ -247,6 +396,14 @@ export async function cancelRegistrationAction(eventId: string) {
     if (new Date(ev.startAt).getTime() < Date.now())
       throw blocked("This event has already started.");
     await cancelRegistration(ev.id, user.uid);
+    if (isNotificationRole(user.role)) {
+      try {
+        await untrackEventRoomRegistration(user, ev.id);
+      } catch (err) {
+        console.error("[notifications] failed to untrack event room registration", err);
+      }
+      getRealtimeBus().leaveRoomForUser(user.uid, eventRoom(ev.id));
+    }
     await writeAudit({
       actor: user,
       action: "event.cancel",

@@ -2,6 +2,7 @@ export * from "./common";
 export * from "./graduation";
 export * from "./graduation-runner";
 export * from "./media";
+export * from "./notification";
 export * from "./pagination";
 export * from "./user";
 export * from "./person";
@@ -34,5 +35,8 @@ export const COLLECTIONS = {
   stats: "stats",
   settings: "settings",
   searchDocs: "searchDocs",
+  userNotifications: "userNotifications",
+  broadcastNotifications: "broadcastNotifications",
+  notificationState: "notificationState",
 } as const;
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];

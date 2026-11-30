@@ -19,10 +19,12 @@ import { env } from "@/env";
 import { writeAudit } from "@/features/audit/audit.repo";
 import { revokeAllSessions, syncClaims } from "@/features/auth/service";
 import { getUserByUid, updateUser } from "@/features/auth/users.repo";
+import { emitDirectNotification } from "@/features/notifications/emit";
 import { getPersonById, updatePerson } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { recountPublicStatsIfMemory } from "@/features/site/site.repo";
 import { deleteField, getDb, inc } from "@/lib/db";
+import { getRealtimeBus } from "@/lib/realtime/hub";
 
 import {
   getGraduationRequest,
@@ -52,7 +54,17 @@ export async function syncLinkedRoleForPersonType(
   await updateUser(user.uid, { role: nextType });
   const updated = (await getUserByUid(user.uid))!;
   await syncClaims(updated);
-  await revokeAllSessions(user.uid);
+  await revokeAllSessions(user.uid, { skipSocketRevoke: true });
+  await emitDirectNotification({
+    recipientUid: user.uid,
+    type: "account.role_changed",
+    category: "account",
+    title: "Account role updated",
+    body: `Your EEE portal role has been updated to ${nextType === "alumni" ? "Alumni" : "Student"}.`,
+    href: "/portal/profile",
+    dedupeKey: `person-type-role:${user.uid}:${nextType}:${updated.updatedAt}`,
+  });
+  getRealtimeBus().notifyRoleChanged(user.uid, nextType);
   return true;
 }
 
@@ -192,6 +204,25 @@ function createWebGraduationDeps(): GraduationTransitionDeps {
           }
         }
         await batch.commit();
+        const promoted = updates.slice(i, i + CHUNK).filter((u) => Boolean(u.promoteUserUid));
+        const NOTIFY_CONCURRENCY = 20;
+        for (let k = 0; k < promoted.length; k += NOTIFY_CONCURRENCY) {
+          await Promise.allSettled(
+            promoted.slice(k, k + NOTIFY_CONCURRENCY).map(async (u) => {
+              const uid = u.promoteUserUid!;
+              await emitDirectNotification({
+                recipientUid: uid,
+                type: "graduation.auto_transitioned",
+                category: "graduation",
+                title: "Welcome to EEE Alumni",
+                body: "Your account has transitioned from Student to Alumni based on your graduation year.",
+                href: "/portal/profile",
+                dedupeKey: `graduation:auto:${u.personId}:${u.person.graduationYear ?? nowIso.slice(0, 4)}`,
+              });
+              getRealtimeBus().notifyRoleChanged(uid, "alumni");
+            }),
+          );
+        }
       }
     },
 
