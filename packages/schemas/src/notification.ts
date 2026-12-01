@@ -126,6 +126,8 @@ export type BroadcastNotification = z.infer<typeof broadcastNotificationSchema>;
 export const readBroadcastEntrySchema = z.object({
   id: docId,
   createdAt: isoDate,
+  /** Optional for backwards compatibility with older entries; used to ignore purged broadcasts. */
+  expiresAt: isoDate.optional(),
   rooms: z.array(roomName).min(1).max(10),
 });
 export type ReadBroadcastEntry = z.infer<typeof readBroadcastEntrySchema>;

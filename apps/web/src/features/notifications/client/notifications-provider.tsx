@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -26,10 +27,10 @@ import {
   markNotificationReadAction,
 } from "@/features/notifications/actions";
 
+import { createInitialNotificationState, notificationReducer } from "./notification-reducer";
 import { createTabCoordinator, type TabBusMessage, type TabCoordinator } from "./tab-coordinator";
 
 const REALTIME_SOCKET_PATH = "/api/realtime";
-const MAX_IN_MEMORY_ITEMS = 120;
 const SOCKET_ACK_TIMEOUT_MS = 5_000;
 
 export type ConnectionState = "connected" | "connecting" | "offline" | "follower";
@@ -43,27 +44,12 @@ export type NotificationsContextValue = {
   loadingMore: boolean;
   markingAll: boolean;
   error: string | null;
-  markRead: (id: string, scope: NotificationScope) => Promise<boolean>;
+  markRead: (id: string, scope: NotificationScope, wasUnreadHint?: boolean) => Promise<boolean>;
   markAllRead: () => Promise<void>;
   loadMore: () => Promise<void>;
 };
 
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
-
-function mergeNotifications(
-  existing: readonly NotificationDTO[],
-  incoming: readonly NotificationDTO[],
-): NotificationDTO[] {
-  const byId = new Map<string, NotificationDTO>();
-  for (const item of existing) byId.set(item.id, item);
-  for (const item of incoming) byId.set(item.id, item);
-  return [...byId.values()]
-    .sort((a, b) => {
-      if (a.createdAt !== b.createdAt) return a.createdAt > b.createdAt ? -1 : 1;
-      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    })
-    .slice(0, MAX_IN_MEMORY_ITEMS);
-}
 
 export function NotificationsProvider({
   initial,
@@ -73,10 +59,13 @@ export function NotificationsProvider({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [items, setItems] = useState<NotificationDTO[]>(initial.items);
-  const [unreadCount, setUnreadCount] = useState<number>(initial.unreadCount);
-  const [nextCursor, setNextCursor] = useState<string | null>(initial.nextCursor);
-  const [lastReadAllBefore, setLastReadAllBefore] = useState<string | null>(null);
+  const [store, dispatch] = useReducer(
+    notificationReducer,
+    initial,
+    createInitialNotificationState,
+  );
+  const { items, unreadCount, nextCursor, lastReadAllBefore } = store;
+
   const [connectionState, setConnectionState] = useState<ConnectionState>("connecting");
   const [loadingMore, setLoadingMore] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
@@ -87,10 +76,8 @@ export function NotificationsProvider({
   const coordinatorRef = useRef<TabCoordinator | null>(null);
   const lastSyncedAtRef = useRef<string>(initial.syncedAt);
   const knownIdsRef = useRef<Set<string>>(new Set(initial.items.map((i) => i.id)));
-  const itemsRef = useRef<NotificationDTO[]>(items);
-  const unreadRef = useRef<number>(unreadCount);
-  itemsRef.current = items;
-  unreadRef.current = unreadCount;
+  const storeRef = useRef(store);
+  storeRef.current = store;
 
   const applyIncoming = useCallback(
     (item: NotificationDTO, serverTime: string, showToast: boolean) => {
@@ -98,10 +85,7 @@ export function NotificationsProvider({
       knownIdsRef.current.add(item.id);
       if (serverTime > lastSyncedAtRef.current) lastSyncedAtRef.current = serverTime;
 
-      setItems((prev) => mergeNotifications(prev, [item]));
-      if (!alreadySeen && !item.read) {
-        setUnreadCount((c) => c + 1);
-      }
+      dispatch({ type: "incoming", item, alreadySeen });
 
       if (showToast && !alreadySeen) {
         toast.info(item.title, {
@@ -116,39 +100,12 @@ export function NotificationsProvider({
     [router],
   );
 
-  const applyRead = useCallback((id: string) => {
-    setItems((prev) => {
-      let wasUnread = false;
-      const next = prev.map((item) => {
-        if (item.id === id && !item.read) {
-          wasUnread = true;
-          return { ...item, read: true };
-        }
-        return item;
-      });
-      if (wasUnread) {
-        setUnreadCount((c) => Math.max(0, c - 1));
-      }
-      return next;
-    });
+  const applyRead = useCallback((id: string, wasUnreadHint?: boolean) => {
+    dispatch({ type: "read", id, wasUnreadHint });
   }, []);
 
   const applyReadAll = useCallback((before?: string) => {
-    setItems((prev) => {
-      const next = prev.map((item) =>
-        !before || item.createdAt <= before ? { ...item, read: true } : item,
-      );
-      if (before) {
-        const remainingNewerUnread = next.filter((item) => !item.read).length;
-        setUnreadCount(remainingNewerUnread);
-      } else {
-        setUnreadCount(0);
-      }
-      return next;
-    });
-    if (before) {
-      setLastReadAllBefore((prev) => (!prev || before > prev ? before : prev));
-    }
+    dispatch({ type: "readAll", before });
   }, []);
 
   const handleRoleChanged = useCallback(() => {
@@ -183,9 +140,13 @@ export function NotificationsProvider({
           case "notification:synced":
             for (const i of msg.items) knownIdsRef.current.add(i.id);
             if (msg.serverTime > lastSyncedAtRef.current) lastSyncedAtRef.current = msg.serverTime;
-            setItems((prev) => (msg.truncated ? msg.items : mergeNotifications(prev, msg.items)));
-            if (msg.truncated) setNextCursor(msg.nextCursor);
-            setUnreadCount(msg.unreadCount);
+            dispatch({
+              type: "synced",
+              items: msg.items,
+              unreadCount: msg.unreadCount,
+              truncated: msg.truncated,
+              nextCursor: msg.nextCursor,
+            });
             break;
           case "session:role_changed":
             handleRoleChanged();
@@ -230,9 +191,13 @@ export function NotificationsProvider({
         if (!res.ok) return;
         for (const i of res.items) knownIdsRef.current.add(i.id);
         if (res.serverTime > lastSyncedAtRef.current) lastSyncedAtRef.current = res.serverTime;
-        setItems((prev) => (res.truncated ? res.items : mergeNotifications(prev, res.items)));
-        if (res.truncated) setNextCursor(res.nextCursor);
-        setUnreadCount(res.unreadCount);
+        dispatch({
+          type: "synced",
+          items: res.items,
+          unreadCount: res.unreadCount,
+          truncated: res.truncated,
+          nextCursor: res.nextCursor,
+        });
         coordinatorRef.current?.post({
           type: "notification:synced",
           items: res.items,
@@ -257,8 +222,8 @@ export function NotificationsProvider({
       ) {
         socket.disconnect();
         handleSessionRevoked();
-      } else if (err.message === "forbidden") {
-        // E.g. role promoted out of Student/Alumni/Teacher: stop reconnecting.
+      } else if (err.message === "forbidden" || err.message === "too_many_connections") {
+        // Role promoted out of Student/Alumni/Teacher or concurrent connection cap hit: stop hammering.
         socket.disconnect();
       }
     };
@@ -312,19 +277,15 @@ export function NotificationsProvider({
   }, [isLeader, applyIncoming, applyRead, applyReadAll, handleRoleChanged, handleSessionRevoked]);
 
   const markRead = useCallback(
-    async (id: string, scope: NotificationScope): Promise<boolean> => {
-      const wasUnread = itemsRef.current.some((item) => item.id === id && !item.read);
+    async (id: string, scope: NotificationScope, wasUnreadHint?: boolean): Promise<boolean> => {
+      const currentItems = storeRef.current.items;
+      const existing = currentItems.find((item) => item.id === id);
+      const decremented = existing ? !existing.read : Boolean(wasUnreadHint);
       setError(null);
-      applyRead(id);
+      applyRead(id, wasUnreadHint);
 
-      // Functional rollback preserves any live pushes that arrived while markRead was in flight.
       const rollback = (message: string) => {
-        if (wasUnread) {
-          setItems((prev) =>
-            prev.map((item) => (item.id === id ? { ...item, read: false } : item)),
-          );
-          setUnreadCount((c) => c + 1);
-        }
+        dispatch({ type: "rollbackRead", id, decremented });
         setError(message);
       };
 
@@ -367,21 +328,14 @@ export function NotificationsProvider({
     setMarkingAll(true);
     setError(null);
 
-    const flippedIds = new Set(itemsRef.current.filter((i) => !i.read).map((i) => i.id));
-    const prevUnread = unreadRef.current;
-    const prevBefore = lastReadAllBefore;
-    // Optimistically mark all currently loaded items read (clock-skew independent).
+    const snap = storeRef.current;
+    const flippedIds = new Set(snap.items.filter((i) => !i.read).map((i) => i.id));
+    const prevUnread = snap.unreadCount;
+    const prevBefore = snap.lastReadAllBefore;
     applyReadAll();
 
-    // Functional rollback preserves any live notifications pushed while markAllRead was in flight.
     const rollback = (message: string) => {
-      if (flippedIds.size > 0) {
-        setItems((prev) =>
-          prev.map((item) => (flippedIds.has(item.id) ? { ...item, read: false } : item)),
-        );
-      }
-      setUnreadCount((c) => c + prevUnread);
-      setLastReadAllBefore(prevBefore);
+      dispatch({ type: "rollbackReadAll", flippedIds, prevUnread, prevBefore });
       setError(message);
     };
 
@@ -421,7 +375,7 @@ export function NotificationsProvider({
     } finally {
       setMarkingAll(false);
     }
-  }, [markingAll, lastReadAllBefore, applyReadAll]);
+  }, [markingAll, applyReadAll]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !nextCursor) return;
@@ -440,8 +394,7 @@ export function NotificationsProvider({
         return;
       }
       for (const item of body.data.items) knownIdsRef.current.add(item.id);
-      setItems((prev) => mergeNotifications(prev, body.data.items));
-      setNextCursor(body.data.nextCursor);
+      dispatch({ type: "appendPage", items: body.data.items, nextCursor: body.data.nextCursor });
     } catch {
       setError("Could not load older notifications. Check your connection.");
     } finally {

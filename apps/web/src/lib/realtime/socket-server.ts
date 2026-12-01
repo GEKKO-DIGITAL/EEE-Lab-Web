@@ -31,6 +31,7 @@ export const MAX_SOCKET_PAYLOAD_BYTES = 16_384;
 const SESSION_RECHECK_INTERVAL_MS = 15 * 60 * 1000;
 const DEFAULT_SOCKET_EVENT_LIMIT = 30;
 const SOCKET_EVENT_WINDOW_MS = 60_000;
+const DEFAULT_MAX_SOCKETS_PER_USER = 10;
 
 export type SocketAuthData = {
   uid: string;
@@ -115,8 +116,10 @@ export type AttachSocketOptions = {
   sessionSecret?: string;
   skipRateLimit?: boolean;
   recheckIntervalMs?: number;
-  /** Max client->server socket events per 60s per socket (default 30). */
+  /** Max client->server socket events per 60s per user across all open sockets (default 30). */
   eventRateLimit?: number;
+  /** Max concurrent open sockets per user (default 10). */
+  maxSocketsPerUser?: number;
 };
 
 /**
@@ -132,6 +135,26 @@ export async function attachSocketServer(
   const sessionSecret = opts.sessionSecret ?? env.SESSION_SECRET;
   const recheckIntervalMs = opts.recheckIntervalMs ?? SESSION_RECHECK_INTERVAL_MS;
   const eventRateLimit = opts.eventRateLimit ?? DEFAULT_SOCKET_EVENT_LIMIT;
+  const maxSocketsPerUser = opts.maxSocketsPerUser ?? DEFAULT_MAX_SOCKETS_PER_USER;
+
+  // Per-UID sliding-window throttle shared across all sockets owned by the same user.
+  const userEventTimestamps = new Map<string, number[]>();
+  const allowUserEvent = (uid: string): boolean => {
+    if (eventRateLimit <= 0) return true;
+    const now = Date.now();
+    const list = userEventTimestamps.get(uid) ?? [];
+    while (list.length > 0 && now - list[0]! >= SOCKET_EVENT_WINDOW_MS) {
+      list.shift();
+    }
+    if (list.length >= eventRateLimit) {
+      userEventTimestamps.set(uid, list);
+      return false;
+    }
+    list.push(now);
+    userEventTimestamps.set(uid, list);
+    if (userEventTimestamps.size > 10_000) userEventTimestamps.clear();
+    return true;
+  };
 
   const io: TypedSocketServer = new SocketIOServer(httpServer, {
     path: REALTIME_SOCKET_PATH,
@@ -198,6 +221,13 @@ export async function attachSocketServer(
         return next(new Error("forbidden"));
       }
 
+      if (maxSocketsPerUser > 0) {
+        const existingSockets = await io.in(userRoom(user.uid)).fetchSockets();
+        if (existingSockets.length >= maxSocketsPerUser) {
+          return next(new Error("too_many_connections"));
+        }
+      }
+
       const broadcastRooms = await resolveUserBroadcastRooms({
         ...user,
         role: user.role,
@@ -230,6 +260,15 @@ export async function attachSocketServer(
       if (recheckTimer) {
         clearInterval(recheckTimer);
         recheckTimer = null;
+      }
+      // Clean up stale throttle buckets once the user has no remaining open sockets.
+      const roomSockets = io.sockets.adapter.rooms.get(userRoom(uid));
+      if (!roomSockets || roomSockets.size === 0) {
+        const list = userEventTimestamps.get(uid);
+        const now = Date.now();
+        if (list && list.every((t) => now - t >= SOCKET_EVENT_WINDOW_MS)) {
+          userEventTimestamps.delete(uid);
+        }
       }
     });
 
@@ -267,23 +306,10 @@ export async function attachSocketServer(
     }, recheckIntervalMs);
     recheckTimer.unref();
 
-    // Per-socket sliding-window throttle prevents post-handshake DB read/write flooding.
-    const eventTimestamps: number[] = [];
-    const allowClientEvent = (): boolean => {
-      if (eventRateLimit <= 0) return true;
-      const now = Date.now();
-      while (eventTimestamps.length > 0 && now - eventTimestamps[0]! >= SOCKET_EVENT_WINDOW_MS) {
-        eventTimestamps.shift();
-      }
-      if (eventTimestamps.length >= eventRateLimit) return false;
-      eventTimestamps.push(now);
-      return true;
-    };
-
     // Delta catch-up after boot gap, leadership takeover, or disconnect (zero full-list polling).
     socket.on("notification:sync", async (raw, ack) => {
       if (typeof ack !== "function") return;
-      if (!allowClientEvent()) {
+      if (!allowUserEvent(socket.data.uid)) {
         ack({ ok: false, code: "rate_limited" });
         return;
       }
@@ -307,7 +333,7 @@ export async function attachSocketServer(
 
     socket.on("notification:mark_read", async (raw, ack) => {
       const done = typeof ack === "function" ? ack : () => {};
-      if (!allowClientEvent()) {
+      if (!allowUserEvent(socket.data.uid)) {
         done({ ok: false });
         return;
       }
@@ -334,7 +360,7 @@ export async function attachSocketServer(
 
     socket.on("notification:mark_all_read", async (ack) => {
       const done = typeof ack === "function" ? ack : () => {};
-      if (!allowClientEvent()) {
+      if (!allowUserEvent(socket.data.uid)) {
         done({ ok: false });
         return;
       }

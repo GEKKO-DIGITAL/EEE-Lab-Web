@@ -12,6 +12,23 @@ const sessionState = vi.hoisted(() => ({ user: null as User | null }));
 
 vi.mock("@/lib/auth/session", () => ({
   getCurrentUser: vi.fn(async () => sessionState.user),
+  getSessionClaims: vi.fn(async () =>
+    sessionState.user
+      ? {
+          uid: sessionState.user.uid,
+          email: sessionState.user.email,
+          name: sessionState.user.displayName,
+          picture: null,
+          role: sessionState.user.role,
+          status: sessionState.user.status,
+          personId: sessionState.user.personId,
+          sv: sessionState.user.sessionVersion,
+          rv: Math.floor(Date.now() / 1000),
+        }
+      : null,
+  ),
+  clearSessionCookie: vi.fn(async () => {}),
+  issueSessionCookie: vi.fn(async () => {}),
 }));
 
 vi.mock("@/lib/auth/guards", async (importOriginal) => {
@@ -35,6 +52,7 @@ import {
 
 import { changeRoleAction, setAccountStatusAction } from "@/features/accounts/actions";
 import { saveAchievementAction } from "@/features/achievements/actions";
+import { signOut } from "@/features/auth/service";
 import {
   cancelRegistrationAction,
   deleteEventAction,
@@ -46,7 +64,10 @@ import {
   rejectGraduationRequestAction,
   submitGraduationExtendAction,
 } from "@/features/graduation/actions";
-import { syncLinkedRoleForPersonType } from "@/features/graduation/transition";
+import {
+  runAlumniTransitionPass,
+  syncLinkedRoleForPersonType,
+} from "@/features/graduation/transition";
 import { saveNewsAction, setNewsStatusAction } from "@/features/news/actions";
 import { applyToOpportunityAction } from "@/features/opportunities/actions";
 import { moderateOpportunityAction } from "@/features/opportunities/admin-actions";
@@ -661,5 +682,31 @@ describe("domain server actions -> notification emission & socket lifecycle", ()
         true,
       );
     }
+  });
+
+  it("runAlumniTransitionPass emits graduation.auto_transitioned + notifyRoleChanged, and signOut revokes sockets with reason logout", async () => {
+    const db = await getDb();
+    // Make student overdue for graduation (expected 2025 < 2026)
+    await db
+      .collection<Person>(COLLECTIONS.people)
+      .update("p-dom-student", { graduationYear: 2025 });
+
+    calls = [];
+    const summary = await runAlumniTransitionPass(admin, new Date("2026-06-01T00:00:00.000Z"));
+    expect(summary.transitionedPeople).toBeGreaterThanOrEqual(1);
+    const updatedPerson = await db.collection<Person>(COLLECTIONS.people).get("p-dom-student");
+    expect(updatedPerson?.type).toBe("alumni");
+    expect(calls.some((c) => c.op === "emit" && c.rooms.includes(`user:${student.uid}`))).toBe(
+      true,
+    );
+    expect(
+      calls.some((c) => c.op === "roleChanged" && c.uid === student.uid && c.nextRole === "alumni"),
+    ).toBe(true);
+
+    // signOut revokes sockets with reason "logout"
+    calls = [];
+    sessionState.user = teacher;
+    await signOut();
+    expect(calls).toContainEqual({ op: "revoke", uid: teacher.uid, reason: "logout" });
   });
 });

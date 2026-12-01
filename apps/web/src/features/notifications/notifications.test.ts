@@ -721,4 +721,54 @@ describe("notifications repo, emitter, actions & API (Student/Alumni/Teacher onl
     expect(await states.get("demo-superadmin")).toBeNull();
     expect(await states.get("demo-masteradmin")).toBeNull();
   });
+
+  it("computeUnreadCount ignores expired/purged readBroadcastEntries (>90d) so brand-new notices are never hidden", async () => {
+    const db = await getDb();
+    const origNow = db.now.bind(db);
+    try {
+      // January: 3 broadcasts published and read individually by studentA (never clicked Mark all read)
+      db.now = () => "2026-01-15T10:00:00.000Z";
+      for (let i = 1; i <= 3; i++) {
+        await emitBroadcastNotification({
+          targetRooms: [roleRoom("student")],
+          type: "news.published",
+          category: "news",
+          title: `Jan Notice ${i}`,
+          body: "Old notice.",
+          href: `/portal/news/jan-${i}`,
+          dedupeKey: `jan-exp-${i}`,
+        });
+      }
+      const janBroadcasts = await db.collection(COLLECTIONS.broadcastNotifications).query();
+      for (const b of janBroadcasts) {
+        await markNotificationRead(studentA, [roleRoom("student")], {
+          id: b.id,
+          scope: "broadcast",
+        });
+      }
+      expect(await computeUnreadCount(studentA, [roleRoom("student")])).toBe(0);
+
+      // 95 days later: purge deletes the 3 expired Jan docs, then 2 brand-new April notices arrive
+      for (const b of janBroadcasts) {
+        await db.collection(COLLECTIONS.broadcastNotifications).delete(b.id);
+      }
+      db.now = () => "2026-04-20T10:00:00.000Z";
+      for (let i = 1; i <= 2; i++) {
+        await emitBroadcastNotification({
+          targetRooms: [roleRoom("student")],
+          type: "news.published",
+          category: "news",
+          title: `Apr Notice ${i}`,
+          body: "Fresh notice.",
+          href: `/portal/news/apr-${i}`,
+          dedupeKey: `apr-fresh-${i}`,
+        });
+      }
+
+      // Expired Jan entries must NOT subtract from the 2 brand-new April notices
+      expect(await computeUnreadCount(studentA, [roleRoom("student")])).toBe(2);
+    } finally {
+      db.now = origNow;
+    }
+  });
 });

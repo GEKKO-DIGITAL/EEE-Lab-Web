@@ -71,12 +71,12 @@ test.describe("real-time notifications (Student, Teacher, Alumni only — Admin 
     await expect(page).toHaveURL(/\/portal\/notifications/);
     await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
 
-    const newsBtn = page.getByRole("button", { name: "News & Notices" });
+    const newsBtn = page.getByRole("button", { name: "News & Notices", exact: true });
     await newsBtn.click();
     await expect(page).toHaveURL(/category=news/);
     await page.reload();
     await expect(page).toHaveURL(/category=news/);
-    await expect(page.getByRole("button", { name: "News & Notices" })).toHaveAttribute(
+    await expect(page.getByRole("button", { name: "News & Notices", exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

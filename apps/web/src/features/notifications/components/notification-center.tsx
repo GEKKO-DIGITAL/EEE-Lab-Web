@@ -187,8 +187,8 @@ export function NotificationCenter() {
           prev ? prev.map((x) => (x.id === item.id ? { ...x, read: true } : x)) : prev,
         );
       }
-      void markRead(item.id, item.scope).then((ok) => {
-        if (!ok && filteredItems) {
+      void markRead(item.id, item.scope, true).then((ok) => {
+        if (!ok) {
           setFilteredItems((prev) =>
             prev ? prev.map((x) => (x.id === item.id ? { ...x, read: false } : x)) : prev,
           );

@@ -473,7 +473,9 @@ describe("Socket.IO realtime server — auth, isolation, push, sync & lifecycle"
     expect(markAllAck.ok).toBe(true);
     expect((await readAllOnC2).before).toBe(markAllAck.before);
 
-    // Dedicated server with tight eventRateLimit=2 rejects the 3rd post-handshake event
+    // Dedicated server with tight eventRateLimit=2 and maxSocketsPerUser=2 proves:
+    // (1) 3rd concurrent socket for same UID is rejected with "too_many_connections"
+    // (2) event throttle is shared per UID across multiple open sockets
     const floodServer = createServer();
     await new Promise<void>((resolve) => floodServer.listen(0, "127.0.0.1", () => resolve()));
     const { port } = floodServer.address() as AddressInfo;
@@ -484,19 +486,31 @@ describe("Socket.IO realtime server — auth, isolation, push, sync & lifecycle"
       sessionSecret: TEST_SECRET,
       skipRateLimit: true,
       eventRateLimit: 2,
+      maxSocketsPerUser: 2,
     });
     try {
-      const cFlood = await connectClient(floodUrl, { cookie: await sessionCookie(student) });
-      openClients.push(cFlood);
+      const cookie = await sessionCookie(student);
+      const cFloodA = await connectClient(floodUrl, { cookie });
+      const cFloodB = await connectClient(floodUrl, { cookie });
+      openClients.push(cFloodA, cFloodB);
+
+      // 3rd concurrent socket for same UID hits maxSocketsPerUser cap
+      await expect(connectClient(floodUrl, { cookie })).rejects.toThrow("too_many_connections");
+
+      // Another user is unaffected by student's connection cap
+      const cOther = await connectClient(floodUrl, { cookie: await sessionCookie(alumni) });
+      cOther.close();
+
+      // 2 events on socket A exhaust the shared per-UID window -> 1st event on socket B is rate_limited
       const iso = "2026-01-01T00:00:00.000Z";
       const r1 = await new Promise<{ ok: boolean }>((r) =>
-        cFlood.emit("notification:sync", { since: iso }, r),
+        cFloodA.emit("notification:sync", { since: iso }, r),
       );
       const r2 = await new Promise<{ ok: boolean }>((r) =>
-        cFlood.emit("notification:sync", { since: iso }, r),
+        cFloodA.emit("notification:sync", { since: iso }, r),
       );
       const r3 = await new Promise<{ ok: boolean; code?: string }>((r) =>
-        cFlood.emit("notification:sync", { since: iso }, r),
+        cFloodB.emit("notification:sync", { since: iso }, r),
       );
       expect(r1.ok).toBe(true);
       expect(r2.ok).toBe(true);

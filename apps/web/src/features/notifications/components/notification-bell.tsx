@@ -10,7 +10,6 @@ import { NOTIFICATION_CATEGORY_LABEL, type NotificationDTO } from "@eee/schemas"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useNotifications } from "@/features/notifications/client/notifications-provider";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +70,7 @@ export function NotificationBell() {
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(92vw,380px)] p-0">
+      <PopoverContent align="end" collisionPadding={12} className="w-[min(92vw,380px)] p-0">
         <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold">Notifications</h2>
@@ -107,7 +106,7 @@ export function NotificationBell() {
           </div>
         ) : null}
 
-        <ScrollArea className="max-h-96">
+        <div className="max-h-[min(24rem,60dvh)] overflow-y-auto overscroll-contain">
           {previewItems.length === 0 ? (
             <div className="text-muted-foreground px-4 py-10 text-center text-sm">
               You&apos;re all caught up. New updates will appear here live.
@@ -161,7 +160,7 @@ export function NotificationBell() {
               ))}
             </ul>
           )}
-        </ScrollArea>
+        </div>
 
         <div className="border-t px-4 py-2.5 text-center">
           <Link

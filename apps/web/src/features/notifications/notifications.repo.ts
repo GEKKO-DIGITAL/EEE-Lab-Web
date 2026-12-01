@@ -11,6 +11,7 @@ import {
   MAX_READ_BROADCAST_IDS,
   MAX_SYNC_ITEMS,
   MAX_USER_EVENT_ROOMS,
+  NOTIFICATION_RETENTION_DAYS,
   notificationExpiresAt,
   toBroadcastNotificationDto,
   toDirectNotificationDto,
@@ -22,6 +23,7 @@ import {
   type NotificationInitialData,
   type NotificationScope,
   type NotificationState,
+  type ReadBroadcastEntry,
   type User,
   type UserNotification,
 } from "@eee/schemas";
@@ -43,6 +45,16 @@ function compareDesc(
 ) {
   if (a.createdAt !== b.createdAt) return a.createdAt > b.createdAt ? -1 : 1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+function retentionCutoffIso(nowIso: string): string {
+  const ms = Date.parse(nowIso);
+  const base = Number.isNaN(ms) ? Date.now() : ms;
+  return new Date(base - NOTIFICATION_RETENTION_DAYS * 86_400_000).toISOString();
+}
+
+function isReadBroadcastEntryLive(entry: ReadBroadcastEntry, nowIso: string, cutoffIso: string) {
+  return entry.expiresAt ? entry.expiresAt > nowIso : entry.createdAt > cutoffIso;
 }
 
 function defaultNotificationState(user: Pick<User, "uid" | "createdAt">): NotificationState {
@@ -251,13 +263,22 @@ export async function createBroadcastNotification(
     tx.set(broadcastCol, id, doc);
 
     if (input.excludeUid && input.excludeUserCreatedAt) {
-      const nextReadIds = [
-        ...(excludeState?.readBroadcastIds ?? []).filter((x) => x !== id),
-        id,
-      ].slice(-MAX_READ_BROADCAST_IDS);
+      const cutoff = retentionCutoffIso(now);
       const nextReadEntries = [
-        ...(excludeState?.readBroadcastEntries ?? []).filter((x) => x.id !== id),
-        { id, createdAt: doc.createdAt, rooms: doc.targetRooms },
+        ...(excludeState?.readBroadcastEntries ?? []).filter(
+          (x) => x.id !== id && isReadBroadcastEntryLive(x, now, cutoff),
+        ),
+        { id, createdAt: doc.createdAt, expiresAt: doc.expiresAt, rooms: doc.targetRooms },
+      ].slice(-MAX_READ_BROADCAST_IDS);
+      const liveEntryIds = new Set(nextReadEntries.map((x) => x.id));
+      const nextReadIds = [
+        ...(excludeState?.readBroadcastIds ?? []).filter(
+          (x) =>
+            x !== id &&
+            (liveEntryIds.has(x) ||
+              !(excludeState?.readBroadcastEntries ?? []).some((e) => e.id === x)),
+        ),
+        id,
       ].slice(-MAX_READ_BROADCAST_IDS);
       if (excludeState) {
         tx.update(stateCol, input.excludeUid, {
@@ -316,6 +337,8 @@ export async function computeUnreadCount(
   ]);
 
   const roomSet = new Set(rooms);
+  const now = db.now();
+  const cutoff = retentionCutoffIso(now);
   let validReadBroadcasts = 0;
 
   for (const id of state.readBroadcastIds) {
@@ -323,13 +346,18 @@ export async function computeUnreadCount(
     if (
       entry &&
       entry.createdAt > state.broadcastReadBefore &&
+      isReadBroadcastEntryLive(entry, now, cutoff) &&
       entry.rooms.some((r) => roomSet.has(r))
     ) {
       validReadBroadcasts++;
     }
   }
   for (const b of legacyDocs) {
-    if (b.createdAt > state.broadcastReadBefore && b.targetRooms.some((r) => roomSet.has(r))) {
+    if (
+      b.createdAt > state.broadcastReadBefore &&
+      b.expiresAt > now &&
+      b.targetRooms.some((r) => roomSet.has(r))
+    ) {
       validReadBroadcasts++;
     }
   }
@@ -556,10 +584,21 @@ export async function markNotificationRead(
       : defaultNotificationState(user);
     if (isBroadcastRead(doc, effectiveState)) return { changed: false };
 
-    const nextIds = [...effectiveState.readBroadcastIds, doc.id].slice(-MAX_READ_BROADCAST_IDS);
+    const cutoff = retentionCutoffIso(now);
     const nextEntries = [
-      ...effectiveState.readBroadcastEntries.filter((e) => e.id !== doc.id),
-      { id: doc.id, createdAt: doc.createdAt, rooms: doc.targetRooms },
+      ...effectiveState.readBroadcastEntries.filter(
+        (e) => e.id !== doc.id && isReadBroadcastEntryLive(e, now, cutoff),
+      ),
+      { id: doc.id, createdAt: doc.createdAt, expiresAt: doc.expiresAt, rooms: doc.targetRooms },
+    ].slice(-MAX_READ_BROADCAST_IDS);
+    const liveEntryIds = new Set(nextEntries.map((e) => e.id));
+    const nextIds = [
+      ...effectiveState.readBroadcastIds.filter(
+        (id) =>
+          id !== doc.id &&
+          (liveEntryIds.has(id) || !effectiveState.readBroadcastEntries.some((e) => e.id === id)),
+      ),
+      doc.id,
     ].slice(-MAX_READ_BROADCAST_IDS);
     if (existingState) {
       tx.update(stateCol, user.uid, {
@@ -637,9 +676,11 @@ export async function markAllNotificationsRead(
         ? Math.max(remainingUnread, Math.max(0, existing.directUnreadCount - markedDirect))
         : remainingUnread;
 
-    // Keep any broadcast read markers created strictly after `nextWatermark`.
+    // Keep only non-expired broadcast read markers created strictly after `nextWatermark`.
+    const txNow = db.now();
+    const txCutoff = retentionCutoffIso(txNow);
     const keptEntries = (existing?.readBroadcastEntries ?? []).filter(
-      (e) => e.createdAt > nextWatermark,
+      (e) => e.createdAt > nextWatermark && isReadBroadcastEntryLive(e, txNow, txCutoff),
     );
     const keptIds = keptEntries.map((e) => e.id);
 
@@ -651,7 +692,7 @@ export async function markAllNotificationsRead(
       readBroadcastIds: keptIds,
       readBroadcastEntries: keptEntries,
       registeredEventIds: existing?.registeredEventIds ?? [],
-      updatedAt: db.now(),
+      updatedAt: txNow,
     });
   });
 
