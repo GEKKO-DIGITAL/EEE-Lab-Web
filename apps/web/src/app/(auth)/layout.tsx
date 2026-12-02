@@ -7,11 +7,13 @@ import { CircuitGrid } from "@/components/eee/circuit-grid";
 import { Logo } from "@/components/eee/logo";
 import { Waveform } from "@/components/eee/waveform";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { getViewer } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  const viewer = await getViewer();
-  if (viewer && viewer.role !== "pending") redirect(homeFor(viewer.role));
+  const viewer = await getCurrentUser();
+  if (viewer && viewer.status === "active" && viewer.role !== "pending") {
+    redirect(homeFor(viewer.role));
+  }
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">

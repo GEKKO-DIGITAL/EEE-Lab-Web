@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Loader2, RefreshCw } from "lucide-react";
+import { Download, GraduationCap, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
+import { MultimeterStat } from "@/components/eee/multimeter-stat";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -14,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { runAlumniTransitionNowAction } from "@/features/graduation/actions";
 import { recomputeStatsAction } from "@/features/site/actions";
 
 export function ExportPanel({
@@ -120,6 +122,89 @@ export function StatsPanel({ stats }: { stats: { label: string; value: number }[
             </div>
           ))}
         </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function AlumniTransitionPanel({
+  currentYear,
+  eligibleCount,
+  pausedCount,
+  canRun,
+}: {
+  currentYear: number;
+  eligibleCount: number;
+  pausedCount: number;
+  canRun: boolean;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+
+  function runNow() {
+    start(async () => {
+      const res = await runAlumniTransitionNowAction();
+      if (!res.ok) {
+        toast.error(res.error.title, { description: res.error.description });
+        return;
+      }
+      const { transitionedPeople, transitionedAccounts, pausedExtensions } = res.data;
+      if (transitionedPeople === 0) {
+        toast.info(
+          pausedExtensions > 0
+            ? `No students transitioned (${pausedExtensions} paused for year-gap review).`
+            : "All eligible students are already up to date.",
+        );
+      } else {
+        toast.success(
+          `Transitioned ${transitionedPeople} student${transitionedPeople === 1 ? "" : "s"} to Alumni`,
+          {
+            description: `${transitionedAccounts} linked login${transitionedAccounts === 1 ? "" : "s"} updated${pausedExtensions > 0 ? ` · ${pausedExtensions} extension${pausedExtensions === 1 ? "" : "s"} paused` : ""}.`,
+          },
+        );
+      }
+      router.refresh();
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-semibold">Automated Alumni transition</h2>
+            <p className="text-muted-foreground text-xs">
+              Runs automatically every day at 02:00 Asia/Dhaka via Cloud Scheduler. Students whose
+              expected graduation year is before <span className="num">{currentYear}</span> move to
+              Alumni unless paused by a pending year-gap extension.
+            </p>
+          </div>
+          {canRun ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="press"
+              onClick={runNow}
+              disabled={pending}
+            >
+              {pending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <GraduationCap className="size-4" />
+              )}{" "}
+              Run transition now
+            </Button>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <MultimeterStat label="Cutoff year" value={`< ${currentYear}`} />
+          <MultimeterStat
+            label="Ready to transition"
+            value={eligibleCount}
+            tone={eligibleCount > 0 ? "copper" : "default"}
+          />
+          <MultimeterStat label="Paused (year-gap)" value={pausedCount} />
+        </div>
       </CardContent>
     </Card>
   );

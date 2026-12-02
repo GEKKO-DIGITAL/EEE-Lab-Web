@@ -7,6 +7,7 @@ import { achievementToSearchDoc } from "@eee/search";
 import { achievementInput, publishStatus, type Achievement } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { emitDirectToPeople } from "@/features/notifications/emit";
 import { getPeopleByIds, toRef } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS } from "@/features/site/site.repo";
@@ -72,6 +73,19 @@ export async function saveAchievementAction(raw: unknown) {
       targetLabel: doc.title,
       ...(await requestMeta()),
     });
+    if (status === "published" && existing?.status !== "published" && doc.recipientIds.length > 0) {
+      await emitDirectToPeople({
+        personIds: doc.recipientIds,
+        excludeUid: actor.uid,
+        type: "achievement.awarded",
+        category: "achievement",
+        title: "New achievement recorded",
+        body: `You were recognized for "${doc.title}" (${doc.year}).`,
+        href: "/achievements",
+        actorName: actor.displayName,
+        dedupeKey: `achievement:publish:${doc.id}`,
+      });
+    }
     invalidate();
     for (const r of recipients) if (r.slug) revalidatePath(`/people/${r.slug}`);
     return { id: doc.id };

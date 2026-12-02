@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { EVENT_TYPE_LABEL, eventType, type Event } from "@eee/schemas";
 
+import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
 import { PersonPicker, type PickedPerson } from "@/components/shared/person-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -69,12 +70,14 @@ const toIso = (local: string) => (local ? new Date(local).toISOString() : null);
 
 export function EventForm({
   event,
+  initialCoverUrl,
   initialOrganizers,
   canPublish,
   canFeature = false,
   backHref,
 }: {
   event: Event | null;
+  initialCoverUrl?: string | null;
   initialOrganizers: PickedPerson[];
   canPublish: boolean;
   canFeature?: boolean;
@@ -83,6 +86,11 @@ export function EventForm({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [organizers, setOrganizers] = useState<PickedPerson[]>(initialOrganizers);
+  const [cover, setCover] = useState<CoverMediaValue>({
+    mediaId: undefined,
+    previewUrl: initialCoverUrl ?? null,
+  });
+  const [coverError, setCoverError] = useState<string | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -105,6 +113,7 @@ export function EventForm({
 
   function submit(status: "draft" | "published") {
     return form.handleSubmit((v) => {
+      setCoverError(null);
       start(async () => {
         const res = await saveEventAction({
           id: event?.id ?? null,
@@ -124,6 +133,7 @@ export function EventForm({
             capacity: v.registrationOpen && v.capacity ? Number(v.capacity) : null,
             organizerIds: organizers.map((o) => o.id),
             featured: canFeature ? v.featured : (event?.featured ?? false),
+            coverMediaId: cover.mediaId,
           },
         });
         if (res.ok) {
@@ -132,6 +142,7 @@ export function EventForm({
           router.refresh();
         } else {
           applyFieldErrors(form, res.error.fieldErrors);
+          if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
           toast.error(res.error.title, { description: res.error.description });
         }
       });
@@ -233,6 +244,17 @@ export function EventForm({
                 <FormMessage />
               </FormItem>
             )}
+          />
+          <ImageUploadField
+            kind="event-cover"
+            value={cover}
+            onChange={(next) => {
+              setCoverError(null);
+              setCover(next);
+            }}
+            error={coverError}
+            disabled={pending}
+            alt="Event cover preview"
           />
         </Section>
 

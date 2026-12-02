@@ -15,6 +15,7 @@ import {
 } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { emitDirectToPeople } from "@/features/notifications/emit";
 import { getPeopleByIds, getPersonById, toRef } from "@/features/people/people.repo";
 import {
   addReviewNote,
@@ -30,6 +31,7 @@ import { getDb, inc } from "@/lib/db";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
+import { withCoverUpdate } from "@/lib/media/commit";
 
 const idSchema = z.string().min(3).max(64);
 const EDITABLE: Project["status"][] = ["draft", "changes_requested"];
@@ -102,13 +104,24 @@ export async function saveProjectAction(input: { id?: string | null; data: unkno
         throw blocked(
           "This project is under review or already published, so it can't be edited. Ask your supervisor if something needs changing.",
         );
-      await updateProject(existing.id, fields);
+      const { change: coverChange } = await withCoverUpdate(
+        {
+          kind: "project-cover",
+          mediaId: data.coverMediaId,
+          previousPath: existing.coverPath,
+          actor: user,
+        },
+        async ({ coverPath }) => {
+          await updateProject(existing.id, { ...fields, coverPath });
+        },
+      );
       await writeAudit({
         actor: user,
         action: "project.update",
         targetType: "project",
         targetId: existing.id,
         targetLabel: fields.title,
+        ...(coverChange !== "unchanged" ? { diff: { cover: coverChange } } : {}),
         ...(await requestMeta()),
       });
       revalidatePath(`/portal/projects/${existing.id}`);
@@ -116,30 +129,42 @@ export async function saveProjectAction(input: { id?: string | null; data: unkno
       return { id: existing.id };
     }
 
-    const project: Project = {
-      id: newId(),
-      tenantId: "eee",
-      createdAt: now,
-      updatedAt: now,
-      createdBy: user.uid,
-      slug: slugWithSuffix(data.title),
-      ...fields,
-      reportPath: null,
-      coverPath: null,
-      status: "draft",
-      submittedAt: null,
-      reviewedAt: null,
-      reviewedBy: null,
-      reviewSummary: null,
-      featured: false,
-    };
-    await saveProject(project);
+    const { coverPath, result: project } = await withCoverUpdate(
+      {
+        kind: "project-cover",
+        mediaId: data.coverMediaId,
+        previousPath: null,
+        actor: user,
+      },
+      async ({ coverPath: nextCoverPath }) => {
+        const created: Project = {
+          id: newId(),
+          tenantId: "eee",
+          createdAt: now,
+          updatedAt: now,
+          createdBy: user.uid,
+          slug: slugWithSuffix(data.title),
+          ...fields,
+          reportPath: null,
+          coverPath: nextCoverPath,
+          status: "draft",
+          submittedAt: null,
+          reviewedAt: null,
+          reviewedBy: null,
+          reviewSummary: null,
+          featured: false,
+        };
+        await saveProject(created);
+        return created;
+      },
+    );
     await writeAudit({
       actor: user,
       action: "project.create",
       targetType: "project",
       targetId: project.id,
       targetLabel: project.title,
+      ...(coverPath ? { diff: { cover: "changed" } } : {}),
       ...(await requestMeta()),
     });
     revalidatePath("/portal/projects");
@@ -160,10 +185,22 @@ export async function submitProjectAction(id: string) {
       throw blocked("Add a supervisor before submitting so the right teacher gets the review.");
     if (!project.abstract || project.abstract.length < 50)
       throw blocked("Write an abstract of at least a few sentences before submitting.");
+    const submittedAt = new Date().toISOString();
     await updateProject(project.id, {
       status: "submitted",
-      submittedAt: new Date().toISOString(),
+      submittedAt,
       reviewSummary: null,
+    });
+    await emitDirectToPeople({
+      personIds: [project.supervisorId],
+      excludeUid: user.uid,
+      type: "project.submitted",
+      category: "project",
+      title: "Project submitted for review",
+      body: `${user.displayName} submitted "${project.title}" for your review.`,
+      href: `/portal/teach/reviews/${project.id}`,
+      actorName: user.displayName,
+      dedupeKey: `project:submit:${project.id}:${submittedAt}`,
     });
     await writeAudit({
       actor: user,
@@ -187,7 +224,21 @@ export async function withdrawProjectAction(id: string) {
     if (!project) throw new AppError("not-found", "Project");
     assertOwner(project, user);
     if (project.status !== "submitted") throw blocked("Only submitted projects can be withdrawn.");
+    const withdrawnAt = new Date().toISOString();
     await updateProject(project.id, { status: "draft", submittedAt: null });
+    if (project.supervisorId) {
+      await emitDirectToPeople({
+        personIds: [project.supervisorId],
+        excludeUid: user.uid,
+        type: "project.withdrawn",
+        category: "project",
+        title: "Project submission withdrawn",
+        body: `${user.displayName} withdrew "${project.title}" from review.`,
+        href: "/portal/teach/reviews",
+        actorName: user.displayName,
+        dedupeKey: `project:withdraw:${project.id}:${withdrawnAt}`,
+      });
+    }
     await writeAudit({
       actor: user,
       action: "project.withdraw",
@@ -251,6 +302,23 @@ export async function reviewProjectAction(id: string, input: unknown) {
       targetId: project.id,
       targetLabel: project.title,
       ...(await requestMeta()),
+    });
+    const decisionTitle =
+      review.decision === "approve"
+        ? "Project approved and published"
+        : review.decision === "changes"
+          ? "Project changes requested"
+          : "Project not accepted";
+    await emitDirectToPeople({
+      personIds: project.studentIds,
+      excludeUid: user.uid,
+      type: "project.reviewed",
+      category: "project",
+      title: decisionTitle,
+      body: `${user.displayName} reviewed "${project.title}": ${review.text}`,
+      href: `/portal/projects/${project.id}`,
+      actorName: user.displayName,
+      dedupeKey: `project:review:${project.id}:${now}`,
     });
     revalidatePath(`/portal/teach/reviews/${project.id}`);
     revalidatePath("/portal/teach/reviews");

@@ -41,7 +41,10 @@ describe("cursor", () => {
 describe("MemoryDb query semantics (mirror Firestore)", () => {
   it("paginates with limit+1 and opaque cursors without overlap", async () => {
     const { col } = await seeded();
-    const order = [["score", "asc"], ["id", "asc"]] as const;
+    const order = [
+      ["score", "asc"],
+      ["id", "asc"],
+    ] as const;
     const seen: string[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < 10; page++) {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { baseDoc, docId, longText, mediumText, slug, storagePath } from "./common";
+import { mediaIdSchema } from "./media";
 
 /** `researchAreas/{id}` */
 export const researchAreaSchema = baseDoc.extend({
@@ -29,7 +30,10 @@ export const researchAreaInput = z.object({
   icon: z.string().max(40).default("cpu"),
   order: z.coerce.number().int().default(100),
   active: z.boolean().default(true),
+  coverMediaId: mediaIdSchema.nullable().optional(),
 });
 export type ResearchAreaInput = z.infer<typeof researchAreaInput>;
 
-export type ResearchAreaPublic = Omit<ResearchArea, "tenantId" | "createdBy" | "coverPath">;
+export type ResearchAreaPublic = Omit<ResearchArea, "tenantId" | "createdBy" | "coverPath"> & {
+  coverUrl?: string | null;
+};

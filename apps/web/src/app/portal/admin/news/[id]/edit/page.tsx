@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { NewsForm } from "@/features/news/components/news-form";
 import { getNews } from "@/features/news/news.repo";
 import { requirePermission } from "@/lib/auth/guards";
+import { resolveUrl } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Edit article" };
 
@@ -20,6 +21,7 @@ export default async function EditNewsPage({ params }: { params: Promise<{ id: s
   if (!n) notFound();
   const canPublish = can(viewer.role, "news:publish");
   if (!canPublish && (n.createdBy !== viewer.uid || n.status === "published")) notFound();
+  const coverUrl = await resolveUrl(n.coverPath);
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <Link
@@ -41,7 +43,12 @@ export default async function EditNewsPage({ params }: { params: Promise<{ id: s
           ) : undefined
         }
       />
-      <NewsForm news={n} canPublish={canPublish} backHref="/portal/admin/news" />
+      <NewsForm
+        news={n}
+        initialCoverUrl={coverUrl}
+        canPublish={canPublish}
+        backHref="/portal/admin/news"
+      />
     </div>
   );
 }

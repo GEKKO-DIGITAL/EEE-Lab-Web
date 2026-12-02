@@ -12,6 +12,7 @@ import type { ResearchAreaPublic } from "@eee/schemas";
 
 import { Icon as ResearchIcon, RESEARCH_ICONS } from "@/components/icons";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
 import { PersonPicker, type PickedPerson } from "@/components/shared/person-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -130,6 +131,11 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
   const [head, setHead] = useState<PickedPerson[]>(
     area?.headPersonId && area.headName ? [{ id: area.headPersonId, name: area.headName }] : [],
   );
+  const [cover, setCover] = useState<CoverMediaValue>({
+    mediaId: undefined,
+    previewUrl: area?.coverUrl ?? null,
+  });
+  const [coverError, setCoverError] = useState<string | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -143,10 +149,11 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
   });
 
   function onSubmit(v: Values) {
+    setCoverError(null);
     start(async () => {
       const res = await saveResearchAreaAction({
         id: area?.id,
-        data: { ...v, headPersonId: head[0]?.id ?? null },
+        data: { ...v, headPersonId: head[0]?.id ?? null, coverMediaId: cover.mediaId },
       });
       if (res.ok) {
         toast.success(area ? "Research area updated" : "Research area created");
@@ -154,6 +161,7 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
         onClose();
       } else {
         applyFieldErrors(form, res.error.fieldErrors);
+        if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
         toast.error(res.error.title, { description: res.error.description });
       }
     });
@@ -222,6 +230,17 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
                 placeholder="Search faculty"
               />
             </div>
+            <ImageUploadField
+              kind="research-cover"
+              value={cover}
+              onChange={(next) => {
+                setCoverError(null);
+                setCover(next);
+              }}
+              error={coverError}
+              disabled={pending}
+              alt="Research area cover preview"
+            />
             <div className="grid gap-5 sm:grid-cols-3">
               <FormField
                 control={form.control}

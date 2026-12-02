@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { searchQuery } from "@/features/search/params";
 import { searchDocs } from "@/features/search/search.repo";
+import { errorResponse } from "@/lib/api/error-response";
 import { getViewer } from "@/lib/auth/session";
-import { toFailure } from "@/lib/errors/action-result";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 
 export async function GET(req: NextRequest) {
@@ -25,9 +25,6 @@ export async function GET(req: NextRequest) {
     );
     return res;
   } catch (e) {
-    const failure = toFailure("search", e);
-    return NextResponse.json(failure, {
-      status: failure.ok ? 200 : failure.error.code === "validation" ? 400 : 500,
-    });
+    return errorResponse("search", e, { validationStatus: 400 });
   }
 }

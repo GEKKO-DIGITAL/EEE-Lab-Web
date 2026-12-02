@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { baseDoc, isoDate, longText, mediumText, publishStatus, slug, storagePath } from "./common";
+import { mediaIdSchema } from "./media";
 
 export const newsAudience = z.enum(["public", "members", "students", "alumni"]);
 export type NewsAudience = z.infer<typeof newsAudience>;
@@ -33,6 +34,7 @@ export const newsInput = z.object({
   kind: newsKind.default("news"),
   audience: newsAudience.default("public"),
   pinned: z.boolean().default(false),
+  coverMediaId: mediaIdSchema.nullable().optional(),
 });
 export type NewsInput = z.infer<typeof newsInput>;
 

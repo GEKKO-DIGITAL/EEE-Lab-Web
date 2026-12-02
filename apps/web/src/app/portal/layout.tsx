@@ -1,15 +1,26 @@
 import { redirect } from "next/navigation";
 
-import { toViewerChip } from "@eee/schemas";
+import { isNotificationRole, toViewerChip } from "@eee/schemas";
 
 import { PortalSidebar, type PortalBadges } from "@/components/layout/portal-sidebar";
 import { PortalTopbar } from "@/components/layout/portal-topbar";
+import { NotificationsProvider } from "@/features/notifications/client/notifications-provider";
+import {
+  getInitialNotifications,
+  getNotificationState,
+} from "@/features/notifications/notifications.repo";
+import { resolveUserBroadcastRooms } from "@/features/notifications/rooms";
 import { getPortalBadges } from "@/features/portal/badges";
-import { getViewer } from "@/lib/auth/session";
+import { getCurrentUser, toSessionUser } from "@/lib/auth/session";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
-  const viewer = await getViewer();
-  if (!viewer) redirect("/sign-in");
+  const currentUser = await getCurrentUser();
+  if (!currentUser || currentUser.status === "suspended") {
+    // Route through refresh so a stale/revoked session cookie (e.g. after Alumni transition)
+    // is cleared cleanly before redirecting to /sign-in?reason=session.
+    redirect("/api/auth/refresh?next=/portal");
+  }
+  const viewer = toSessionUser(currentUser);
 
   // Pending users get a minimal shell without the sidebar.
   if (viewer.role === "pending") {
@@ -23,7 +34,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   const badges: PortalBadges = await getPortalBadges(viewer);
 
-  return (
+  const shell = (
     <div className="flex min-h-dvh">
       <aside className="bg-sidebar sticky top-0 hidden h-dvh w-64 shrink-0 border-r lg:block">
         <PortalSidebar role={viewer.role} badges={badges} />
@@ -36,4 +47,17 @@ export default async function PortalLayout({ children }: { children: React.React
       </div>
     </div>
   );
+
+  // Strictly Student, Alumni, and Teacher hydrate notifications and connect to Socket.IO.
+  if (isNotificationRole(currentUser.role) && currentUser.status === "active") {
+    const state = await getNotificationState(currentUser);
+    const rooms = await resolveUserBroadcastRooms(
+      { ...currentUser, role: currentUser.role },
+      state,
+    );
+    const initialNotifications = await getInitialNotifications(currentUser, rooms, state);
+    return <NotificationsProvider initial={initialNotifications}>{shell}</NotificationsProvider>;
+  }
+
+  return shell;
 }

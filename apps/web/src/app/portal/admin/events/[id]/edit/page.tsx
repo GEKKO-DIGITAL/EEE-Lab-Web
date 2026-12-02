@@ -10,6 +10,7 @@ import { EventForm } from "@/features/events/components/event-form";
 import { getEvent, listRegistrations } from "@/features/events/events.repo";
 import { requirePermission } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/format";
+import { resolveUrl } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Edit event" };
 
@@ -18,7 +19,10 @@ export default async function AdminEditEventPage({ params }: { params: Promise<{
   const { id } = await params;
   const ev = await getEvent(id);
   if (!ev) notFound();
-  const regs = ev.registrationOpen || ev.registeredCount > 0 ? await listRegistrations(ev.id) : [];
+  const [regs, coverUrl] = await Promise.all([
+    ev.registrationOpen || ev.registeredCount > 0 ? listRegistrations(ev.id) : Promise.resolve([]),
+    resolveUrl(ev.coverPath),
+  ]);
   const active = regs.filter((r) => r.status !== "cancelled");
 
   return (
@@ -33,6 +37,7 @@ export default async function AdminEditEventPage({ params }: { params: Promise<{
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <EventForm
           event={ev}
+          initialCoverUrl={coverUrl}
           initialOrganizers={ev.organizers.map((o) => ({ id: o.personId, name: o.name }))}
           canPublish
           canFeature

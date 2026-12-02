@@ -1,4 +1,11 @@
-import { COLLECTIONS, type Achievement, type Event, type Paper, type Person, type Project } from "@eee/schemas";
+import {
+  COLLECTIONS,
+  type Achievement,
+  type Event,
+  type Paper,
+  type Person,
+  type Project,
+} from "@eee/schemas";
 import { logger } from "firebase-functions";
 
 import { commitInChunks, db } from "./admin";
@@ -12,7 +19,8 @@ type PersonRef = { personId: string; name: string; slug: string };
  */
 export async function fanOutPersonRename(person: Pick<Person, "id" | "fullName" | "slug">) {
   const ref: PersonRef = { personId: person.id, name: person.fullName, slug: person.slug };
-  const swap = <R extends { personId?: string | null }>(list: R[]) => list.map((r) => (r.personId === person.id ? { ...r, ...ref } : r));
+  const swap = <R extends { personId?: string | null }>(list: R[]) =>
+    list.map((r) => (r.personId === person.id ? { ...r, ...ref } : r));
   const ops: Array<(b: FirebaseFirestore.WriteBatch) => void> = [];
   const touched = { papers: 0, events: 0, projects: 0, achievements: 0, researchAreas: 0 };
   const fs = db();
@@ -38,12 +46,42 @@ export async function fanOutPersonRename(person: Pick<Person, "id" | "fullName" 
     }
   };
 
-  await walk<Paper>(COLLECTIONS.papers, (q) => q.where("authorIds", "array-contains", person.id), (p) => ({ authors: swap(p.authors) }), "papers");
-  await walk<Event>(COLLECTIONS.events, (q) => q.where("organizerIds", "array-contains", person.id), (e) => ({ organizers: swap(e.organizers) }), "events");
-  await walk<Project>(COLLECTIONS.projects, (q) => q.where("studentIds", "array-contains", person.id), (p) => ({ students: swap(p.students) }), "projects");
-  await walk<Project>(COLLECTIONS.projects, (q) => q.where("supervisorId", "==", person.id), () => ({ supervisor: ref }), "projects");
-  await walk<Achievement>(COLLECTIONS.achievements, (q) => q.where("recipientIds", "array-contains", person.id), (a) => ({ recipients: swap(a.recipients) }), "achievements");
-  await walk(COLLECTIONS.researchAreas, (q) => q.where("headPersonId", "==", person.id), () => ({ headName: person.fullName }), "researchAreas");
+  await walk<Paper>(
+    COLLECTIONS.papers,
+    (q) => q.where("authorIds", "array-contains", person.id),
+    (p) => ({ authors: swap(p.authors) }),
+    "papers",
+  );
+  await walk<Event>(
+    COLLECTIONS.events,
+    (q) => q.where("organizerIds", "array-contains", person.id),
+    (e) => ({ organizers: swap(e.organizers) }),
+    "events",
+  );
+  await walk<Project>(
+    COLLECTIONS.projects,
+    (q) => q.where("studentIds", "array-contains", person.id),
+    (p) => ({ students: swap(p.students) }),
+    "projects",
+  );
+  await walk<Project>(
+    COLLECTIONS.projects,
+    (q) => q.where("supervisorId", "==", person.id),
+    () => ({ supervisor: ref }),
+    "projects",
+  );
+  await walk<Achievement>(
+    COLLECTIONS.achievements,
+    (q) => q.where("recipientIds", "array-contains", person.id),
+    (a) => ({ recipients: swap(a.recipients) }),
+    "achievements",
+  );
+  await walk(
+    COLLECTIONS.researchAreas,
+    (q) => q.where("headPersonId", "==", person.id),
+    () => ({ headName: person.fullName }),
+    "researchAreas",
+  );
 
   await commitInChunks(ops);
   logger.info("[fanout] person rename propagated", { personId: person.id, ...touched });

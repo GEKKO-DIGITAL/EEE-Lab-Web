@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { docId, email, isoDate } from "./common";
+import { docId, email, isoDate, yearSchema } from "./common";
 
 export const roleSchema = z.enum([
   "pending",
@@ -45,11 +45,14 @@ export const userSchema = z.object({
   requestedRole: z.enum(["student", "alumni", "teacher"]).nullable().default(null),
   requestedStudentId: z.string().trim().max(40).nullable().default(null),
   requestedBatch: z.string().trim().max(20).nullable().default(null),
+  requestedGraduationYear: yearSchema.nullable().default(null),
   note: z.string().trim().max(600).nullable().default(null),
   /** Optional proof of identity (ID card photo or PDF) for the reviewer; deleted once the request is decided. */
   proof: registrationProofSchema.nullable().default(null),
   /** Bumped to invalidate every session for this account. */
   sessionVersion: z.number().int().min(0).default(0),
+  /** Set when an automated transition promoted `users.role` but Firebase Auth claims sync failed and must be retried. */
+  authClaimsSyncPending: z.boolean().optional(),
   lastLoginAt: isoDate.nullable().default(null),
   approvedAt: isoDate.nullable().default(null),
   approvedBy: z.string().nullable().default(null),

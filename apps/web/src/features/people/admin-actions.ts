@@ -4,10 +4,14 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { personToSearchDoc } from "@eee/search";
-import { personAdminInput, personPrivateContactSchema } from "@eee/schemas";
+import { getDhakaYear, personAdminInput, personPrivateContactSchema } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { getUserByUid, updateUser } from "@/features/auth/users.repo";
+import {
+  closePendingGraduationRequest,
+  syncLinkedRoleForPersonType,
+} from "@/features/graduation/transition";
 import { fanOutPersonRename } from "@/features/people/fanout";
 import {
   deletePerson,
@@ -19,7 +23,7 @@ import {
 } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildPersonDoc } from "@/lib/domain/person";
 import { AppError, blocked } from "@/lib/errors/app-error";
@@ -50,6 +54,24 @@ export async function savePersonAction(raw: unknown) {
       existing: existing ?? undefined,
     });
 
+    const currentYear = getDhakaYear();
+    const typeOrYearChanged =
+      !existing ||
+      existing.type !== person.type ||
+      existing.graduationYear !== person.graduationYear;
+    if (
+      typeOrYearChanged &&
+      person.type === "student" &&
+      person.graduationYear !== null &&
+      person.graduationYear < currentYear
+    ) {
+      throw new AppError("validation", undefined, {
+        fieldErrors: {
+          graduationYear: `Set expected graduation year to ${currentYear} or later for current students, otherwise the scheduled job will transition them to Alumni.`,
+        },
+      });
+    }
+
     if (person.studentIdNorm) {
       const clash = await getPersonByStudentId(person.studentIdNorm);
       if (clash && clash.id !== person.id)
@@ -61,6 +83,20 @@ export async function savePersonAction(raw: unknown) {
     await savePerson(person);
     await upsertSearchDoc(personToSearchDoc(person, now));
     if (existing && existing.fullName !== person.fullName) await fanOutPersonRename(person);
+    if (existing && existing.type !== person.type) {
+      if (
+        (existing.type === "student" && person.type === "alumni") ||
+        (existing.type === "alumni" && person.type === "student")
+      ) {
+        await syncLinkedRoleForPersonType(person, person.type);
+      }
+      if (existing.type === "student" && person.type === "alumni") {
+        await closePendingGraduationRequest(person.id);
+      }
+      await recountPublicStatsIfMemory();
+    } else if (!existing && person.visibility === "public") {
+      await recountPublicStatsIfMemory();
+    }
 
     await writeAudit({
       actor,

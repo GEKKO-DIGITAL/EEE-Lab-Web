@@ -1,6 +1,7 @@
 import {
   Activity,
   Award,
+  Bell,
   BookOpen,
   Bot,
   Briefcase,
@@ -37,6 +38,7 @@ import {
 export const ICONS: Record<string, LucideIcon> = {
   activity: Activity,
   award: Award,
+  bell: Bell,
   "book-open": BookOpen,
   bot: Bot,
   briefcase: Briefcase,

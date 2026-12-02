@@ -77,3 +77,52 @@ export async function saveStats(s: PublicStats) {
     .collection<PublicStats & { id: string }>(COLLECTIONS.stats)
     .set("public", { ...s, id: "public" });
 }
+
+/** Recount public headline numbers directly from source collections. */
+export async function computePublicStats(): Promise<PublicStats> {
+  const db = await getDb();
+  const count = (name: string, where: Array<readonly [string, "==", unknown]> = []) =>
+    db.collection<{ id: string }>(name).count({ where: [...where] });
+  const [students, alumni, teachers, papers, events, projects, researchAreas] = await Promise.all([
+    count(COLLECTIONS.people, [
+      ["type", "==", "student"],
+      ["visibility", "==", "public"],
+    ]),
+    count(COLLECTIONS.people, [
+      ["type", "==", "alumni"],
+      ["visibility", "==", "public"],
+    ]),
+    count(COLLECTIONS.people, [
+      ["type", "==", "teacher"],
+      ["visibility", "==", "public"],
+    ]),
+    count(COLLECTIONS.papers, [["status", "==", "published"]]),
+    count(COLLECTIONS.events, [["status", "==", "published"]]),
+    count(COLLECTIONS.projects, [["status", "==", "published"]]),
+    count(COLLECTIONS.researchAreas, [["active", "==", true]]),
+  ]);
+  return {
+    students,
+    alumni,
+    teachers,
+    papers,
+    events,
+    projects,
+    researchAreas,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Recount public stats ONLY in memory/demo mode where Cloud Function Firestore
+ * triggers (`onPersonWritten`, etc.) are not running. In Firestore mode, relying
+ * on triggers avoids overwriting `stats/public` right before `FieldValue.increment`
+ * fires and double-counting transitions.
+ */
+export async function recountPublicStatsIfMemory(): Promise<PublicStats | null> {
+  const db = await getDb();
+  if (db.kind !== "memory") return null;
+  const stats = await computePublicStats();
+  await saveStats(stats);
+  return stats;
+}

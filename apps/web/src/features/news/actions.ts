@@ -5,15 +5,17 @@ import { z } from "zod";
 
 import { can } from "@eee/rbac";
 import { newsToSearchDoc } from "@eee/search";
-import { newsInput, publishStatus, type News } from "@eee/schemas";
+import { audienceToRoleRooms, newsInput, publishStatus, type News } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { emitBroadcastNotification } from "@/features/notifications/emit";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildNewsDoc } from "@/lib/domain/content";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
+import { dropMediaObject, withCoverUpdate } from "@/lib/media/commit";
 
 import { deleteNews, getNews, saveNews } from "./news.repo";
 
@@ -62,7 +64,20 @@ export async function saveNewsAction(raw: unknown) {
         : (existing?.publishedAt ?? null);
     if (input.status === "published" && (!existing || existing.status !== "published"))
       doc.publishedAt = now;
-    await saveNews(doc);
+
+    const { change: coverChange } = await withCoverUpdate(
+      {
+        kind: "news-cover",
+        mediaId: input.data.coverMediaId,
+        previousPath: existing?.coverPath,
+        actor,
+        canOverrideOwner: isPublisher,
+      },
+      async ({ coverPath }) => {
+        doc.coverPath = coverPath;
+        await saveNews(doc);
+      },
+    );
     await upsertSearchDoc(newsToSearchDoc(doc, now), `news_${doc.id}`);
     await writeAudit({
       actor,
@@ -76,8 +91,22 @@ export async function saveNewsAction(raw: unknown) {
       targetType: "news",
       targetId: doc.id,
       targetLabel: doc.title,
+      ...(coverChange !== "unchanged" ? { diff: { cover: coverChange } } : {}),
       ...(await requestMeta()),
     });
+    if (input.status === "published" && (!existing || existing.status !== "published")) {
+      await emitBroadcastNotification({
+        targetRooms: audienceToRoleRooms(doc.audience),
+        excludeUid: actor.uid,
+        type: "news.published",
+        category: "news",
+        title: doc.kind === "notice" ? `Notice: ${doc.title}` : doc.title,
+        body: doc.excerpt?.trim() || "A new department update has been published.",
+        href: `/portal/news/${doc.slug}`,
+        actorName: actor.displayName,
+        dedupeKey: `news:publish:${doc.id}`,
+      });
+    }
     invalidateNews(doc.slug);
     return { id: doc.id, slug: doc.slug };
   });
@@ -111,6 +140,19 @@ export async function setNewsStatusAction(raw: unknown) {
       targetLabel: n.title,
       ...(await requestMeta()),
     });
+    if (status === "published" && n.status !== "published") {
+      await emitBroadcastNotification({
+        targetRooms: audienceToRoleRooms(next.audience),
+        excludeUid: actor.uid,
+        type: "news.published",
+        category: "news",
+        title: next.kind === "notice" ? `Notice: ${next.title}` : next.title,
+        body: next.excerpt?.trim() || "A new department update has been published.",
+        href: `/portal/news/${next.slug}`,
+        actorName: actor.displayName,
+        dedupeKey: `news:publish:${next.id}`,
+      });
+    }
     invalidateNews(n.slug);
   });
 }
@@ -141,6 +183,7 @@ export async function deleteNewsAction(raw: unknown) {
     const n = await getNews(id);
     if (!n) throw new AppError("not-found", "Article");
     await deleteNews(id);
+    await dropMediaObject(n.coverPath);
     await upsertSearchDoc(null, `news_${id}`);
     await writeAudit({
       actor,

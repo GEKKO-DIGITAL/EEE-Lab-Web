@@ -5,7 +5,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/env";
 import { fail } from "@/lib/errors/action-result";
 
-type Bucket = "auth" | "contact" | "search" | "upload" | "signup";
+type Bucket =
+  | "auth"
+  | "contact"
+  | "search"
+  | "upload"
+  | "media"
+  | "signup"
+  | "graduation"
+  | "realtime"
+  | "realtimeIp";
 
 const LIMITS: Record<Bucket, { tokens: number; window: `${number} ${"s" | "m" | "h"}` }> = {
   auth: { tokens: 10, window: "1 m" },
@@ -13,6 +22,10 @@ const LIMITS: Record<Bucket, { tokens: number; window: `${number} ${"s" | "m" | 
   contact: { tokens: 3, window: "10 m" },
   search: { tokens: 60, window: "1 m" },
   upload: { tokens: 20, window: "10 m" },
+  media: { tokens: 60, window: "10 m" },
+  graduation: { tokens: 5, window: "10 m" },
+  realtime: { tokens: 30, window: "1 m" },
+  realtimeIp: { tokens: 120, window: "1 m" },
 };
 
 type Limiter = { limit: (key: string) => Promise<{ success: boolean; reset: number }> };
@@ -45,7 +58,10 @@ async function getLimiter(bucket: Bucket): Promise<Limiter> {
   const cfg = LIMITS[bucket];
   let limiter: Limiter;
   if (env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
-    const [{ Ratelimit }, { Redis }] = await Promise.all([import("@upstash/ratelimit"), import("@upstash/redis")]);
+    const [{ Ratelimit }, { Redis }] = await Promise.all([
+      import("@upstash/ratelimit"),
+      import("@upstash/redis"),
+    ]);
     const rl = new Ratelimit({
       redis: new Redis({ url: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN }),
       limiter: Ratelimit.slidingWindow(cfg.tokens, cfg.window),
@@ -66,7 +82,11 @@ export function clientIp(req: NextRequest | Request) {
 }
 
 /** Returns a 429 response when limited, otherwise null. */
-export async function enforceRateLimit(req: NextRequest | Request, bucket: Bucket, key = clientIp(req)) {
+export async function enforceRateLimit(
+  req: NextRequest | Request,
+  bucket: Bucket,
+  key = clientIp(req),
+) {
   const limiter = await getLimiter(bucket);
   const { success, reset } = await limiter.limit(key);
   if (success) return null;
