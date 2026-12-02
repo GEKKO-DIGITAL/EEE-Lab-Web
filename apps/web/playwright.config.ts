@@ -17,14 +17,14 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: process.env.CI ? `pnpm start -p ${PORT}` : `pnpm dev -p ${PORT}`,
+    // E2E uses AUTH_MODE=demo, which is hard-disabled in production builds (NODE_ENV=production),
+    // so both local and CI runs boot the dev server with an isolated dist directory.
+    command: `pnpm dev -p ${PORT}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
-      // Locally the e2e dev server must not share `.next` with the dev server on :3000.
-      // CI runs `next start` on the regular build output.
-      ...(process.env.CI ? {} : { NEXT_DIST_DIR: ".next-e2e" }),
+      NEXT_DIST_DIR: ".next-e2e",
       DATA_SOURCE: "memory",
       AUTH_MODE: "demo",
       NEXT_PUBLIC_AUTH_MODE: "demo",
