@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { baseDoc, isoDate, mediumText, publishStatus, slug, storagePath } from "./common";
-
+//test
 /** `galleryAlbums/{id}` */
 export const galleryAlbumSchema = baseDoc.extend({
   slug,
