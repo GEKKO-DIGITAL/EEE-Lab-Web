@@ -11,6 +11,7 @@ describe("functions entry", () => {
     expect(Object.keys(mod).sort()).toEqual(
       [
         "cleanupInvitesDaily",
+        "cleanupOrphanMediaDaily",
         "onAchievementWritten",
         "onAuthUserDeleted",
         "onEventWritten",
@@ -21,8 +22,10 @@ describe("functions entry", () => {
         "onProjectWritten",
         "onResearchAreaWritten",
         "purgeAuditLogsDaily",
+        "purgeNotificationsDaily",
         "recomputeStatsHourly",
         "repairSearchIndexDaily",
+        "transitionGraduatedStudentsDaily",
       ].sort(),
     );
   });

@@ -4,12 +4,13 @@ import { useState } from "react";
 import { Menu } from "lucide-react";
 
 import { ROLE_LABEL } from "@eee/rbac";
-import type { ViewerChip } from "@eee/schemas";
+import { isNotificationRole, type ViewerChip } from "@eee/schemas";
 
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 
 import { PortalSidebar, type PortalBadges } from "./portal-sidebar";
 
@@ -32,6 +33,7 @@ export function PortalTopbar({ viewer, badges }: { viewer: ViewerChip; badges: P
         {ROLE_LABEL[viewer.role]}
       </span>
       <div className="ml-auto flex items-center gap-1.5">
+        {isNotificationRole(viewer.role) ? <NotificationBell /> : null}
         <ThemeToggle />
         <UserMenu viewer={viewer} />
       </div>

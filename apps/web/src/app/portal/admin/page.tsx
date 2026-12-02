@@ -96,6 +96,7 @@ export default async function AdminOverview() {
                       <p className="num text-muted-foreground truncate text-xs">
                         {u.requestedRole ?? "—"} · {u.requestedStudentId ?? "no ID"} ·{" "}
                         {u.requestedBatch ?? "—"}
+                        {u.requestedGraduationYear ? ` · Grad ${u.requestedGraduationYear}` : ""}
                       </p>
                     </div>
                     <span className="num text-muted-foreground text-xs">

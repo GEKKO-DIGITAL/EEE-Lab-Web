@@ -2,14 +2,19 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 
-import { COLLECTIONS, siteSettingsSchema, type PublicStats } from "@eee/schemas";
+import { siteSettingsSchema } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
-import { getDb } from "@/lib/db";
 import { safeAction } from "@/lib/errors/action-result";
 
-import { CACHE_TAGS, getSiteSettings, saveSettings, saveStats } from "./site.repo";
+import {
+  CACHE_TAGS,
+  computePublicStats,
+  getSiteSettings,
+  saveSettings,
+  saveStats,
+} from "./site.repo";
 
 export async function saveSettingsAction(raw: unknown) {
   return safeAction("settings.save", async () => {
@@ -40,39 +45,7 @@ export async function saveSettingsAction(raw: unknown) {
 export async function recomputeStatsAction() {
   return safeAction("stats.recompute", async () => {
     const actor = await requirePermission("settings:edit");
-    const db = await getDb();
-    const count = (name: string, where: Array<readonly [string, "==", unknown]> = []) =>
-      db.collection<{ id: string }>(name).count({ where: [...where] });
-    const [students, alumni, teachers, papers, events, projects, researchAreas] = await Promise.all(
-      [
-        count(COLLECTIONS.people, [
-          ["type", "==", "student"],
-          ["visibility", "==", "public"],
-        ]),
-        count(COLLECTIONS.people, [
-          ["type", "==", "alumni"],
-          ["visibility", "==", "public"],
-        ]),
-        count(COLLECTIONS.people, [
-          ["type", "==", "teacher"],
-          ["visibility", "==", "public"],
-        ]),
-        count(COLLECTIONS.papers, [["status", "==", "published"]]),
-        count(COLLECTIONS.events, [["status", "==", "published"]]),
-        count(COLLECTIONS.projects, [["status", "==", "published"]]),
-        count(COLLECTIONS.researchAreas, [["active", "==", true]]),
-      ],
-    );
-    const stats: PublicStats = {
-      students,
-      alumni,
-      teachers,
-      papers,
-      events,
-      projects,
-      researchAreas,
-      updatedAt: new Date().toISOString(),
-    };
+    const stats = await computePublicStats();
     await saveStats(stats);
     await writeAudit({
       actor,

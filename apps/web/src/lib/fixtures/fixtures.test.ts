@@ -48,7 +48,25 @@ describe("fixture dataset", () => {
 
   it("ships one demo user per role plus pending applicants", () => {
     const roles = new Set(d.users.map((u) => u.role));
-    for (const r of ["student", "alumni", "teacher", "admin", "superadmin", "masteradmin", "pending"]) expect(roles.has(r as never)).toBe(true);
+    for (const r of [
+      "student",
+      "alumni",
+      "teacher",
+      "admin",
+      "superadmin",
+      "masteradmin",
+      "pending",
+    ])
+      expect(roles.has(r as never)).toBe(true);
     expect(d.users.filter((u) => u.status === "pending").length).toBeGreaterThan(3);
+  });
+
+  it("assigns expected graduation years to student fixtures and pending applicants", () => {
+    const students = d.people.filter((p) => p.type === "student");
+    expect(students.every((s) => s.graduationYear === Number(s.batch) + 4)).toBe(true);
+    const pending = d.users.filter((u) => u.status === "pending");
+    expect(pending.every((u) => u.requestedGraduationYear === Number(u.requestedBatch) + 4)).toBe(
+      true,
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { atLeast, type Role } from "./roles";
+import { atLeast, MEMBER_ROLES, type Role } from "./roles";
 
 export type RoutePolicy = {
   /** Path prefix (matched with startsWith after normalising trailing slashes). */
@@ -21,10 +21,13 @@ export const ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "/portal/admin/research-areas", min: "superadmin" },
   { prefix: "/portal/admin", min: "admin" },
   { prefix: "/portal/teach", min: "teacher" },
+  { prefix: "/portal/notifications", min: "student", roles: [...MEMBER_ROLES] },
   { prefix: "/portal/pending", min: "pending" },
   { prefix: "/portal", min: "student" },
   { prefix: "/api/registration", min: "pending" },
+  { prefix: "/api/uploads", min: "student" },
   { prefix: "/api/admin", min: "admin" },
+  { prefix: "/api/portal/notifications", min: "student", roles: [...MEMBER_ROLES] },
   { prefix: "/api/portal", min: "student" },
 ];
 
@@ -52,7 +55,10 @@ export function decideRoute(pathname: string, role: Role | null): RouteDecision 
   const policy = findRoutePolicy(pathname);
   if (!policy) return "public";
   if (!role) return "sign-in";
-  if (policy.roles) return policy.roles.includes(role) ? "allow" : "forbidden";
+  if (policy.roles) {
+    if (policy.roles.includes(role)) return "allow";
+    return role === "pending" ? "pending" : "forbidden";
+  }
   if (atLeast(role, policy.min)) return "allow";
   if (role === "pending") return "pending";
   return "forbidden";

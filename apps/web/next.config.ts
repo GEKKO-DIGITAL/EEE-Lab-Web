@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "2mb",
     },
   },
-  serverExternalPackages: ["firebase-admin"],
+  serverExternalPackages: ["firebase-admin", "sharp", "socket.io"],
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

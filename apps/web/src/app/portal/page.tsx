@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ArrowRight, CalendarCheck, FlaskConical, Newspaper, UserRound } from "lucide-react";
 
 import { atLeast, homeFor } from "@eee/rbac";
+import { getDhakaYear, isInGraduationGraceWindow } from "@eee/schemas";
 
 import { EventCard } from "@/components/cards/event-card";
 import { NewsCard } from "@/components/cards/news-card";
@@ -16,6 +17,9 @@ import { StatusPill } from "@/components/shared/status-pill";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { listEvents, listMyRegistrations } from "@/features/events/events.repo";
+import { GraduationBanner } from "@/features/graduation/components/graduation-banner";
+import { getGraduationRequest } from "@/features/graduation/graduation.repo";
+import { toGraduationRequestSummary } from "@/features/graduation/presenters";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
 import { listOpportunities } from "@/features/opportunities/opportunities.repo";
 import { getPersonById, toPublic } from "@/features/people/people.repo";
@@ -51,6 +55,11 @@ export default async function PortalDashboard() {
     upcoming.items.map((e) => e.id),
   );
   const publicPerson = person ? await toPublic(person) : null;
+  const showGraduationBanner =
+    user.role === "student" && person !== null && isInGraduationGraceWindow(person);
+  const graduationRequest =
+    showGraduationBanner && person ? await getGraduationRequest(person.id) : null;
+  const currentYear = getDhakaYear();
   const firstName = user.displayName.split(" ")[0] ?? user.displayName;
   const newsItems = [
     ...pinned,
@@ -76,6 +85,14 @@ export default async function PortalDashboard() {
           </Button>
         }
       />
+
+      {showGraduationBanner && person?.graduationYear ? (
+        <GraduationBanner
+          graduationYear={person.graduationYear}
+          currentYear={currentYear}
+          request={toGraduationRequestSummary(graduationRequest)}
+        />
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MultimeterStat

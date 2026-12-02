@@ -11,14 +11,23 @@ export type ActionResult<T = void> =
   | { ok: true; data: T }
   | {
       ok: false;
-      error: { code: ErrorCode; title: string; description: string; fieldErrors?: Record<string, string> };
+      error: {
+        code: ErrorCode;
+        title: string;
+        description: string;
+        fieldErrors?: Record<string, string>;
+      };
     };
 
 export function ok<T>(data: T): ActionResult<T> {
   return { ok: true, data };
 }
 
-export function fail<T = never>(code: ErrorCode, fieldErrors?: Record<string, string>, override?: string): ActionResult<T> {
+export function fail<T = never>(
+  code: ErrorCode,
+  fieldErrors?: Record<string, string>,
+  override?: string,
+): ActionResult<T> {
   const m = toUserMessage(code);
   return {
     ok: false,
@@ -56,7 +65,12 @@ export function toFailure<T>(name: string, e: unknown): ActionResult<T> {
     return fail<T>(e.code, e.fieldErrors, e.userMessage);
   }
   // Next.js redirect()/notFound() throw special errors that must propagate.
-  if (typeof e === "object" && e && "digest" in e && typeof (e as { digest: unknown }).digest === "string") {
+  if (
+    typeof e === "object" &&
+    e &&
+    "digest" in e &&
+    typeof (e as { digest: unknown }).digest === "string"
+  ) {
     throw e;
   }
   console.error(`[action:${name}] unexpected`, e);

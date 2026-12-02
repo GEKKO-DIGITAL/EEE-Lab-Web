@@ -4,7 +4,7 @@ import { z } from "zod";
 import { can } from "@eee/rbac";
 
 import { getUserByUid } from "@/features/auth/users.repo";
-import { getViewer } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { fail } from "@/lib/errors/action-result";
 import { readProof } from "@/lib/storage";
 
@@ -14,9 +14,9 @@ const query = z.object({ uid: z.string().min(1).max(128) });
 
 /** Streams one applicant's proof to a reviewer. Private, never cached, served as inert content. */
 export async function GET(req: NextRequest) {
-  const viewer = await getViewer();
-  if (!viewer) return NextResponse.json(fail("unauthenticated"), { status: 401 });
-  if (!can(viewer.role, "registrations:review"))
+  const reviewer = await getCurrentUser();
+  if (!reviewer) return NextResponse.json(fail("unauthenticated"), { status: 401 });
+  if (reviewer.status !== "active" || !can(reviewer.role, "registrations:review"))
     return NextResponse.json(fail("forbidden"), { status: 403 });
 
   const parsed = query.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));

@@ -8,7 +8,13 @@ const getCurrentUser = vi.fn<() => Promise<User | null>>();
 vi.mock("./session", () => ({ getCurrentUser: () => getCurrentUser() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
-import { assertPermission, requireMember, requirePermission, requireRole, requireUser } from "./guards";
+import {
+  assertPermission,
+  requireMember,
+  requirePermission,
+  requireRole,
+  requireUser,
+} from "./guards";
 
 const base: User = {
   uid: "u1",
@@ -24,6 +30,7 @@ const base: User = {
   requestedRole: null,
   requestedStudentId: null,
   requestedBatch: null,
+  requestedGraduationYear: null,
   note: null,
   proof: null,
   sessionVersion: 0,

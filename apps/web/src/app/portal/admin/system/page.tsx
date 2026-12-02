@@ -5,17 +5,25 @@ import { can } from "@eee/rbac";
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { Card, CardContent } from "@/components/ui/card";
 import { env } from "@/env";
+import { previewAlumniTransition } from "@/features/graduation/transition";
 import { getPublicStats } from "@/features/site/site.repo";
-import { ExportPanel, StatsPanel } from "@/features/system/components/system-panel";
+import {
+  AlumniTransitionPanel,
+  ExportPanel,
+  StatsPanel,
+} from "@/features/system/components/system-panel";
 import { EXPORT_KEYS, EXPORTABLE } from "@/features/system/export";
-import { requirePermission } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/guards";
 import { formatRelative } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Data & export" };
 
 export default async function SystemPage() {
-  const viewer = await requirePermission("settings:edit");
-  const stats = await getPublicStats();
+  const viewer = await requireRole("masteradmin");
+  const [stats, transitionPreview] = await Promise.all([
+    getPublicStats(),
+    previewAlumniTransition(),
+  ]);
   const options = EXPORT_KEYS.map((k) => ({ key: k, label: EXPORTABLE[k].label }));
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -33,6 +41,12 @@ export default async function SystemPage() {
           { label: "Projects", value: stats.projects },
           { label: "Research areas", value: stats.researchAreas },
         ]}
+      />
+      <AlumniTransitionPanel
+        currentYear={transitionPreview.currentYear}
+        eligibleCount={transitionPreview.eligibleCount}
+        pausedCount={transitionPreview.pausedCount}
+        canRun={viewer.role === "masteradmin"}
       />
       <ExportPanel options={options} canExport={can(viewer.role, "data:export")} />
       <Card>

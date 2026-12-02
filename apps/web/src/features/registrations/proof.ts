@@ -2,14 +2,18 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import type { User } from "@eee/schemas";
+import { COLLECTIONS, PROOF_MAX_EDGE, type User } from "@eee/schemas";
 
-import { updateUser } from "@/features/auth/users.repo";
+import { getDb } from "@/lib/db";
+import { checkProof, PROOF_EXTENSION, safeProofName, type ProofType } from "@/lib/domain/proof";
 import { AppError, blocked } from "@/lib/errors/app-error";
-import { checkProof, PROOF_EXTENSION, safeProofName } from "@/lib/domain/proof";
+import { processImage } from "@/lib/media/process-image";
 import { deleteProof, putProof } from "@/lib/storage";
 
-/** Validate by content, store privately, and replace any earlier proof. */
+/**
+ * Validate by content, compress images server-side to <= 2 MiB WebP (PDFs must
+ * already be <= 2 MiB), store privately, and replace any earlier proof.
+ */
 export async function attachProof(user: User, fileName: string, bytes: Uint8Array) {
   const check = checkProof(bytes);
   if (!check.ok) {
@@ -21,30 +25,56 @@ export async function attachProof(user: User, fileName: string, bytes: Uint8Arra
       "validation",
     );
   }
-  const path = `registration-proofs/${user.uid}/${randomUUID()}.${PROOF_EXTENSION[check.type]}`;
-  await putProof(path, bytes, check.type);
-  const previous = user.proof?.path;
-  await updateUser(user.uid, {
-    proof: {
-      path,
-      name: safeProofName(fileName, check.type),
-      contentType: check.type,
-      size: bytes.length,
-      uploadedAt: new Date().toISOString(),
-    },
-  });
+
+  let storedBytes = bytes;
+  let storedType: ProofType = check.type;
+  if (check.type !== "application/pdf") {
+    const processed = await processImage(bytes, { maxEdge: PROOF_MAX_EDGE });
+    storedBytes = processed.bytes;
+    storedType = processed.contentType;
+  }
+
+  const displayName = safeProofName(fileName, storedType);
+  const path = `registration-proofs/${user.uid}/${randomUUID()}.${PROOF_EXTENSION[storedType]}`;
+  await putProof(path, storedBytes, storedType);
+  let previous: string | undefined;
+  try {
+    const db = await getDb();
+    const users = db.collection<User & { id: string }>(COLLECTIONS.users);
+    const now = db.now();
+    previous = await db.transaction(async (tx) => {
+      const fresh = await tx.get(users, user.uid);
+      if (!fresh || fresh.status !== "pending") {
+        throw new AppError("forbidden", "Registration is no longer pending");
+      }
+      const prev = fresh.proof?.path;
+      tx.update(users, user.uid, {
+        proof: {
+          path,
+          name: displayName,
+          contentType: storedType,
+          size: storedBytes.length,
+          uploadedAt: now,
+        },
+        updatedAt: now,
+      });
+      return prev;
+    });
+  } catch (err) {
+    await dropProofFile(path);
+    throw err;
+  }
   if (previous) await dropProofFile(previous);
-  return { name: safeProofName(fileName, check.type) };
+  return { name: displayName };
 }
 
-/** Remove the stored file and the reference once a request has been decided. */
-export async function clearProof(user: Pick<User, "uid" | "proof">) {
-  if (!user.proof) return;
-  await dropProofFile(user.proof.path);
-  await updateUser(user.uid, { proof: null });
-}
-
-async function dropProofFile(path: string) {
+/**
+ * Best-effort delete of a stored proof file. Callers clear `users.proof` themselves,
+ * inside the same transaction that decides the request, so the reference and the
+ * file can never disagree.
+ */
+export async function dropProofFile(path: string | null | undefined) {
+  if (!path) return;
   try {
     await deleteProof(path);
   } catch (e) {

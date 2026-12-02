@@ -1,5 +1,10 @@
 import { getApps, initializeApp } from "firebase-admin/app";
-import { FieldValue, getFirestore, type DocumentSnapshot, type Firestore } from "firebase-admin/firestore";
+import {
+  FieldValue,
+  getFirestore,
+  type DocumentSnapshot,
+  type Firestore,
+} from "firebase-admin/firestore";
 
 /** Single Admin app per instance; credentials come from the runtime service account. */
 export function app() {
@@ -30,7 +35,10 @@ export function docOf<T extends { id: string }>(snap: DocumentSnapshot | undefin
 }
 
 /** Commit `ops` in chunks so we never exceed Firestore's 500-writes-per-batch limit. */
-export async function commitInChunks(ops: Array<(b: FirebaseFirestore.WriteBatch) => void>, size = 400) {
+export async function commitInChunks(
+  ops: Array<(b: FirebaseFirestore.WriteBatch) => void>,
+  size = 400,
+) {
   for (let i = 0; i < ops.length; i += size) {
     const batch = db().batch();
     for (const op of ops.slice(i, i + size)) op(batch);

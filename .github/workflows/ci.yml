@@ -35,13 +35,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - name: Upload Next build (for e2e)
-        uses: actions/upload-artifact@v4
-        with:
-          name: next-build
-          path: apps/web/.next
-          retention-days: 1
-          if-no-files-found: error
 
   e2e:
     name: Playwright smoke
@@ -56,10 +49,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: next-build
-          path: apps/web/.next
       - run: pnpm --filter @eee/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
         env:

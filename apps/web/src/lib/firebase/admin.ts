@@ -19,8 +19,14 @@ function init(): App {
   const storageBucket = env.FIREBASE_STORAGE_BUCKET ?? env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
 
   if (env.FIREBASE_SERVICE_ACCOUNT_BASE64) {
-    const json = JSON.parse(Buffer.from(env.FIREBASE_SERVICE_ACCOUNT_BASE64, "base64").toString("utf8"));
-    return initializeApp({ credential: cert(json), projectId: json.project_id ?? projectId, storageBucket });
+    const json = JSON.parse(
+      Buffer.from(env.FIREBASE_SERVICE_ACCOUNT_BASE64, "base64").toString("utf8"),
+    );
+    return initializeApp({
+      credential: cert(json),
+      projectId: json.project_id ?? projectId,
+      storageBucket,
+    });
   }
   // Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS, Cloud Run, emulators).
   return initializeApp({ projectId, storageBucket });

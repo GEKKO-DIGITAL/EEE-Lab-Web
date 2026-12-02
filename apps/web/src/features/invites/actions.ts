@@ -70,6 +70,7 @@ export async function acceptInviteDemoAction(input: { token: string; displayName
       requestedRole: null,
       requestedStudentId: null,
       requestedBatch: null,
+      requestedGraduationYear: null,
       note: null,
       proof: null,
       sessionVersion: 0,

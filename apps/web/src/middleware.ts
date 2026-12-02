@@ -27,8 +27,10 @@ export async function middleware(req: NextRequest) {
   const claims = token && SECRET ? await verifySession(token, SECRET) : null;
   const role = claims && claims.status !== "suspended" ? claims.role : null;
 
-  // Signed-in users skip the auth pages.
-  if (claims && role && (pathname === "/sign-in" || pathname === "/sign-up")) {
+  // Signed-in users skip the auth pages unless arriving from an explicit session-expiry redirect.
+  const isSessionReset =
+    pathname === "/sign-in" && req.nextUrl.searchParams.get("reason") === "session";
+  if (claims && role && !isSessionReset && (pathname === "/sign-in" || pathname === "/sign-up")) {
     return NextResponse.redirect(new URL(homeFor(role), req.url));
   }
 
@@ -61,10 +63,12 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL("/portal/pending", req.url));
   }
   if (decision === "forbidden") {
-    return NextResponse.rewrite(new URL("/forbidden", req.url), {
+    const res = NextResponse.rewrite(new URL("/forbidden", req.url), {
       status: 403,
       request: { headers: requestHeaders },
     });
+    res.headers.set("content-security-policy", csp);
+    return res;
   }
 
   if (
@@ -79,11 +83,24 @@ export async function middleware(req: NextRequest) {
   }
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
-  res.headers.set("content-security-policy", csp);
+  // Preserve route-specific CSPs (e.g. `default-src 'none'; sandbox` on binary media/proof routes).
+  if (!pathname.startsWith("/api/")) {
+    res.headers.set("content-security-policy", csp);
+  }
   return res;
 }
 
 function buildCsp(nonce: string) {
+  let wsOrigin = "";
+  try {
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    if (siteUrl) {
+      const u = new URL(siteUrl);
+      wsOrigin = ` ${u.protocol === "https:" ? "wss:" : "ws:"}//${u.host}`;
+    }
+  } catch {
+    wsOrigin = "";
+  }
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com https://www.google.com${IS_DEV ? " 'unsafe-eval'" : ""}`,
@@ -91,6 +108,7 @@ function buildCsp(nonce: string) {
     "img-src 'self' blob: data: https:",
     "font-src 'self' data:",
     "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google.com https://*.cloudfunctions.net wss://*.firebaseio.com" +
+      wsOrigin +
       (IS_DEV ? " http://127.0.0.1:* http://localhost:* ws://localhost:*" : ""),
     "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com",
     "object-src 'none'",
@@ -104,7 +122,8 @@ function buildCsp(nonce: string) {
 
 export const config = {
   matcher: [
-    // Everything except static assets and Next internals.
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
+    // Everything except static assets, Next internals, Socket.IO realtime path,
+    // and multipart upload streams.
+    "/((?!_next/static|_next/image|api/realtime|api/uploads/image$|api/registration/proof$|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
   ],
 };

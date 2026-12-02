@@ -3,6 +3,7 @@ import "server-only";
 import { COLLECTIONS, type ResearchArea, type ResearchAreaPublic } from "@eee/schemas";
 
 import { getDb } from "@/lib/db";
+import { resolveUrl } from "@/lib/storage";
 
 async function col() {
   const db = await getDb();
@@ -14,6 +15,10 @@ export function toResearchPublic(r: ResearchArea): ResearchAreaPublic {
   return rest;
 }
 
+export async function toResearchPublicWithCover(r: ResearchArea): Promise<ResearchAreaPublic> {
+  return { ...toResearchPublic(r), coverUrl: await resolveUrl(r.coverPath) };
+}
+
 export async function listResearchAreas(
   opts: { includeInactive?: boolean } = {},
 ): Promise<ResearchAreaPublic[]> {
@@ -23,7 +28,7 @@ export async function listResearchAreas(
     orderBy: [["order", "asc"]],
     limit: 50,
   });
-  return rows.map(toResearchPublic);
+  return Promise.all(rows.map(toResearchPublicWithCover));
 }
 
 export async function getResearchAreaBySlug(slug: string): Promise<ResearchArea | null> {

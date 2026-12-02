@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   COLLECTIONS,
   galleryAlbumInput,
+  mediaIdSchema,
   publishStatus,
   type GalleryAlbum,
   type GalleryPhoto,
@@ -14,10 +15,11 @@ import {
 import { writeAudit } from "@/features/audit/audit.repo";
 import { CACHE_TAGS } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
-import { getDb } from "@/lib/db";
+import { getDb, inc } from "@/lib/db";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
+import { dropMediaObject, withUploadedMedia } from "@/lib/media/commit";
 
 import { deleteAlbum, getAlbum, saveAlbum } from "./gallery.repo";
 
@@ -59,7 +61,20 @@ export async function saveAlbumAction(raw: unknown) {
       photoCount: existing?.photoCount ?? 0,
       status,
     };
-    await saveAlbum(album);
+    if (existing) {
+      // Patch only editable fields: `photoCount` and `coverPath` are owned by the photo
+      // actions, and rewriting the whole document would clobber a concurrent upload.
+      const db = await getDb();
+      await db.collection<GalleryAlbum>(COLLECTIONS.galleryAlbums).update(existing.id, {
+        title: album.title,
+        description: album.description,
+        takenAt: album.takenAt,
+        status: album.status,
+        updatedAt: now,
+      });
+    } else {
+      await saveAlbum(album);
+    }
     await writeAudit({
       actor,
       action: existing ? "gallery.update" : "gallery.create",
@@ -73,54 +88,66 @@ export async function saveAlbumAction(raw: unknown) {
   });
 }
 
-/** Photos are referenced by URL/path here; direct uploads go through signed URLs (see lib/storage). */
+/** Photos must be uploaded through `/api/uploads/image?kind=gallery-photo` so every image stays <= 2 MB WebP. */
 export async function addPhotoAction(raw: unknown) {
   return safeAction("gallery.addPhoto", async () => {
     const actor = await requirePermission("gallery:manage");
     const input = z
       .object({
         albumId,
-        path: z.string().trim().min(1).max(2000),
+        mediaId: mediaIdSchema,
         caption: z.string().trim().max(300).optional(),
-        width: z.coerce.number().int().min(1).max(20000).default(1600),
-        height: z.coerce.number().int().min(1).max(20000).default(1067),
       })
+      .strict()
       .parse(raw);
-    const album = await getAlbum(input.albumId);
-    if (!album) throw new AppError("not-found", "Album");
-    if (album.photoCount >= 200)
-      throw blocked("Albums hold up to 200 photos. Start a new album for more.");
-    if (!/^https:\/\//.test(input.path) && !/^gallery\//.test(input.path))
-      throw new AppError("validation", undefined, {
-        fieldErrors: { path: "Use an https:// image link or an uploaded file path." },
-      });
     const now = new Date().toISOString();
-    const photo: GalleryPhoto = {
-      id: newId(),
-      path: input.path,
-      caption: blank(input.caption),
-      width: input.width,
-      height: input.height,
-      order: album.photoCount,
-      createdAt: now,
-    };
-    await (await photosOf(album.id)).set(photo.id, photo);
-    await saveAlbum({
-      ...album,
-      photoCount: album.photoCount + 1,
-      coverPath: album.coverPath ?? photo.path,
-      updatedAt: now,
-    });
+    const photoId = newId();
+    const db = await getDb();
+    const albums = db.collection<GalleryAlbum>(COLLECTIONS.galleryAlbums);
+    const photos = albums.sub<GalleryPhoto>(input.albumId, "photos");
+
+    const updatedAlbum = await withUploadedMedia(
+      {
+        kind: "gallery-photo",
+        mediaId: input.mediaId,
+        actor,
+        canOverrideOwner: true,
+      },
+      async (claimed) =>
+        db.transaction(async (tx) => {
+          const fresh = await tx.get(albums, input.albumId);
+          if (!fresh) throw new AppError("not-found", "Album");
+          if (fresh.photoCount >= 200) {
+            throw blocked("Albums hold up to 200 photos. Start a new album for more.");
+          }
+          const photo: GalleryPhoto = {
+            id: photoId,
+            path: claimed.path,
+            caption: blank(input.caption),
+            width: claimed.width,
+            height: claimed.height,
+            order: fresh.photoCount,
+            createdAt: now,
+          };
+          tx.set(photos, photo.id, photo);
+          tx.update(albums, fresh.id, {
+            photoCount: inc(1),
+            ...(fresh.coverPath ? {} : { coverPath: photo.path }),
+            updatedAt: now,
+          });
+          return fresh;
+        }),
+    );
     await writeAudit({
       actor,
       action: "gallery.add-photo",
       targetType: "album",
-      targetId: album.id,
-      targetLabel: album.title,
+      targetId: updatedAlbum.id,
+      targetLabel: updatedAlbum.title,
       ...(await requestMeta()),
     });
-    invalidate(album.slug);
-    return { id: photo.id };
+    invalidate(updatedAlbum.slug);
+    return { id: photoId };
   });
 }
 
@@ -145,8 +172,13 @@ export async function updatePhotoAction(raw: unknown) {
     if (input.caption !== undefined) patch.caption = blank(input.caption);
     if (input.order !== undefined) patch.order = input.order;
     if (Object.keys(patch).length) await photos.update(photo.id, patch);
-    if (input.cover)
-      await saveAlbum({ ...album, coverPath: photo.path, updatedAt: new Date().toISOString() });
+    if (input.cover) {
+      // Patch only the cover so a concurrent photo upload's count is never overwritten.
+      const db = await getDb();
+      await db
+        .collection<GalleryAlbum>(COLLECTIONS.galleryAlbums)
+        .update(album.id, { coverPath: photo.path, updatedAt: new Date().toISOString() });
+    }
     invalidate(album.slug);
   });
 }
@@ -171,17 +203,27 @@ export async function removePhotoAction(raw: unknown) {
     const { albumId: id, photoId } = z.object({ albumId, photoId: z.string().min(1) }).parse(raw);
     const album = await getAlbum(id);
     if (!album) throw new AppError("not-found", "Album");
+    const db = await getDb();
+    const albums = db.collection<GalleryAlbum>(COLLECTIONS.galleryAlbums);
     const photos = await photosOf(id);
     const photo = await photos.get(photoId);
     if (!photo) return;
-    await photos.delete(photoId);
-    const remaining = await photos.query({ orderBy: [["order", "asc"]], limit: 1 });
-    await saveAlbum({
-      ...album,
-      photoCount: Math.max(0, album.photoCount - 1),
-      coverPath: album.coverPath === photo.path ? (remaining[0]?.path ?? null) : album.coverPath,
-      updatedAt: new Date().toISOString(),
+    // Pick the successor cover before the transaction (queries are not allowed inside it).
+    const successor = (await photos.query({ orderBy: [["order", "asc"]], limit: 2 })).find(
+      (p) => p.id !== photoId,
+    );
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      const fresh = await tx.get(albums, id);
+      if (!fresh) throw new AppError("not-found", "Album");
+      tx.delete(photos, photoId);
+      tx.update(albums, id, {
+        photoCount: inc(-1),
+        ...(fresh.coverPath === photo.path ? { coverPath: successor?.path ?? null } : {}),
+        updatedAt: now,
+      });
     });
+    await dropMediaObject(photo.path);
     await writeAudit({
       actor,
       action: "gallery.remove-photo",
@@ -201,7 +243,10 @@ export async function deleteAlbumAction(raw: unknown) {
     const album = await getAlbum(id);
     if (!album) throw new AppError("not-found", "Album");
     const photos = await photosOf(id);
-    for (const p of await photos.query({ limit: 500 })) await photos.delete(p.id);
+    for (const p of await photos.query({ limit: 500 })) {
+      await photos.delete(p.id);
+      await dropMediaObject(p.path);
+    }
     await deleteAlbum(id);
     await writeAudit({
       actor,

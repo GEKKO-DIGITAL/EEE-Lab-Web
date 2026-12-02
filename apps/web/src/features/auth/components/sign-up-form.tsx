@@ -146,12 +146,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
                 <FormItem>
                   <FormLabel>Student ID</FormLabel>
                   <FormControl>
-                    <Input
-                      inputMode="numeric"
-                      className="num"
-                      placeholder="e.g. 2019-1-60-042"
-                      {...field}
-                    />
+                    <Input className="num" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

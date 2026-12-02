@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
-import type { z } from "zod";
 
-import { signUpInput } from "@eee/schemas";
+import { signUpInput, type SignUpInput } from "@eee/schemas";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,13 +26,11 @@ import { cn } from "@/lib/utils";
 
 import { AuthError } from "./auth-shared";
 
-type Values = z.infer<typeof signUpInput>;
-
 export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const form = useForm<Values>({
+  const form = useForm<SignUpInput>({
     resolver: zodResolver(signUpInput),
     defaultValues: {
       displayName: defaultName,
@@ -45,10 +42,13 @@ export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
   });
   const role = form.watch("requestedRole");
 
-  function submit(values: Values) {
+  function submit(values: SignUpInput) {
     setError(null);
     start(async () => {
-      const res = await completeSignUpAction({ ...values, note: values.note || undefined });
+      const res = await completeSignUpAction({
+        ...values,
+        note: values.note || undefined,
+      });
       if (!res.ok) {
         applyFieldErrors(form, res.error.fieldErrors);
         if (!res.error.fieldErrors) setError(res.error.description);
@@ -115,7 +115,7 @@ export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
                   <FormItem>
                     <FormLabel>Student ID</FormLabel>
                     <FormControl>
-                      <Input className="num" inputMode="numeric" {...field} />
+                      <Input className="num" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -128,7 +128,12 @@ export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
                   <FormItem>
                     <FormLabel>{role === "alumni" ? "Graduated" : "Batch"}</FormLabel>
                     <FormControl>
-                      <Input className="num" inputMode="numeric" {...field} />
+                      <Input
+                        className="num"
+                        inputMode="numeric"
+                        placeholder={role === "alumni" ? "2021" : "2024"}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

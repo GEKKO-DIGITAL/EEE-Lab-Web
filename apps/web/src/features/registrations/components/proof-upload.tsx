@@ -6,9 +6,8 @@ import { FileCheck2, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { PROOF_MAX_BYTES } from "@/lib/domain/proof";
-
-type Envelope = { ok: true } | { ok: false; error: { title: string; description: string } };
+import { PROOF_INTAKE_MAX_BYTES, PROOF_MAX_BYTES } from "@/lib/domain/proof";
+import { uploadFile } from "@/lib/uploads";
 
 /** Lets an applicant attach a photo or PDF of their student ID for the reviewer. */
 export function ProofUpload({ current }: { current: { name: string } | null }) {
@@ -20,24 +19,24 @@ export function ProofUpload({ current }: { current: { name: string } | null }) {
   function pick(file: File | undefined) {
     if (!file) return;
     setError(null);
-    if (file.size > PROOF_MAX_BYTES) {
-      setError("That file is larger than 4 MB. Choose a smaller photo or PDF.");
+    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    if (isPdf && file.size > PROOF_MAX_BYTES) {
+      setError("PDF files must be 2 MB or smaller. Choose a smaller PDF or upload a photo.");
+      return;
+    }
+    if (!isPdf && file.size > PROOF_INTAKE_MAX_BYTES) {
+      setError("That photo is larger than 15 MB. Choose a smaller image.");
       return;
     }
     start(async () => {
-      const body = new FormData();
-      body.set("file", file);
       try {
-        const res = await fetch("/api/registration/proof", { method: "POST", body });
-        const json = (await res.json()) as Envelope;
-        if (!json.ok) {
-          setError(json.error.description);
+        const uploaded = await uploadFile("/api/registration/proof", file);
+        if (!uploaded.ok) {
+          setError(uploaded.error);
           return;
         }
         toast.success("Proof added. The reviewer will see it with your request.");
         router.refresh();
-      } catch {
-        setError("We couldn't upload that file. Check your connection and try again.");
       } finally {
         if (input.current) input.current.value = "";
       }
@@ -83,7 +82,9 @@ export function ProofUpload({ current }: { current: { name: string } | null }) {
           {pending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
           {current ? "Replace file" : "Choose file"}
         </Button>
-        <span className="text-muted-foreground text-xs">JPG, PNG, WebP or PDF, up to 4 MB</span>
+        <span className="text-muted-foreground text-xs">
+          JPG, PNG, WebP (optimised to 2 MB max) or PDF up to 2 MB
+        </span>
       </div>
       {error ? (
         <p role="alert" className="text-destructive text-sm">
