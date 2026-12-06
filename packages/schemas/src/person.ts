@@ -65,6 +65,8 @@ export const personSchema = baseDoc.extend({
   interests: z.array(z.string().trim().max(60)).max(20).default([]),
   headline: mediumText.nullable().default(null),
   bio: longText.nullable().default(null),
+  /** Leadership: a short message to visitors, shown on the home page. Entered by an admin. */
+  message: z.string().trim().max(1500).nullable().default(null),
   photoPath: storagePath.nullable().default(null),
   links: linksSchema.default({}),
   /** Institutional email shown publicly for teachers only. */
@@ -131,6 +133,7 @@ export const personAdminInput = z.object({
   interests: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   headline: mediumText.optional().or(z.literal("")),
   bio: longText.optional().or(z.literal("")),
+  message: z.string().trim().max(1500).optional().or(z.literal("")),
   publicEmail: email.optional().or(z.literal("")),
   visibility: personVisibility.default("public"),
   rank: z.coerce.number().int().min(0).max(999).default(100),
@@ -158,6 +161,7 @@ export const personPublicSchema = personSchema.pick({
   interests: true,
   headline: true,
   bio: true,
+  message: true,
   links: true,
   publicEmail: true,
   paperCount: true,

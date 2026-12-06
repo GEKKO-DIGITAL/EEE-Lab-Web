@@ -56,6 +56,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     interests: p.interests,
     headline: p.headline,
     bio: p.bio,
+    message: p.message ?? null,
     links: p.links,
     publicEmail: p.publicEmail,
     paperCount: p.paperCount,

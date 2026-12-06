@@ -21,7 +21,7 @@ export function PersonCard({ person, className }: { person: PersonPublic; classN
     <Link
       href={`/people/${person.slug}`}
       className={cn(
-        "bg-card ease-out-quart hover:border-foreground/20 focus-visible:ring-ring group flex flex-col gap-3 rounded-xl border p-3 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 sm:p-4",
+        "reveal glow-card bg-card ease-out-quart hover:border-foreground/20 focus-visible:ring-ring group flex flex-col gap-3 rounded-xl border p-3 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 sm:p-4",
         className,
       )}
     >

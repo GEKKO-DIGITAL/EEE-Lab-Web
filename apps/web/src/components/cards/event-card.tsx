@@ -24,7 +24,7 @@ export function EventCard({
     <Link
       href={href ?? `/events/${event.slug}`}
       className={cn(
-        "bg-card ease-out-quart hover:border-foreground/20 group flex flex-col overflow-hidden rounded-xl border transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md",
+        "reveal glow-card bg-card ease-out-quart hover:border-foreground/20 group flex flex-col overflow-hidden rounded-xl border transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md",
         className,
       )}
     >

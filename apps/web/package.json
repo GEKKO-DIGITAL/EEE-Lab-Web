@@ -14,6 +14,7 @@
     "test:e2e": "playwright test",
     "import:mrsl": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/import-mrsl.ts",
     "seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts",
+    "test-accounts": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/create-test-accounts.ts",
     "bootstrap:masteradmin": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/bootstrap-masteradmin.ts"
   },
   "dependencies": {

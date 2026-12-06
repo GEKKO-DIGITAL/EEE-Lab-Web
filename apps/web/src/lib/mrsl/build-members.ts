@@ -113,6 +113,7 @@ const EMPTY = {
   interests: [],
   headline: null,
   bio: null,
+  message: null,
   photoPath: null,
   links: {},
   publicEmail: null,
@@ -174,7 +175,12 @@ export const ADVISORY_SEATS: ReadonlyArray<{
   {
     id: "mrsl-board-dean",
     designation: "Dean, Faculty of Science and Engineering",
-    holder: { title: "Prof. Engr.", firstName: "Md. Razu", lastName: "Ahmed" },
+    holder: {
+      title: "Prof. Engr.",
+      firstName: "Md. Razu",
+      lastName: "Ahmed",
+      photo: "/people/dean-fse.jpg",
+    },
   },
   {
     id: "mrsl-board-chairman",

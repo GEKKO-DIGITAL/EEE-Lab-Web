@@ -17,7 +17,7 @@ export function ResearchCard({
     <Link
       href={`/research/${area.slug}`}
       className={cn(
-        "bg-card ease-out-quart hover:border-foreground/20 group relative flex flex-col gap-4 overflow-hidden rounded-xl border p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md",
+        "reveal glow-card bg-card ease-out-quart hover:border-foreground/20 group relative flex flex-col gap-4 overflow-hidden rounded-xl border p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md",
         className,
       )}
     >

@@ -25,7 +25,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         >
           <Waveform kind="sine" grid className="h-full" />
         </div>
-        <Logo />
+        <Logo withCrest />
         <div className="flex max-w-md flex-col gap-4">
           <span className="eyebrow">Member portal</span>
           <h2 className="text-balance text-3xl font-semibold tracking-tight">

@@ -7,6 +7,7 @@ import { Toaster } from "sonner";
 
 import { MotionProvider } from "@/components/astryx/motion-provider";
 import { RouteProgress } from "@/components/astryx/route-progress";
+import { PointerGlow } from "@/components/shared/pointer-glow";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryProvider } from "@/providers/query-provider";
 
@@ -25,6 +26,7 @@ export function AppProviders({ children, nonce }: { children: React.ReactNode; n
           <MotionProvider>
             <Suspense fallback={null}>
               <RouteProgress />
+              <PointerGlow />
             </Suspense>
             <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
           </MotionProvider>

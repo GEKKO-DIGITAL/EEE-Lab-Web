@@ -89,6 +89,7 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     interests: [],
     headline: null,
     bio: null,
+    message: null,
     photoPath: null,
     links: {},
     publicEmail: null,

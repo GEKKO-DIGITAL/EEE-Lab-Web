@@ -46,7 +46,10 @@ export function SectionHeader({
 }) {
   return (
     <div
-      className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}
+      className={cn(
+        "reveal flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between",
+        className,
+      )}
     >
       <div className="flex max-w-2xl flex-col gap-1.5">
         {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}

@@ -16,7 +16,7 @@ export function SiteHeader({ viewer }: { viewer: ViewerChip | null }) {
   return (
     <header className="glass sticky top-0 z-40 border-b">
       <div className="mx-auto flex h-16 max-w-[1800px] items-center gap-3 px-4 sm:px-6 lg:px-10 2xl:px-16">
-        <Logo />
+        <Logo withCrest />
         <DesktopNav items={PUBLIC_NAV} className="ml-6 hidden lg:flex" />
         <div className="ml-auto flex items-center gap-1.5">
           <CommandPalette />

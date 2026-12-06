@@ -4,12 +4,15 @@ import { ArrowRight, ChevronRight } from "lucide-react";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
-import { MemberTile } from "@/components/cards/member-tile";
+import { LeaderCard, LeaderMessages, LeadershipTiers } from "@/components/cards/leader-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { MoleculeField } from "@/components/eee/molecule-field";
+import { CountUp } from "@/components/shared/count-up";
+import { NewsTicker } from "@/components/shared/news-ticker";
+import { PersonPhoto } from "@/components/shared/person-photo";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import {
   CardGridSkeleton,
@@ -30,6 +33,9 @@ export default function HomePage() {
   return (
     <>
       <Hero />
+      <Suspense fallback={null}>
+        <NewsTicker />
+      </Suspense>
       <Container className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-20 2xl:gap-28 2xl:py-24">
         <Suspense fallback={<PeopleGridSkeleton count={2} />}>
           <LeadershipSection />
@@ -67,7 +73,7 @@ async function Hero() {
     ["Countries reached", countries],
   ];
   return (
-    <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white">
+    <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white dark:bg-[linear-gradient(135deg,#050b22,#0a1a4f_55%,#11367a)]">
       <LatticeCanvas />
       <Container className="relative grid items-end gap-12 py-20 sm:py-28 lg:grid-cols-[1.4fr_1fr] lg:py-32 2xl:py-40">
         <div className="flex max-w-3xl flex-col gap-6 2xl:max-w-4xl">
@@ -100,7 +106,9 @@ async function Hero() {
         <dl className="animate-rise grid grid-cols-3 gap-px self-end overflow-hidden rounded-xl border border-white/20 bg-white/20 [animation-delay:340ms]">
           {stats.map(([label, n]) => (
             <div key={label} className="bg-[#0a1f6b]/70 p-4 backdrop-blur sm:p-5">
-              <dd className="font-display text-3xl font-semibold leading-none sm:text-4xl">{n}</dd>
+              <dd className="font-display text-3xl font-semibold leading-none sm:text-4xl">
+                <CountUp value={n} />
+              </dd>
               <dt className="mt-2 text-[11px] uppercase tracking-wider text-sky-200">{label}</dt>
             </div>
           ))}
@@ -121,28 +129,33 @@ async function LeadershipSection() {
       <Reveal>
         <SectionHeader
           eyebrow="Leadership"
-          title="Directed by two Joint Directors, guided by an Advisory Board"
+          title="Guided by university leadership, directed by two Joint Directors"
           action={<MoreLink href="/leadership">Leadership</MoreLink>}
         />
       </Reveal>
-      <RevealGroup className="grid gap-4 md:grid-cols-2" stagger={0.06}>
-        {directors.map((d) => (
-          <RevealItem key={d.id}>
-            <MemberTile
-              person={d}
-              meta={d.designation}
-              className="p-5 [&_span:first-of-type]:text-base"
-            />
-          </RevealItem>
-        ))}
-      </RevealGroup>
       {board.length > 0 ? (
-        <Reveal>
-          <p className="text-muted-foreground text-sm">
-            Advisory Board: {board.map((b) => `${b.fullName} (${b.designation})`).join(" · ")}
-          </p>
-        </Reveal>
+        <div className="flex flex-col gap-4">
+          <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
+            Advisory Board
+          </h3>
+          <LeadershipTiers board={board} />
+        </div>
       ) : null}
+      {directors.length > 0 ? (
+        <div className="flex flex-col gap-4">
+          <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
+            Joint Directors
+          </h3>
+          <ul className="mx-auto grid w-full max-w-4xl gap-4 md:grid-cols-2">
+            {directors.map((d) => (
+              <li key={d.id}>
+                <LeaderCard person={d} size="lg" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <LeaderMessages people={[...board, ...directors]} />
     </section>
   );
 }
@@ -174,14 +187,29 @@ async function ResearchSection() {
 }
 
 async function CommunitySection() {
-  const [students, alumni] = await Promise.all([listLabStudents(), listAllAlumni()]);
+  const [students, alumni, directors] = await Promise.all([
+    listLabStudents(),
+    listAllAlumni(),
+    listLeadership("joint-director"),
+  ]);
   const latestBatches = [...new Set(students.map((s) => s.batch).filter(Boolean))]
     .sort((a, b) => Number(b) - Number(a))
     .slice(0, 4);
   const byCountry = new Map<string, number>();
   for (const a of alumni)
     byCountry.set(a.country ?? "Elsewhere", (byCountry.get(a.country ?? "Elsewhere") ?? 0) + 1);
-  const top = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const top = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  // Supervisors are the Joint Directors themselves, so reuse their profiles (and photos).
+  const bySupervisor = directors
+    .map((d) => ({
+      person: d,
+      count: students.filter((s) => s.supervisorKey && s.supervisorKey === d.supervisorKey).length,
+    }))
+    .filter((g) => g.count > 0);
+  const recentAlumni = [...alumni]
+    .filter((a) => a.currentPosition || a.country)
+    .sort((a, b) => (b.graduationYear ?? 0) - (a.graduationYear ?? 0))
+    .slice(0, 3);
 
   return (
     <section className="flex flex-col gap-8">
@@ -193,17 +221,77 @@ async function CommunitySection() {
         />
       </Reveal>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Reveal className="bg-card flex flex-col gap-4 rounded-xl border p-6">
-          <h3 className="font-display text-xl font-semibold">Running students</h3>
-          <p className="text-muted-foreground text-sm">
-            {students.length} students across batches{" "}
-            {latestBatches.length ? latestBatches.map((b) => b).join(", ") : "—"} and earlier,
-            grouped by supervisor.
-          </p>
-          <MoreLink href="/people/students">See all students</MoreLink>
+        <Reveal className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-display text-xl font-semibold">Running students</h3>
+              <p className="text-muted-foreground text-sm">
+                Thesis teams grouped by supervisor, newest batches first.
+              </p>
+            </div>
+            <span className="font-display text-primary text-4xl font-semibold leading-none">
+              {students.length}
+            </span>
+          </div>
+          {bySupervisor.length ? (
+            <ul className="flex flex-col gap-2.5">
+              {bySupervisor.map(({ person, count }) => (
+                <li key={person.id} className="flex items-center gap-3">
+                  <span className="relative block aspect-[4/5] w-10 shrink-0">
+                    <PersonPhoto person={person} fill rounded="rounded-md" sizes="40px" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex justify-between gap-2 text-sm">
+                      <Link
+                        href={`/people/${person.slug}`}
+                        className="truncate font-medium hover:underline"
+                      >
+                        {person.fullName}
+                      </Link>
+                      <span className="num text-muted-foreground shrink-0">{count} students</span>
+                    </span>
+                    <span className="bg-surface-2 h-1.5 overflow-hidden rounded-full">
+                      <span
+                        className="bar-grow bg-primary block h-full rounded-full"
+                        style={{ width: `${(count / Math.max(1, students.length)) * 100}%` }}
+                      />
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {latestBatches.length ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground text-xs uppercase tracking-wider">
+                Batches
+              </span>
+              {latestBatches.map((b) => (
+                <span key={b} className="num rounded-full border px-2.5 py-0.5 text-xs font-medium">
+                  {b}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <div className="mt-auto">
+            <MoreLink href="/people/students">See all students</MoreLink>
+          </div>
         </Reveal>
-        <Reveal delay={0.08} className="bg-card flex flex-col gap-4 rounded-xl border p-6">
-          <h3 className="font-display text-xl font-semibold">Alumni abroad</h3>
+        <Reveal
+          delay={0.08}
+          className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-display text-xl font-semibold">Alumni abroad</h3>
+              <p className="text-muted-foreground text-sm">
+                Graduates continuing in {byCountry.size} countries, mostly in graduate programmes.
+              </p>
+            </div>
+            <span className="font-display text-primary text-4xl font-semibold leading-none">
+              {alumni.length}
+            </span>
+          </div>
           {top.length ? (
             <ul className="flex flex-wrap gap-2">
               {top.map(([c, n]) => (
@@ -216,7 +304,23 @@ async function CommunitySection() {
               ))}
             </ul>
           ) : null}
-          <MoreLink href="/people/alumni">Where alumni went</MoreLink>
+          {recentAlumni.length ? (
+            <ul className="flex flex-col divide-y text-sm">
+              {recentAlumni.map((a) => (
+                <li key={a.id} className="flex items-baseline justify-between gap-3 py-2">
+                  <Link href={`/people/${a.slug}`} className="truncate font-medium hover:underline">
+                    {a.fullName}
+                  </Link>
+                  <span className="text-muted-foreground truncate text-xs">
+                    {a.currentPosition ?? a.country}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="mt-auto">
+            <MoreLink href="/people/alumni">Where alumni went</MoreLink>
+          </div>
         </Reveal>
       </div>
     </section>

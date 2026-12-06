@@ -32,7 +32,7 @@ export function NewsCard({
       <Link
         href={link}
         className={cn(
-          "bg-card hover:bg-accent/40 group flex gap-4 rounded-xl border p-4 transition-colors",
+          "reveal glow-card bg-card hover:bg-accent/40 group flex gap-4 rounded-xl border p-4 transition-colors",
           className,
         )}
       >
@@ -61,7 +61,7 @@ export function NewsCard({
     <Link
       href={link}
       className={cn(
-        "bg-card ease-out-quart hover:border-foreground/20 group flex flex-col overflow-hidden rounded-xl border transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md",
+        "reveal glow-card bg-card ease-out-quart hover:border-foreground/20 group flex flex-col overflow-hidden rounded-xl border transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md",
         className,
       )}
     >

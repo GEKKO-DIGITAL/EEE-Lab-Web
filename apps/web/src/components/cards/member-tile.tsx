@@ -23,7 +23,7 @@ export function MemberTile({
     <Link
       href={`/people/${person.slug}`}
       className={cn(
-        "bg-card hover:border-foreground/20 focus-visible:ring-ring flex items-center gap-3 rounded-lg border p-3 transition-[box-shadow,border-color] duration-200 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2",
+        "reveal glow-card bg-card hover:border-foreground/20 focus-visible:ring-ring ease-out-quart flex items-center gap-3 rounded-lg border p-3 transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2",
         className,
       )}
     >
