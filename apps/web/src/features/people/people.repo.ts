@@ -60,6 +60,9 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     paperCount: p.paperCount,
     projectCount: p.projectCount,
     rank: p.rank,
+    supervisorKey: p.supervisorKey,
+    thesisTeam: p.thesisTeam,
+    country: p.country,
   };
 }
 
@@ -140,6 +143,17 @@ export async function getPersonByStudentId(studentIdNorm: string): Promise<Perso
   const col = await peopleCol();
   const rows = await col.query({ where: [["studentIdNorm", "==", studentIdNorm]], limit: 1 });
   return rows[0] ?? null;
+}
+
+/** Unclaimed profile that lists this (verified, lower-cased) email as allowed to claim it. */
+export async function getPersonByClaimEmail(email: string): Promise<Person | null> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [["claimEmails", "array-contains", email.trim().toLowerCase()]],
+    limit: 2,
+  });
+  const free = rows.filter((r) => !r.userUid);
+  return free.length === 1 ? free[0]! : null;
 }
 
 export async function getPrivateContact(personId: string): Promise<PersonPrivateContact | null> {

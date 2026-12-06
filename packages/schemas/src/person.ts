@@ -67,6 +67,17 @@ export const personSchema = baseDoc.extend({
   userUid: z.string().nullable().default(null),
   /** Display priority for teachers (lower first). */
   rank: z.number().int().default(100),
+  /** Lab supervisor key (`mrz`, `dmzh`); lets pages group students by supervisor. */
+  supervisorKey: z.string().trim().max(20).nullable().default(null),
+  /** Thesis team number from the lab roster; members of one team share it. */
+  thesisTeam: z.number().int().min(1).nullable().default(null),
+  /** Alumni: country of current institution or workplace. */
+  country: z.string().trim().max(60).nullable().default(null),
+  /**
+   * Lower-cased emails allowed to claim this profile at sign-up. Server-only:
+   * never part of a public or member DTO.
+   */
+  claimEmails: z.array(z.string()).max(5).default([]),
   searchTokens: z.array(z.string()).default([]),
 });
 export type Person = z.infer<typeof personSchema>;
@@ -139,6 +150,9 @@ export const personPublicSchema = personSchema.pick({
   paperCount: true,
   projectCount: true,
   rank: true,
+  supervisorKey: true,
+  thesisTeam: true,
+  country: true,
 });
 export type PersonPublic = z.infer<typeof personPublicSchema>;
 
