@@ -1,4 +1,5 @@
 # Never upload local secrets or private data
+secrets/
 credentials.txt
 service_account.json
 *firebase-adminsdk*.json
