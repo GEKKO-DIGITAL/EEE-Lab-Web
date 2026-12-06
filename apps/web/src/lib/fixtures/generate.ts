@@ -383,6 +383,10 @@ export function generateDataset(seed = 20260101): Dataset {
       visibility: "public",
       userUid: null,
       rank: 100,
+      supervisorKey: null,
+      thesisTeam: null,
+      country: null,
+      claimEmails: [],
       ...extra,
     };
   };

@@ -64,8 +64,9 @@ export type User = z.infer<typeof userSchema>;
 export const signUpInput = z.object({
   displayName: z.string().trim().min(2).max(120),
   requestedRole: z.enum(["student", "alumni"]),
-  requestedStudentId: z.string().trim().min(3).max(40),
-  requestedBatch: z.string().trim().min(1).max(20),
+  /** Optional: lab members are matched by their registered email instead. */
+  requestedStudentId: z.string().trim().max(40).optional(),
+  requestedBatch: z.string().trim().max(20).optional(),
   note: z.string().trim().max(600).optional(),
 });
 export type SignUpInput = z.infer<typeof signUpInput>;
