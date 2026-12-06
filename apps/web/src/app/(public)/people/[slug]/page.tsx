@@ -8,7 +8,7 @@ import { isMember, isPublicRouteDisabled } from "@eee/rbac";
 import { AchievementItem } from "@/components/cards/achievement-item";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ProjectCard } from "@/components/cards/project-card";
-import { personSubtitle } from "@/components/cards/person-card";
+import { personRole, personSubtitle } from "@/components/cards/person-card";
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Container, SectionHeader } from "@/components/shared/page-header";
@@ -53,21 +53,15 @@ export default async function PersonPage({ params }: Props) {
     ),
     listAchievementsForPerson(person.id),
   ]);
-  const back =
-    person.type === "teacher"
-      ? "/people/teachers"
-      : person.type === "alumni"
-        ? "/people/alumni"
-        : "/people/students";
+  const role = personRole(person);
 
   return (
     <Container className="flex flex-col gap-12 py-10 sm:py-14">
       <Link
-        href={back}
+        href={role.backHref}
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
       >
-        <ArrowLeft className="size-4" />{" "}
-        {person.type === "teacher" ? "Faculty" : person.type === "alumni" ? "Alumni" : "Students"}
+        <ArrowLeft className="size-4" /> {role.backLabel}
       </Link>
 
       <header className="grid gap-8 md:grid-cols-[200px_1fr] md:gap-12">
@@ -76,13 +70,7 @@ export default async function PersonPage({ params }: Props) {
         </div>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <span className="eyebrow">
-              {person.type === "teacher"
-                ? "Faculty"
-                : person.type === "alumni"
-                  ? "Alumni"
-                  : "Student"}
-            </span>
+            <span className="eyebrow">{role.label}</span>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{person.fullName}</h1>
             <p className="text-muted-foreground text-lg">{personSubtitle(person)}</p>
           </div>
