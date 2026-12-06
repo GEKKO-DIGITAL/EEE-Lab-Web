@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { LeaderCard, LeaderMessages, LeadershipTiers } from "@/components/cards/leader-card";
+import { LeaderCard, LeadershipTiers } from "@/components/cards/leader-card";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { listLeadership } from "@/features/people/people.repo";
 
@@ -67,7 +67,7 @@ export default async function LeadershipPage() {
             title="Joint Directors"
             note="Day-to-day direction of the lab, thesis supervision and research planning."
           />
-          <ul className="mx-auto grid w-full max-w-4xl gap-4 md:grid-cols-2">
+          <ul className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((p) => (
               <li key={p.id}>
                 <LeaderCard person={p} size="lg" />
@@ -76,7 +76,6 @@ export default async function LeadershipPage() {
           </ul>
         </section>
       ) : null}
-      <LeaderMessages people={[...board, ...directors]} />
       {directors.length === 0 && board.length === 0 ? (
         <p className="text-muted-foreground text-sm">Leadership profiles will appear here soon.</p>
       ) : null}

@@ -17,7 +17,7 @@ export async function SiteFooter() {
   const phone = s?.contactPhone || null;
   return (
     <footer className="relative isolate mt-24 overflow-hidden border-t bg-[linear-gradient(160deg,#0a1f6b,#0e2a82)] text-white">
-      <LatticeCanvas bond={20} reach={120} />
+      <LatticeCanvas bond={14} reach={100} />
       <div className="relative mx-auto grid max-w-[1800px] gap-10 px-4 pb-10 pt-16 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)] lg:px-10 2xl:px-16">
         <div className="flex flex-col gap-4">
           <Logo inverse />
