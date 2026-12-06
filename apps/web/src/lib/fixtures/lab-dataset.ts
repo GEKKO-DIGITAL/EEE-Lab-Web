@@ -58,6 +58,8 @@ export function initialSettings(now: string): SiteSettings {
       twitter: "",
     },
     features: { publicSignUp: true, opportunities: false, gallery: false, projectsShowcase: false },
+    about: { title: "", body: "", established: "", tools: [] },
+    partners: [],
     updatedAt: now,
     updatedBy: null,
   };
