@@ -4,12 +4,15 @@ import { ArrowRight, ChevronRight } from "lucide-react";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
-import { LeaderCard } from "@/components/cards/leader-card";
+import { LeaderCard, LeaderMessages, LeadershipTiers } from "@/components/cards/leader-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { MoleculeField } from "@/components/eee/molecule-field";
+import { CountUp } from "@/components/shared/count-up";
+import { NewsTicker } from "@/components/shared/news-ticker";
+import { PersonPhoto } from "@/components/shared/person-photo";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import {
   CardGridSkeleton,
@@ -30,6 +33,9 @@ export default function HomePage() {
   return (
     <>
       <Hero />
+      <Suspense fallback={null}>
+        <NewsTicker />
+      </Suspense>
       <Container className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-20 2xl:gap-28 2xl:py-24">
         <Suspense fallback={<PeopleGridSkeleton count={2} />}>
           <LeadershipSection />
@@ -100,7 +106,9 @@ async function Hero() {
         <dl className="animate-rise grid grid-cols-3 gap-px self-end overflow-hidden rounded-xl border border-white/20 bg-white/20 [animation-delay:340ms]">
           {stats.map(([label, n]) => (
             <div key={label} className="bg-[#0a1f6b]/70 p-4 backdrop-blur sm:p-5">
-              <dd className="font-display text-3xl font-semibold leading-none sm:text-4xl">{n}</dd>
+              <dd className="font-display text-3xl font-semibold leading-none sm:text-4xl">
+                <CountUp value={n} />
+              </dd>
               <dt className="mt-2 text-[11px] uppercase tracking-wider text-sky-200">{label}</dt>
             </div>
           ))}
@@ -121,31 +129,33 @@ async function LeadershipSection() {
       <Reveal>
         <SectionHeader
           eyebrow="Leadership"
-          title="Directed by two Joint Directors, guided by an Advisory Board"
+          title="Guided by university leadership, directed by two Joint Directors"
           action={<MoreLink href="/leadership">Leadership</MoreLink>}
         />
       </Reveal>
-      <ol className="grid gap-4 md:grid-cols-2">
-        {directors.map((d, i) => (
-          <li key={d.id}>
-            <LeaderCard person={d} position={i + 1} size="lg" />
-          </li>
-        ))}
-      </ol>
       {board.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+        <div className="flex flex-col gap-4">
+          <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
             Advisory Board
           </h3>
-          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-            {board.map((b, i) => (
-              <li key={b.id}>
-                <LeaderCard person={b} position={i + 1} size="sm" />
-              </li>
-            ))}
-          </ol>
+          <LeadershipTiers board={board} />
         </div>
       ) : null}
+      {directors.length > 0 ? (
+        <div className="flex flex-col gap-4">
+          <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
+            Joint Directors
+          </h3>
+          <ul className="mx-auto grid w-full max-w-4xl gap-4 md:grid-cols-2">
+            {directors.map((d) => (
+              <li key={d.id}>
+                <LeaderCard person={d} size="lg" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <LeaderMessages people={[...board, ...directors]} />
     </section>
   );
 }
@@ -177,7 +187,11 @@ async function ResearchSection() {
 }
 
 async function CommunitySection() {
-  const [students, alumni] = await Promise.all([listLabStudents(), listAllAlumni()]);
+  const [students, alumni, directors] = await Promise.all([
+    listLabStudents(),
+    listAllAlumni(),
+    listLeadership("joint-director"),
+  ]);
   const latestBatches = [...new Set(students.map((s) => s.batch).filter(Boolean))]
     .sort((a, b) => Number(b) - Number(a))
     .slice(0, 4);
@@ -185,16 +199,13 @@ async function CommunitySection() {
   for (const a of alumni)
     byCountry.set(a.country ?? "Elsewhere", (byCountry.get(a.country ?? "Elsewhere") ?? 0) + 1);
   const top = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const supervisorNames: Record<string, string> = {
-    dmzh: "Dr. Md. Zahid Hasan",
-    mrz: "Md. Rasheduzzaman",
-  };
-  const perSupervisor = new Map<string, number>();
-  for (const s of students) {
-    const name = s.supervisorKey ? supervisorNames[s.supervisorKey] : undefined;
-    if (name) perSupervisor.set(name, (perSupervisor.get(name) ?? 0) + 1);
-  }
-  const bySupervisor = [...perSupervisor.entries()];
+  // Supervisors are the Joint Directors themselves, so reuse their profiles (and photos).
+  const bySupervisor = directors
+    .map((d) => ({
+      person: d,
+      count: students.filter((s) => s.supervisorKey && s.supervisorKey === d.supervisorKey).length,
+    }))
+    .filter((g) => g.count > 0);
   const recentAlumni = [...alumni]
     .filter((a) => a.currentPosition || a.country)
     .sort((a, b) => (b.graduationYear ?? 0) - (a.graduationYear ?? 0))
@@ -224,17 +235,27 @@ async function CommunitySection() {
           </div>
           {bySupervisor.length ? (
             <ul className="flex flex-col gap-2.5">
-              {bySupervisor.map(([name, n]) => (
-                <li key={name} className="flex flex-col gap-1">
-                  <span className="flex justify-between text-sm">
-                    <span className="font-medium">{name}</span>
-                    <span className="num text-muted-foreground">{n} students</span>
+              {bySupervisor.map(({ person, count }) => (
+                <li key={person.id} className="flex items-center gap-3">
+                  <span className="relative block aspect-[4/5] w-10 shrink-0">
+                    <PersonPhoto person={person} fill rounded="rounded-md" sizes="40px" />
                   </span>
-                  <span className="bg-surface-2 h-1.5 overflow-hidden rounded-full">
-                    <span
-                      className="bg-primary block h-full rounded-full"
-                      style={{ width: `${(n / Math.max(1, students.length)) * 100}%` }}
-                    />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex justify-between gap-2 text-sm">
+                      <Link
+                        href={`/people/${person.slug}`}
+                        className="truncate font-medium hover:underline"
+                      >
+                        {person.fullName}
+                      </Link>
+                      <span className="num text-muted-foreground shrink-0">{count} students</span>
+                    </span>
+                    <span className="bg-surface-2 h-1.5 overflow-hidden rounded-full">
+                      <span
+                        className="bar-grow bg-primary block h-full rounded-full"
+                        style={{ width: `${(count / Math.max(1, students.length)) * 100}%` }}
+                      />
+                    </span>
                   </span>
                 </li>
               ))}

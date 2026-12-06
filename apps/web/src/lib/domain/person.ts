@@ -70,6 +70,7 @@ export function buildPersonDoc(
     interests: input.interests,
     headline: blank(input.headline),
     bio: blank(input.bio),
+    message: blank(input.message),
     photoPath: ctx.existing?.photoPath ?? null,
     links: input.links
       ? (Object.fromEntries(

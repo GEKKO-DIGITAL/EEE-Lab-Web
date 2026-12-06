@@ -69,6 +69,7 @@ const schema = z.object({
   interests: z.string().trim().max(1200),
   headline: z.string().trim().max(600),
   bio: z.string().trim().max(20_000),
+  message: z.string().trim().max(1500),
   publicEmail: z.string().trim().email("Enter a valid email").or(z.literal("")),
   visibility: personVisibility,
   rank: z.coerce.number().int().min(0).max(999),
@@ -114,6 +115,7 @@ export function PersonForm({
       interests: person?.interests.join(", ") ?? "",
       headline: person?.headline ?? "",
       bio: person?.bio ?? "",
+      message: person?.message ?? "",
       publicEmail: person?.publicEmail ?? "",
       visibility: person?.visibility ?? "public",
       rank: person?.rank ?? 100,
@@ -124,6 +126,7 @@ export function PersonForm({
     },
   });
   const type = form.watch("type");
+  const leadership = form.watch("leadershipGroup");
   const academic = type === "student" || type === "alumni";
   const faculty = type === "teacher" || type === "staff";
 
@@ -421,6 +424,25 @@ export function PersonForm({
               </FormItem>
             )}
           />
+          {leadership !== "none" ? (
+            <FormField
+              control={form.control}
+              name="message"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Message for the home page</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      rows={4}
+                      placeholder="A short message from this leader to visitors (a few sentences)."
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : null}
           <FormField
             control={form.control}
             name="interests"
