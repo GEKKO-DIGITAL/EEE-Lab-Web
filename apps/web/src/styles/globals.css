@@ -706,9 +706,6 @@ html.intro-docking .intro-mark {
   }
 }
 
-@media (max-width: 640px) {
-}
-
 @media (prefers-reduced-motion: reduce) {
   html.intro-play .intro-splash {
     display: none;
