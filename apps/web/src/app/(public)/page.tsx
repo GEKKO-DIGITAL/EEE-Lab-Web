@@ -10,7 +10,7 @@ import { MemberTile } from "@/components/cards/member-tile";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
-import { InteractiveMolecule } from "@/components/eee/interactive-molecule";
+import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { MoleculeField } from "@/components/eee/molecule-field";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import {
@@ -78,7 +78,7 @@ async function Hero() {
   ];
   return (
     <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white">
-      <InteractiveMolecule className="absolute -right-10 top-1/2 -z-10 h-[130%] -translate-y-1/2 text-sky-200/40 sm:-right-4 lg:right-6" />
+      <LatticeCanvas />
       <Container className="relative grid items-end gap-12 py-20 sm:py-28 lg:grid-cols-[1.4fr_1fr] lg:py-32 2xl:py-40">
         <div className="flex max-w-3xl flex-col gap-6 2xl:max-w-4xl">
           <span className="animate-rise text-xs font-semibold uppercase tracking-[0.16em] text-sky-200">

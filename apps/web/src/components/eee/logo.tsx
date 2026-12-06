@@ -23,10 +23,13 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({
   href = "/",
   compact = false,
+  inverse = false,
   className,
 }: {
   href?: string;
   compact?: boolean;
+  /** Light text for dark bands (footer). */
+  inverse?: boolean;
   className?: string;
 }) {
   return (
@@ -38,10 +41,20 @@ export function Logo({
       <LogoMark />
       {!compact ? (
         <span className="flex flex-col leading-none">
-          <span className="font-display text-[19px] font-semibold tracking-tight">
+          <span
+            className={cn(
+              "font-display text-[19px] font-semibold tracking-tight",
+              inverse && "text-white",
+            )}
+          >
             {siteConfig.shortName}
           </span>
-          <span className="text-muted-foreground mt-1 text-[10.5px] font-medium uppercase tracking-[0.12em]">
+          <span
+            className={cn(
+              "mt-1 text-[10.5px] font-medium uppercase tracking-[0.12em]",
+              inverse ? "text-sky-200" : "text-muted-foreground",
+            )}
+          >
             {siteConfig.tagline}
           </span>
         </span>
