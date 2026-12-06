@@ -8,7 +8,7 @@ type RGB = [number, number, number];
 type Atom = { ox: number; oy: number; x: number; y: number; ph: number };
 type Phonon = { x: number; y: number; t0: number };
 
-/** Navy-and-gold, the classic academic pairing: quiet blue-white at rest, warm gold under strain. */
+/** Watermark-quiet: faint blue-white at rest, a soft gold hint under the pointer. */
 const REST: RGB = [190, 212, 255];
 const HIGHLIGHT: RGB = [247, 205, 112];
 
@@ -69,8 +69,8 @@ export function LatticeCanvas({ className, bond = 17, reach = 110 }: Props) {
     const palette = Array.from({ length: BUCKETS }, (_, i) => {
       const k = i / (BUCKETS - 1);
       return {
-        stroke: rgba(mix(REST, HIGHLIGHT, Math.min(1, k * 1.6)), 0.08 + k * 0.5),
-        width: 0.6 + k * 0.9,
+        stroke: rgba(mix(REST, HIGHLIGHT, Math.min(1, k * 1.4)), 0.06 + k * 0.16),
+        width: 0.6 + k * 0.4,
       };
     });
 
@@ -215,7 +215,7 @@ export function LatticeCanvas({ className, bond = 17, reach = 110 }: Props) {
         dots.moveTo(a.x + 1.15, a.y);
         dots.arc(a.x, a.y, 1.15, 0, Math.PI * 2);
       }
-      ctx!.fillStyle = rgba(REST, 0.2);
+      ctx!.fillStyle = rgba(REST, 0.12);
       ctx!.fill(dots);
     }
 
