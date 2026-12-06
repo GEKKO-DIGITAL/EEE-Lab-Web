@@ -15,7 +15,7 @@ describe("notification role gating & multi-tab coordinator", () => {
 
     expect(hasNotifNav("student")).toBe(true);
     expect(hasNotifNav("alumni")).toBe(true);
-    expect(hasNotifNav("teacher")).toBe(true);
+    expect(hasNotifNav("teacher")).toBe(false); // teacher role is switched off
     expect(hasNotifNav("admin")).toBe(false);
     expect(hasNotifNav("superadmin")).toBe(false);
     expect(hasNotifNav("masteradmin")).toBe(false);

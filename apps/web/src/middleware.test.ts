@@ -90,8 +90,13 @@ describe("middleware security & RBAC enforcement", () => {
     }
   });
 
-  it("allows admin+ on /portal/admin/graduations and masteradmin on /portal/admin/system with nonce CSP", async () => {
-    const rAdmin = await middleware(makeReq("/portal/admin/graduations", await cookieFor("admin")));
+  it("blocks switched-off sections even for admins", async () => {
+    const res = await middleware(makeReq("/portal/admin/graduations", await cookieFor("admin")));
+    expect(res.status).toBe(403);
+  });
+
+  it("allows admin+ on /portal/admin/people and masteradmin on /portal/admin/system with nonce CSP", async () => {
+    const rAdmin = await middleware(makeReq("/portal/admin/people", await cookieFor("admin")));
     expect(rAdmin.status).toBe(200);
     expect(rAdmin.headers.get("content-security-policy")).toMatch(/nonce-/);
 

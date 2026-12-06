@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { MEMBER_ROLES, ROLE_LABEL, type MemberRole } from "@eee/rbac";
+import { ENABLED_MEMBER_ROLES, ROLE_LABEL, type MemberRole } from "@eee/rbac";
 import { deriveGraduationYearFromSignUp, MAX_YEAR, MIN_YEAR, yearSchema } from "@eee/schemas";
 
 import { EmptyState } from "@/components/shared/empty-state";
@@ -288,7 +288,7 @@ function ApproveDialog({ row, onClose }: { row: RegistrationRow; onClose: () => 
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {MEMBER_ROLES.map((r) => (
+                {ENABLED_MEMBER_ROLES.map((r) => (
                   <SelectItem key={r} value={r}>
                     {ROLE_LABEL[r]}
                   </SelectItem>
