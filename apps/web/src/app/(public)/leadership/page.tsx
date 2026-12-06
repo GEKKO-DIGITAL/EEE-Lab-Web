@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import type { PersonPublic } from "@eee/schemas";
 
-import { ProfileIcon, profileKindOf } from "@/components/eee/profile-icon";
+import { PersonPhoto } from "@/components/shared/person-photo";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { listLeadership } from "@/features/people/people.repo";
 
@@ -25,7 +25,7 @@ function LeaderCard({ person, size }: { person: PersonPublic; size: "lg" | "md" 
           size === "lg" ? "relative size-20 shrink-0 sm:size-24" : "relative size-16 shrink-0"
         }
       >
-        <ProfileIcon kind={profileKindOf(person.type)} fill />
+        <PersonPhoto person={person} fill sizes="96px" />
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="font-display text-[17px] font-semibold leading-snug">
