@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { PersonPublic } from "@eee/schemas";
 
 import { PersonPhoto } from "@/components/shared/person-photo";
-import { ProfileIcon, profileKindOf, type ProfileKind } from "@/components/eee/profile-icon";
+import { ProfileIcon, type ProfileKind } from "@/components/eee/profile-icon";
 import { cn } from "@/lib/utils";
 
 export function personSubtitle(p: PersonPublic) {

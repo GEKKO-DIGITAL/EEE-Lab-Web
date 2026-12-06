@@ -10,10 +10,11 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    ".next-e2e/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
     "scripts/**/*.ts",
-    ".next-e2e/types/**/*.ts"
+    ".next-ci/types/**/*.ts"
   ],
   "exclude": ["node_modules", ".next", ".next-e2e", "playwright-report", "test-results"]
 }
