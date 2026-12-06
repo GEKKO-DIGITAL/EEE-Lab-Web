@@ -469,19 +469,13 @@
  * Hidden unless the inline script adds `intro-play` to <html>; the exit animation also hides it
  * on its own if that class is never removed.
  *
- *   0.05–1.3s  atoms settle into the lattice, bonds form, readout cools 1200 K → 300 K
+ *   0.05–1.3s  atoms settle into the lattice and bonds form
  *   1.15s      lattice dims into the background
  *   1.25–2.1s  MRSL molecules assemble
- *   1.9–2.4s   name, subtitle and affiliation rise; "structure converged"
+ *   1.9–2.4s   name, subtitle and affiliation rise
  *   2.55–3.3s  everything fades except the mark, which flies into the header logo (the script
  *              measures both); if the script never docks, the CSS exit at 3.6s hides it anyway
  * ------------------------------------------------------------------------------------------- */
-@property --temp {
-  syntax: "<integer>";
-  initial-value: 300;
-  inherits: false;
-}
-
 .intro-splash {
   display: none;
 }
@@ -522,7 +516,7 @@ html.intro-docking .intro-splash {
   pointer-events: none;
 }
 
-html.intro-docking :is(.intro-bg, .intro-lattice, .intro-words, .intro-readout, .intro-skip),
+html.intro-docking :is(.intro-bg, .intro-lattice, .intro-words, .intro-skip),
 html.intro-docking .intro-stage::before {
   transition: opacity calc(var(--dock-ms, 760ms) * 0.7) ease-out;
   opacity: 0 !important;
@@ -641,37 +635,6 @@ html.intro-docking .intro-mark {
   animation-delay: 2.2s !important;
 }
 
-.intro-readout {
-  position: absolute;
-  left: 20px;
-  bottom: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--muted-foreground);
-  opacity: 0;
-  animation: intro-fade 0.3s ease-out 0.1s forwards;
-}
-
-.intro-temp {
-  counter-reset: temp var(--temp);
-  font-variant-numeric: tabular-nums;
-  color: var(--foreground);
-  animation: intro-cool 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) 0.15s both;
-}
-
-.intro-temp::after {
-  content: counter(temp);
-}
-
-.intro-converged {
-  color: var(--success);
-  opacity: 0;
-  animation: intro-fade 0.3s ease-out 2.1s forwards;
-}
-
 .intro-skip {
   position: absolute;
   right: 20px;
@@ -735,26 +698,11 @@ html.intro-docking .intro-mark {
   }
 }
 
-@keyframes intro-cool {
-  from {
-    --temp: 1200;
-  }
-  to {
-    --temp: 300;
-  }
-}
-
 @keyframes intro-exit {
   to {
     opacity: 0;
     transform: translateY(-2%);
     visibility: hidden;
-  }
-}
-
-@media (max-width: 640px) {
-  .intro-readout {
-    display: none;
   }
 }
 

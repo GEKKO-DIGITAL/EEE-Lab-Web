@@ -4,9 +4,9 @@ import { IiucCrest, LAB_MARK } from "@/components/eee/logo";
  * First-visit intro, told as a tiny materials simulation:
  *
  *   1. Melt → crystal: scattered atoms settle into a hexagonal (graphene-like) lattice and bonds
- *      form, as in a molecular-dynamics cooling run. A readout cools 1200 K → 300 K.
+ *      form, as in a molecular-dynamics cooling run.
  *   2. The lattice dims and the MRSL molecules assemble in front of it.
- *   3. The lab name and IIUC affiliation rise; the readout reports "structure converged".
+ *   3. The lab name and IIUC affiliation rise;
  *   4. The screen fades and the mark flies into the header logo's exact spot, so the intro hands
  *      over to the page. About 3.3s, once per browser session; Escape or "Skip intro" ends it.
  *
@@ -164,14 +164,6 @@ export function IntroSplash({ nonce }: { nonce?: string }) {
               Dept. of EEE · IIUC
             </span>
           </div>
-        </div>
-
-        <div className="intro-readout font-mono">
-          <span>MD relaxation · hexagonal lattice</span>
-          <span>
-            T = <span className="intro-temp" /> K
-          </span>
-          <span className="intro-converged">structure converged ✓</span>
         </div>
 
         <button type="button" data-intro-skip tabIndex={-1} className="intro-skip">
