@@ -709,17 +709,12 @@ describe("notifications repo, emitter, actions & API (Student/Alumni/Teacher onl
     }
   });
 
-  it("seedDatabase seeds notifications strictly for demo-student, demo-alumni, demo-teacher and zero for demo-admin", async () => {
+  it("seedDatabase writes no sample notifications", async () => {
     const db = await getDb();
     await seedDatabase(db, { log: false });
 
-    const states = db.collection(COLLECTIONS.notificationState);
-    expect(await states.get("demo-student")).not.toBeNull();
-    expect(await states.get("demo-alumni")).not.toBeNull();
-    expect(await states.get("demo-teacher")).not.toBeNull();
-    expect(await states.get("demo-admin")).toBeNull();
-    expect(await states.get("demo-superadmin")).toBeNull();
-    expect(await states.get("demo-masteradmin")).toBeNull();
+    expect(await db.collection(COLLECTIONS.userNotifications).query()).toEqual([]);
+    expect(await db.collection(COLLECTIONS.notificationState).get("demo-student")).toBeNull();
   });
 
   it("computeUnreadCount ignores expired/purged readBroadcastEntries (>90d) so brand-new notices are never hidden", async () => {

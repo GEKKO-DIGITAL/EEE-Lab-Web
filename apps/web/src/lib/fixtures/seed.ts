@@ -8,20 +8,11 @@ import {
   projectToSearchDoc,
   researchAreaToSearchDoc,
 } from "@eee/search";
-import {
-  audienceToRoleRooms,
-  COLLECTIONS,
-  DEFAULT_TENANT_ID,
-  notificationExpiresAt,
-  type BroadcastNotification,
-  type NotificationState,
-  type SearchDoc,
-  type UserNotification,
-} from "@eee/schemas";
+import { COLLECTIONS, type SearchDoc } from "@eee/schemas";
 
 import type { Db, WithId } from "@/lib/db/types";
 
-import { generateDataset, type Dataset } from "./generate";
+import { buildLabDataset, type Dataset } from "./lab-dataset";
 
 const BATCH_SIZE = 400;
 
@@ -35,12 +26,12 @@ async function writeAll<T extends WithId>(db: Db, path: string, rows: T[]) {
 }
 
 /**
- * Seed any Db (memory or Firestore) with the deterministic dataset.
+ * Seed any Db (memory or Firestore) with the lab's starting data.
  * Idempotent: same ids every run, so re-seeding overwrites in place.
  */
 export async function seedDatabase(db: Db, opts: { log?: boolean; dataset?: Dataset } = {}) {
   const log = opts.log ? (m: string) => console.info(`[seed] ${m}`) : () => {};
-  const d = opts.dataset ?? generateDataset();
+  const d = opts.dataset ?? buildLabDataset();
   const now = db.now();
 
   await writeAll(db, COLLECTIONS.researchAreas, d.researchAreas);
@@ -88,113 +79,6 @@ export async function seedDatabase(db: Db, opts: { log?: boolean; dataset?: Data
   ].filter((x): x is SearchDoc => x !== null);
   await writeAll(db, COLLECTIONS.searchDocs, searchDocs);
   log(`search docs: ${searchDocs.length}`);
-
-  // Deterministic sample notifications strictly for Student, Alumni, and Teacher demo accounts.
-  const firstNews = d.news.find((n) => n.status === "published");
-  const firstEvent = d.events.find((e) => e.status === "published");
-  const seededDirect: UserNotification[] = [
-    {
-      id: "seed-notif-student-1",
-      tenantId: DEFAULT_TENANT_ID,
-      recipientUid: "demo-student",
-      type: "project.reviewed",
-      category: "project",
-      title: "Project feedback ready",
-      body: "Your supervisor posted review notes on your capstone submission.",
-      href: "/portal/projects",
-      actorName: "Faculty Supervisor",
-      dedupeKey: "seed:student:project-review",
-      read: false,
-      readAt: null,
-      createdAt: now,
-      expiresAt: notificationExpiresAt(now),
-    },
-    {
-      id: "seed-notif-alumni-1",
-      tenantId: DEFAULT_TENANT_ID,
-      recipientUid: "demo-alumni",
-      type: "opportunity.published",
-      category: "opportunity",
-      title: "Opportunity approved and published",
-      body: "Your posted engineering internship is now visible to EEE students and alumni.",
-      href: "/portal/opportunities",
-      actorName: "EEE Office",
-      dedupeKey: "seed:alumni:opp-published",
-      read: false,
-      readAt: null,
-      createdAt: now,
-      expiresAt: notificationExpiresAt(now),
-    },
-    {
-      id: "seed-notif-teacher-1",
-      tenantId: DEFAULT_TENANT_ID,
-      recipientUid: "demo-teacher",
-      type: "project.submitted",
-      category: "project",
-      title: "Project submitted for review",
-      body: "A student team submitted a new thesis project awaiting your review.",
-      href: "/portal/teach/reviews",
-      actorName: "EEE Student",
-      dedupeKey: "seed:teacher:project-submit",
-      read: false,
-      readAt: null,
-      createdAt: now,
-      expiresAt: notificationExpiresAt(now),
-    },
-  ];
-  const seededBroadcasts: BroadcastNotification[] = [
-    {
-      id: "seed-broadcast-news-1",
-      tenantId: DEFAULT_TENANT_ID,
-      targetRooms: audienceToRoleRooms("public"),
-      excludeUid: null,
-      type: "news.published",
-      category: "news",
-      title: firstNews ? firstNews.title : "Department notice published",
-      body: firstNews?.excerpt ?? "Check the latest notice from the Department of EEE.",
-      href: firstNews ? `/portal/news/${firstNews.slug}` : "/portal/news",
-      actorName: "Department of EEE",
-      dedupeKey: "seed:broadcast:news",
-      createdAt: now,
-      expiresAt: notificationExpiresAt(now),
-    },
-    ...(firstEvent
-      ? [
-          {
-            id: "seed-broadcast-event-1",
-            tenantId: DEFAULT_TENANT_ID,
-            targetRooms: audienceToRoleRooms(firstEvent.audience),
-            excludeUid: null,
-            type: "event.published" as const,
-            category: "event" as const,
-            title: `Upcoming event: ${firstEvent.title}`,
-            body: firstEvent.summary ?? "Registration is open in the member portal.",
-            href: `/portal/events/${firstEvent.slug}`,
-            actorName: "Department of EEE",
-            dedupeKey: "seed:broadcast:event",
-            createdAt: now,
-            expiresAt: notificationExpiresAt(now),
-          },
-        ]
-      : []),
-  ];
-  const earlier = new Date(Date.parse(now) - 86_400_000).toISOString();
-  const seededStates: NotificationState[] = ["demo-student", "demo-alumni", "demo-teacher"].map(
-    (uid) => ({
-      id: uid,
-      tenantId: DEFAULT_TENANT_ID,
-      directUnreadCount: 1,
-      broadcastReadBefore: earlier,
-      readBroadcastIds: [],
-      readBroadcastEntries: [],
-      registeredEventIds: [],
-      updatedAt: now,
-    }),
-  );
-  await writeAll(db, COLLECTIONS.userNotifications, seededDirect);
-  await writeAll(db, COLLECTIONS.broadcastNotifications, seededBroadcasts);
-  await writeAll(db, COLLECTIONS.notificationState, seededStates);
-  log("seed notifications written");
 
   return d;
 }
