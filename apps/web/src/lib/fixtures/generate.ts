@@ -1023,15 +1023,16 @@ export function generateDataset(seed = 20260101): Dataset {
   };
 
   const settings: SiteSettings = {
-    name: "Department of EEE",
-    shortName: "EEE",
-    tagline: "Electrical & Electronic Engineering",
-    heroTitle: "Engineering the systems that power, connect and sense the world.",
+    name: "Materials Research and Simulation Lab",
+    shortName: "MRSL",
+    tagline: "Dept. of EEE · IIUC",
+    heroTitle: "Materials Research and Simulation Lab",
     heroSubtitle:
-      "A community of students, researchers, teachers and alumni working across power, electronics, communications, control and biomedical engineering.",
-    contactEmail: "eee@university.edu",
+      "A research group of the Department of EEE at IIUC, directed by Dr. Md. Zahid Hasan and Md. Rasheduzzaman, where students study and simulate materials from thesis project to graduate school.",
+    contactEmail: "mrsl@example.edu",
     contactPhone: "+880 0000-000000",
-    address: "Faculty of Engineering, University Campus",
+    address:
+      "Department of Electrical and Electronic Engineering, International Islamic University Chittagong",
     social: {
       facebook: "https://facebook.com",
       linkedin: "https://linkedin.com",

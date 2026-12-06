@@ -26,8 +26,12 @@ export function SiteFooter() {
             <a href={`mailto:${siteConfig.contact.email}`} className="hover:text-foreground">
               {siteConfig.contact.email}
             </a>
-            <br />
-            <span className="num">{siteConfig.contact.phone}</span>
+            {siteConfig.contact.phone ? (
+              <>
+                <br />
+                <span className="num">{siteConfig.contact.phone}</span>
+              </>
+            ) : null}
           </address>
         </div>
         {FOOTER_NAV.map((group) => (
@@ -52,8 +56,8 @@ export function SiteFooter() {
           <span>
             © {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
           </span>
-          <span className="num tracking-wide">
-            V<sub>cc</sub> 3.3 V · GND · SIGNAL
+          <span>
+            {siteConfig.department}, {siteConfig.institution}
           </span>
         </div>
       </div>

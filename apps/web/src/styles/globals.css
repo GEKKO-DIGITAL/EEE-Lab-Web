@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/source-serif-4";
 @import "@fontsource-variable/space-grotesk";
 @import "@fontsource-variable/jetbrains-mono";
 @import "./tokens.css";
@@ -8,7 +9,8 @@
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display:
+  --font-display: "Source Serif 4 Variable", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --font-grotesk:
     "Space Grotesk Variable", var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono:
     "JetBrains Mono Variable", var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo,
@@ -165,13 +167,12 @@
     font-feature-settings: "ss01", "cv11";
     text-rendering: optimizeLegibility;
   }
-  /* Display face for headings: technical, geometric, a little instrument-panel. */
+  /* Display face for headings: a text serif, the register of journals and monographs. */
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    font-feature-settings: "ss01";
-    letter-spacing: -0.02em;
+    letter-spacing: -0.012em;
   }
   ::selection {
     background: color-mix(in oklab, var(--primary) 22%, transparent);
@@ -201,16 +202,20 @@
 
   /* Section label styled like a schematic annotation: "// RESEARCH". */
   .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--primary);
   }
   .eyebrow::before {
-    content: "// ";
-    opacity: 0.55;
+    content: "";
+    display: inline-block;
+    width: 1.5rem;
+    height: 2px;
+    margin-right: 0.6rem;
+    vertical-align: middle;
+    background: var(--trace);
   }
 
   /* Faint PCB dot grid, used behind hero/landing bands only. */

@@ -120,6 +120,34 @@ export async function listPeople(params: PeopleListParams): Promise<Page<PersonP
   return { ...page, items: await Promise.all(page.items.map(toPublic)) };
 }
 
+/** Every public student of the lab, newest batch first, for the supervisor-grouped view. */
+export async function listLabStudents(limit = 300): Promise<PersonPublic[]> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [
+      ["type", "==", "student"],
+      ["visibility", "==", "public"],
+    ],
+    orderBy: [["sortName", "asc"]],
+    limit,
+  });
+  return Promise.all(rows.map(toPublic));
+}
+
+/** Every public alumnus, for the by-country outcomes view. */
+export async function listAllAlumni(limit = 500): Promise<PersonPublic[]> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [
+      ["type", "==", "alumni"],
+      ["visibility", "==", "public"],
+    ],
+    orderBy: [["sortName", "asc"]],
+    limit,
+  });
+  return Promise.all(rows.map(toPublic));
+}
+
 /** Public Leadership page: everyone in a group, in display order. */
 export async function listLeadership(group: LeadershipGroup): Promise<PersonPublic[]> {
   const col = await peopleCol();
