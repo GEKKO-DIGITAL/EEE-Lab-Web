@@ -53,7 +53,9 @@ pnpm-debug.log*
 # local info for this portal
 /info/
 
-# local secrets
+# local secrets (keep them in secrets/; only its README is tracked)
+/secrets/*
+!/secrets/README.md
 /credentials.txt
 /service_account.json
 *firebase-adminsdk*.json
