@@ -91,14 +91,39 @@ const EMPTY = {
  * hidden with the seat title as a stand-in: an admin edits the name and sets it to public.
  * `buildMrslPeople` marks these `placeholder` so the importer never overwrites an admin's edit.
  */
-export const ADVISORY_SEATS = [
-  { id: "mrsl-board-vc", designation: "Vice-Chancellor" },
-  { id: "mrsl-board-pro-vc", designation: "Pro-Vice-Chancellor" },
-  { id: "mrsl-board-treasurer", designation: "Treasurer" },
+export const ADVISORY_SEATS: ReadonlyArray<{
+  id: string;
+  designation: string;
+  /** Set once the holder is confirmed; a seat without a name stays hidden. */
+  holder?: { firstName: string; lastName: string; title?: string };
+}> = [
+  {
+    id: "mrsl-board-vc",
+    designation: "Vice-Chancellor",
+    holder: { title: "Prof. Dr.", firstName: "Mohammad Ali", lastName: "Azadi" },
+  },
+  {
+    id: "mrsl-board-pro-vc",
+    designation: "Pro-Vice-Chancellor",
+    holder: { title: "Prof. Dr.", firstName: "Mohammad Hasmat", lastName: "Ali" },
+  },
+  {
+    id: "mrsl-board-treasurer",
+    designation: "Treasurer",
+    holder: { title: "Prof. Dr.", firstName: "Muhammad Mahbubur", lastName: "Rahman" },
+  },
   { id: "mrsl-board-crp-director", designation: "Director, CRP" },
-  { id: "mrsl-board-dean", designation: "Dean" },
-  { id: "mrsl-board-chairman", designation: "Chairman, Dept. of EEE" },
-] as const;
+  {
+    id: "mrsl-board-dean",
+    designation: "Dean, Faculty of Science and Engineering",
+    holder: { title: "Prof. Engr.", firstName: "Md. Razu", lastName: "Ahmed" },
+  },
+  {
+    id: "mrsl-board-chairman",
+    designation: "Chairman, Dept. of EEE",
+    holder: { title: "Engr.", firstName: "Sk. Md. Golam", lastName: "Mostafa" },
+  },
+];
 
 export const SEAT_IDS: ReadonlySet<string> = new Set(ADVISORY_SEATS.map((s) => s.id));
 
@@ -123,16 +148,25 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
   }
 
   ADVISORY_SEATS.forEach((seat, i) => {
-    const { firstName, lastName } = { firstName: seat.designation, lastName: "(name pending)" };
+    const h = seat.holder;
+    const first = h?.firstName ?? seat.designation;
+    const last = h?.lastName ?? "(name pending)";
+    const b = base(`${first} ${last}`, now, {});
     out.push({
       ...EMPTY,
-      ...base(`${firstName} ${lastName}`, now, {}),
+      ...b,
       id: seat.id,
-      slug: seat.id,
+      slug: h ? b.slug : seat.id,
       type: "staff",
+      ...(h?.title
+        ? {
+            fullName: `${h.title} ${b.fullName}`,
+            fullNameLower: `${h.title} ${b.fullName}`.toLowerCase(),
+          }
+        : {}),
       designation: seat.designation,
       leadershipGroup: "advisory",
-      visibility: "hidden",
+      visibility: h ? "public" : "hidden",
       rank: i + 1,
     });
   });

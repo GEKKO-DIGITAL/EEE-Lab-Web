@@ -38,6 +38,8 @@
   --copper-foreground: #ffffff;
 
   --trace: #2a86e0;
+  /* Text-safe variant of the trace blue: 5.7:1 on the page background. */
+  --trace-ink: #1a63b5;
 
   --success: #15803d;
   --success-foreground: #ffffff;
@@ -109,6 +111,7 @@
   --copper-foreground: #1b0d04;
 
   --trace: #5cb6ff;
+  --trace-ink: #5cb6ff;
 
   --success: #4ade80;
   --success-foreground: #04200f;
