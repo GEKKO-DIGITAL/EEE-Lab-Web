@@ -62,6 +62,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     projectCount: p.projectCount,
     rank: p.rank,
     leadershipGroup: p.leadershipGroup,
+    photoPath: p.photoPath,
     supervisorKey: p.supervisorKey,
     thesisTeam: p.thesisTeam,
     country: p.country,

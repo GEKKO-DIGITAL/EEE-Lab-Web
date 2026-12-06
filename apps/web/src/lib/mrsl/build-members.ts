@@ -16,6 +16,7 @@ export const SUPERVISORS: Record<
     lastName: string;
     rank: number;
     headline: string;
+    photo: string;
     bio: string;
     links: Person["links"];
   }
@@ -26,6 +27,7 @@ export const SUPERVISORS: Record<
     lastName: "Hasan",
     rank: 1,
     headline: "Associate Professor, Dept. of EEE, IIUC",
+    photo: "/people/zahid-hasan.jpg",
     bio: "Qualifications: B.Sc. (Hons) Physics, RU; M.Sc. Physics, RU; M.Phil, CUET; Ph.D., University of Yamanashi, Kofu, Japan.",
     links: {
       scholar: "https://scholar.google.com/citations?hl=en&user=cW89u-IAAAAJ",
@@ -41,6 +43,7 @@ export const SUPERVISORS: Record<
     lastName: "Rasheduzzaman",
     rank: 2,
     headline: "Associate Professor, Dept. of EEE, IIUC",
+    photo: "/people/rasheduzzaman.jpg",
     bio: "Qualifications: B.Sc. (Hons) Applied Physics & Electronic Engineering, Rajshahi University; M.Sc. Applied Physics & Electronic Engineering, Rajshahi University.",
     links: {
       scholar: "https://scholar.google.com/citations?hl=en&user=Cm-RNp0AAAAJ",
@@ -135,22 +138,37 @@ export const ADVISORY_SEATS: ReadonlyArray<{
   id: string;
   designation: string;
   /** Set once the holder is confirmed; a seat without a name stays hidden. */
-  holder?: { firstName: string; lastName: string; title?: string };
+  holder?: { firstName: string; lastName: string; title?: string; photo?: string };
 }> = [
   {
     id: "mrsl-board-vc",
     designation: "Vice-Chancellor",
-    holder: { title: "Prof. Dr.", firstName: "Mohammad Ali", lastName: "Azadi" },
+    holder: {
+      title: "Prof. Dr.",
+      firstName: "Mohammad Ali",
+      lastName: "Azadi",
+      photo: "/people/vice-chancellor.jpg",
+    },
   },
   {
     id: "mrsl-board-pro-vc",
     designation: "Pro-Vice-Chancellor",
-    holder: { title: "Prof. Dr.", firstName: "Mohammad Hasmat", lastName: "Ali" },
+    holder: {
+      title: "Prof. Dr.",
+      firstName: "Mohammad Hasmat",
+      lastName: "Ali",
+      photo: "/people/pro-vice-chancellor.jpg",
+    },
   },
   {
     id: "mrsl-board-treasurer",
     designation: "Treasurer",
-    holder: { title: "Prof. Dr.", firstName: "Muhammad Mahbubur", lastName: "Rahman" },
+    holder: {
+      title: "Prof. Dr.",
+      firstName: "Muhammad Mahbubur",
+      lastName: "Rahman",
+      photo: "/people/treasurer.jpg",
+    },
   },
   { id: "mrsl-board-crp-director", designation: "Director, CRP" },
   {
@@ -161,7 +179,12 @@ export const ADVISORY_SEATS: ReadonlyArray<{
   {
     id: "mrsl-board-chairman",
     designation: "Chairman, Dept. of EEE",
-    holder: { title: "Engr.", firstName: "Sk. Md. Golam", lastName: "Mostafa" },
+    holder: {
+      title: "Engr.",
+      firstName: "Sk. Md. Golam",
+      lastName: "Mostafa",
+      photo: "/people/golam-mostafa.jpg",
+    },
   },
 ];
 
@@ -185,6 +208,7 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
       rank: s.rank,
       supervisorKey: s.key,
       headline: s.headline,
+      photoPath: s.photo,
       bio: s.bio,
       links: s.links,
     });
@@ -208,6 +232,7 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
           }
         : {}),
       designation: seat.designation,
+      photoPath: h?.photo ?? null,
       leadershipGroup: "advisory",
       visibility: h ? "public" : "hidden",
       rank: i + 1,

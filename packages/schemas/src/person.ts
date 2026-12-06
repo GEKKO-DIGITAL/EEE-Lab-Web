@@ -167,6 +167,7 @@ export const personPublicSchema = personSchema.pick({
   thesisTeam: true,
   country: true,
   leadershipGroup: true,
+  photoPath: true,
 });
 export type PersonPublic = z.infer<typeof personPublicSchema>;
 

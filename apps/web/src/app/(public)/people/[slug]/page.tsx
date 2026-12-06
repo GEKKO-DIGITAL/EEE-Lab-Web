@@ -9,7 +9,7 @@ import { AchievementItem } from "@/components/cards/achievement-item";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ProjectCard } from "@/components/cards/project-card";
 import { personSubtitle } from "@/components/cards/person-card";
-import { ProfileIcon, profileKindOf } from "@/components/eee/profile-icon";
+import { PersonPhoto } from "@/components/shared/person-photo";
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -72,7 +72,7 @@ export default async function PersonPage({ params }: Props) {
 
       <header className="grid gap-8 md:grid-cols-[200px_1fr] md:gap-12">
         <div className="bg-surface-2 relative aspect-square w-40 overflow-hidden rounded-2xl border md:w-full">
-          <ProfileIcon kind={profileKindOf(person.type)} fill rounded="rounded-2xl" />
+          <PersonPhoto person={person} fill rounded="rounded-2xl" sizes="200px" />
         </div>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">

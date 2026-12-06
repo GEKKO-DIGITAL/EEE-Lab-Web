@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import type { PersonPublic } from "@eee/schemas";
 
-import { ProfileIcon, profileKindOf } from "@/components/eee/profile-icon";
+import { PersonPhoto } from "@/components/shared/person-photo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,7 +27,7 @@ export function MemberTile({
         className,
       )}
     >
-      <ProfileIcon kind={profileKindOf(person.type)} size="md" />
+      <PersonPhoto person={person} size="md" sizes="40px" />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-semibold leading-tight">{person.fullName}</span>
         {meta ? <span className="text-muted-foreground truncate text-xs">{meta}</span> : null}

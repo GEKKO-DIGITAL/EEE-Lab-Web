@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import type { PersonPublic } from "@eee/schemas";
 
+import { PersonPhoto } from "@/components/shared/person-photo";
 import { ProfileIcon, profileKindOf, type ProfileKind } from "@/components/eee/profile-icon";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,7 @@ export function PersonCard({ person, className }: { person: PersonPublic; classN
       )}
     >
       <div className="bg-surface-2 relative aspect-[4/5] w-full overflow-hidden rounded-lg">
-        <ProfileIcon kind={profileKindOf(person.type)} fill rounded="rounded-lg" />
+        <PersonPhoto person={person} fill rounded="rounded-lg" sizes="240px" />
         {person.type === "teacher" && person.rank <= 6 ? (
           <span className="num bg-background/85 text-foreground absolute left-2 top-2 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider backdrop-blur">
             Area head
