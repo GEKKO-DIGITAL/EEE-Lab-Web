@@ -2,88 +2,56 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
 
-import { BorderBeam } from "@/components/astryx/border-beam";
-import { FlipWords } from "@/components/astryx/flip-words";
-import { Marquee } from "@/components/astryx/marquee";
-import { Parallax } from "@/components/astryx/parallax";
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
-import { Spotlight } from "@/components/astryx/spotlight";
 import { AchievementItem } from "@/components/cards/achievement-item";
 import { EventCard } from "@/components/cards/event-card";
+import { MemberTile } from "@/components/cards/member-tile";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
-import { PersonCard } from "@/components/cards/person-card";
-import { ProjectCard } from "@/components/cards/project-card";
 import { ResearchCard } from "@/components/cards/research-card";
-import { CircuitGrid } from "@/components/eee/circuit-grid";
-import { MultimeterStat } from "@/components/eee/multimeter-stat";
-import { ScopePanel } from "@/components/eee/scope-panel";
-import { TraceDivider } from "@/components/eee/trace-divider";
-import { Waveform } from "@/components/eee/waveform";
+import { MoleculeField } from "@/components/eee/molecule-field";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import {
   CardGridSkeleton,
   PeopleGridSkeleton,
   RowListSkeleton,
-  StatRowSkeleton,
 } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 import { listFeaturedAchievements } from "@/features/achievements/achievements.repo";
 import { listFeaturedEvents } from "@/features/events/events.repo";
-import { listPinnedNews, listNews } from "@/features/news/news.repo";
+import { listNews, listPinnedNews } from "@/features/news/news.repo";
 import { listRecentPapers } from "@/features/papers/papers.repo";
-import { listFeaturedTeachers } from "@/features/people/people.repo";
-import { listFeaturedProjects } from "@/features/projects/projects.repo";
+import { listAllAlumni, listLabStudents, listLeadership } from "@/features/people/people.repo";
 import { listResearchAreas } from "@/features/research/research.repo";
-import { getPublicStats, getSiteSettings } from "@/features/site/site.repo";
+import { getSiteSettings } from "@/features/site/site.repo";
 
 export const revalidate = 300;
-
-/** Short, instrument-panel flavoured labels for the signal strip under the hero. */
-const SIGNAL_TERMS = [
-  "Power systems",
-  "Embedded & VLSI",
-  "Communications",
-  "Control & automation",
-  "Renewable energy",
-  "Biomedical instrumentation",
-  "Signal processing",
-  "Machines & drives",
-  "Power electronics",
-  "Sensors & IoT",
-] as const;
 
 export default function HomePage() {
   return (
     <>
       <Hero />
-      <Reveal className="border-b">
-        <Marquee items={SIGNAL_TERMS} className="py-3.5" />
-      </Reveal>
       <Container className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-20 2xl:gap-28 2xl:py-24">
-        <Suspense fallback={<CardGridSkeleton count={6} />}>
+        <Suspense fallback={<PeopleGridSkeleton count={2} />}>
+          <LeadershipSection />
+        </Suspense>
+        <Suspense fallback={<CardGridSkeleton count={4} />}>
           <ResearchSection />
         </Suspense>
-        <TraceDivider label="People" />
-        <Suspense fallback={<PeopleGridSkeleton count={6} />}>
-          <FacultySection />
+        <Suspense fallback={<PeopleGridSkeleton count={4} />}>
+          <CommunitySection />
         </Suspense>
-        <TraceDivider label="Output" />
         <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr] lg:gap-16">
-          <Suspense fallback={<RowListSkeleton count={6} />}>
+          <Suspense fallback={<RowListSkeleton count={5} />}>
             <PapersSection />
           </Suspense>
           <Suspense fallback={<RowListSkeleton count={4} lines={1} />}>
             <NewsSection />
           </Suspense>
         </div>
-        <TraceDivider label="Community" />
         <Suspense fallback={<CardGridSkeleton count={3} />}>
           <EventsSection />
-        </Suspense>
-        <Suspense fallback={<CardGridSkeleton count={3} />}>
-          <ProjectsSection />
         </Suspense>
         <Suspense fallback={<RowListSkeleton count={3} />}>
           <AchievementsSection />
@@ -94,112 +62,116 @@ export default function HomePage() {
   );
 }
 
-/** "Power Systems & Renewable Energy" → "power systems": short enough to rotate inline. */
-function shortLabel(name: string) {
-  const first = name.split(/\s(?:&|and)\s|,|\//i)[0] ?? name;
-  return first.trim().toLowerCase();
-}
-
 async function Hero() {
-  const [settings, areas] = await Promise.all([getSiteSettings(), listResearchAreas()]);
-  const title =
-    settings?.heroTitle ?? "Engineering the systems that power, connect and sense the world.";
-  const subtitle = settings?.heroSubtitle ?? siteConfig.description;
-  const rotating = areas.map((a) => shortLabel(a.name)).slice(0, 6);
+  const [settings, students, alumni] = await Promise.all([
+    getSiteSettings(),
+    listLabStudents(),
+    listAllAlumni(),
+  ]);
+  const countries = new Set(alumni.map((a) => a.country).filter(Boolean)).size;
+  const stats: Array<[string, number]> = [
+    ["Running students", students.length],
+    ["Alumni", alumni.length],
+    ["Countries reached", countries],
+  ];
   return (
-    <Spotlight variant="hero" className="isolate overflow-hidden border-b">
-      <CircuitGrid />
-      <div
-        aria-hidden="true"
-        className="text-trace/50 pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-40 sm:h-56"
-      >
-        <Parallax distance={24} className="h-full">
-          <Waveform grid kind="sine" className="h-full opacity-70" />
-        </Parallax>
-      </div>
-      <Container className="relative grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-32 2xl:py-40">
-        <div className="flex flex-col gap-10">
-          <div className="flex max-w-3xl flex-col gap-6 2xl:max-w-4xl">
-            <span className="eyebrow animate-rise">
-              {settings?.name ?? siteConfig.name} · {settings?.tagline ?? siteConfig.tagline}
-            </span>
-            <h1 className="animate-rise text-balance text-4xl font-semibold leading-[1.05] tracking-tight [animation-delay:90ms] sm:text-5xl lg:text-6xl 2xl:text-7xl">
-              {title}
-            </h1>
-            <p className="text-muted-foreground animate-rise max-w-2xl text-pretty text-lg [animation-delay:180ms] sm:text-xl">
-              {subtitle}
-            </p>
-            {rotating.length > 0 ? (
-              <p className="num animate-rise flex flex-wrap items-center gap-x-2 text-sm [animation-delay:240ms] sm:text-base">
-                <span className="text-trace" aria-hidden="true">
-                  &gt;
-                </span>
-                <span className="text-muted-foreground">currently researching</span>
-                <FlipWords words={rotating} className="text-primary font-semibold" />
-                <span
-                  aria-hidden="true"
-                  className="bg-primary animate-blink h-4 w-2 rounded-[1px]"
-                />
-              </p>
-            ) : null}
-            <div className="animate-rise flex flex-wrap gap-3 [animation-delay:300ms]">
-              <Button size="lg" asChild className="press">
-                <Link href="/research">
-                  Explore research <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button size="lg" variant="outline" asChild className="press bg-card/60">
-                <Link href="/sign-up">Join as student or alumni</Link>
-              </Button>
-            </div>
+    <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white">
+      <MoleculeField className="absolute -right-10 top-1/2 -z-10 h-[130%] -translate-y-1/2 text-sky-200/40 sm:-right-4 lg:right-6" />
+      <Container className="relative grid items-end gap-12 py-20 sm:py-28 lg:grid-cols-[1.4fr_1fr] lg:py-32 2xl:py-40">
+        <div className="flex max-w-3xl flex-col gap-6 2xl:max-w-4xl">
+          <span className="animate-rise text-xs font-semibold uppercase tracking-[0.16em] text-sky-200">
+            {siteConfig.department} · {siteConfig.institution}
+          </span>
+          <h1 className="animate-rise text-balance text-4xl font-semibold leading-[1.08] [animation-delay:90ms] sm:text-5xl lg:text-6xl 2xl:text-7xl">
+            {settings?.heroTitle ?? "Materials Research and Simulation Lab"}
+          </h1>
+          <p className="animate-rise max-w-2xl text-pretty text-lg text-sky-50/90 [animation-delay:180ms] sm:text-xl">
+            {settings?.heroSubtitle ??
+              "A research group of the Department of EEE at IIUC, directed by Dr. Md. Zahid Hasan and Md. Rasheduzzaman, where students study and simulate materials from thesis project to graduate school."}
+          </p>
+          <div className="animate-rise flex flex-wrap gap-3 pt-2 [animation-delay:260ms]">
+            <Button size="lg" asChild className="press bg-white text-[#0a1f6b] hover:bg-sky-50">
+              <Link href="/research">
+                Explore research <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              asChild
+              className="press border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white"
+            >
+              <Link href="/people/students">Meet the team</Link>
+            </Button>
           </div>
-          <Suspense fallback={<StatRowSkeleton />}>
-            <StatsRow />
-          </Suspense>
         </div>
-        <Reveal delay={0.25} y={24} className="hidden lg:block">
-          <ScopePanel />
-        </Reveal>
+        <dl className="animate-rise grid grid-cols-3 gap-px self-end overflow-hidden rounded-xl border border-white/20 bg-white/20 [animation-delay:340ms]">
+          {stats.map(([label, n]) => (
+            <div key={label} className="bg-[#0a1f6b]/70 p-4 backdrop-blur sm:p-5">
+              <dd className="font-display text-3xl font-semibold leading-none sm:text-4xl">{n}</dd>
+              <dt className="mt-2 text-[11px] uppercase tracking-wider text-sky-200">{label}</dt>
+            </div>
+          ))}
+        </dl>
       </Container>
-    </Spotlight>
+    </section>
   );
 }
 
-async function StatsRow() {
-  const s = await getPublicStats();
+async function LeadershipSection() {
+  const [directors, board] = await Promise.all([
+    listLeadership("joint-director"),
+    listLeadership("advisory"),
+  ]);
+  if (directors.length === 0 && board.length === 0) return null;
   return (
-    <div className="animate-rise grid max-w-4xl grid-cols-2 gap-3 [animation-delay:380ms] sm:grid-cols-4">
-      <MultimeterStat animate label="Students" value={s.students} hint="Currently enrolled" />
-      <MultimeterStat animate label="Alumni" value={s.alumni} hint="Across industry and academia" />
-      <MultimeterStat
-        animate
-        label="Faculty"
-        value={s.teachers}
-        hint={`${s.researchAreas} research areas`}
-      />
-      <MultimeterStat animate label="Publications" value={s.papers} hint="Peer-reviewed" />
-    </div>
+    <section className="flex flex-col gap-8">
+      <Reveal>
+        <SectionHeader
+          eyebrow="Leadership"
+          title="Directed by two Joint Directors, guided by an Advisory Board"
+          action={<MoreLink href="/leadership">Leadership</MoreLink>}
+        />
+      </Reveal>
+      <RevealGroup className="grid gap-4 md:grid-cols-2" stagger={0.06}>
+        {directors.map((d) => (
+          <RevealItem key={d.id}>
+            <MemberTile
+              person={d}
+              meta={d.designation}
+              className="p-5 [&_span:first-of-type]:text-base"
+            />
+          </RevealItem>
+        ))}
+      </RevealGroup>
+      {board.length > 0 ? (
+        <Reveal>
+          <p className="text-muted-foreground text-sm">
+            Advisory Board: {board.map((b) => `${b.fullName} (${b.designation})`).join(" · ")}
+          </p>
+        </Reveal>
+      ) : null}
+    </section>
   );
 }
 
 async function ResearchSection() {
   const areas = await listResearchAreas();
+  if (areas.length === 0) return null;
   return (
     <section className="flex flex-col gap-8">
       <Reveal>
         <SectionHeader
           eyebrow="Research"
-          title="Six areas, one department"
-          description="From the grid to the chip, our groups work on problems with real consequences for how energy, information and health systems are built."
+          title="What we work on"
+          description="Thesis teams in the lab work within these areas under the supervision of the Joint Directors."
           action={<MoreLink href="/research">All research areas</MoreLink>}
         />
       </Reveal>
       <RevealGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {areas.map((a) => (
           <RevealItem key={a.id} className="h-full">
-            <Spotlight className="h-full rounded-xl">
-              <ResearchCard area={a} className="h-full" />
-            </Spotlight>
+            <ResearchCard area={a} className="h-full" />
           </RevealItem>
         ))}
       </RevealGroup>
@@ -207,30 +179,59 @@ async function ResearchSection() {
   );
 }
 
-async function FacultySection() {
-  const teachers = await listFeaturedTeachers(6);
+async function CommunitySection() {
+  const [students, alumni] = await Promise.all([listLabStudents(), listAllAlumni()]);
+  const latestBatches = [...new Set(students.map((s) => s.batch).filter(Boolean))]
+    .sort((a, b) => Number(b) - Number(a))
+    .slice(0, 4);
+  const byCountry = new Map<string, number>();
+  for (const a of alumni)
+    byCountry.set(a.country ?? "Elsewhere", (byCountry.get(a.country ?? "Elsewhere") ?? 0) + 1);
+  const top = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+
   return (
     <section className="flex flex-col gap-8">
       <Reveal>
         <SectionHeader
-          eyebrow="Faculty"
-          title="The people leading the work"
-          action={<MoreLink href="/people/teachers">All faculty</MoreLink>}
+          eyebrow="People"
+          title="Students today, researchers tomorrow"
+          description="Lab members work in thesis teams under a Joint Director. Many continue to graduate programmes abroad."
         />
       </Reveal>
-      <RevealGroup className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6" stagger={0.05}>
-        {teachers.map((t) => (
-          <RevealItem key={t.id}>
-            <PersonCard person={t} />
-          </RevealItem>
-        ))}
-      </RevealGroup>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Reveal className="bg-card flex flex-col gap-4 rounded-xl border p-6">
+          <h3 className="font-display text-xl font-semibold">Running students</h3>
+          <p className="text-muted-foreground text-sm">
+            {students.length} students across batches{" "}
+            {latestBatches.length ? latestBatches.map((b) => b).join(", ") : "—"} and earlier,
+            grouped by supervisor.
+          </p>
+          <MoreLink href="/people/students">See all students</MoreLink>
+        </Reveal>
+        <Reveal delay={0.08} className="bg-card flex flex-col gap-4 rounded-xl border p-6">
+          <h3 className="font-display text-xl font-semibold">Alumni abroad</h3>
+          {top.length ? (
+            <ul className="flex flex-wrap gap-2">
+              {top.map(([c, n]) => (
+                <li
+                  key={c}
+                  className="bg-accent text-accent-foreground rounded-full px-3 py-1 text-sm font-medium"
+                >
+                  {c} <span className="num opacity-70">{n}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <MoreLink href="/people/alumni">Where alumni went</MoreLink>
+        </Reveal>
+      </div>
     </section>
   );
 }
 
 async function PapersSection() {
   const papers = await listRecentPapers(6);
+  if (papers.length === 0) return <div />;
   return (
     <Reveal as="section" className="flex flex-col gap-6">
       <SectionHeader
@@ -256,11 +257,12 @@ async function NewsSection() {
     ...pinned,
     ...latest.items.filter((n) => !pinned.some((p) => p.id === n.id)),
   ].slice(0, 4);
+  if (items.length === 0) return <div />;
   return (
     <Reveal as="section" delay={0.1} className="flex flex-col gap-6">
       <SectionHeader
         eyebrow="News"
-        title="Latest from the department"
+        title="Latest from the lab"
         action={<MoreLink href="/news">All news</MoreLink>}
       />
       <div className="flex flex-col gap-3">
@@ -280,7 +282,7 @@ async function EventsSection() {
       <Reveal>
         <SectionHeader
           eyebrow="Events"
-          title="Coming up"
+          title="Seminars and events"
           action={<MoreLink href="/events">All events</MoreLink>}
         />
       </Reveal>
@@ -295,30 +297,6 @@ async function EventsSection() {
   );
 }
 
-async function ProjectsSection() {
-  const projects = await listFeaturedProjects(3);
-  if (projects.length === 0) return null;
-  return (
-    <section className="flex flex-col gap-8">
-      <Reveal>
-        <SectionHeader
-          eyebrow="Student work"
-          title="Projects and theses"
-          description="Built in our labs by undergraduates, reviewed by faculty, and shown here once approved."
-          action={<MoreLink href="/projects">All projects</MoreLink>}
-        />
-      </Reveal>
-      <RevealGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {projects.map((p) => (
-          <RevealItem key={p.id} className="h-full">
-            <ProjectCard project={p} />
-          </RevealItem>
-        ))}
-      </RevealGroup>
-    </section>
-  );
-}
-
 async function AchievementsSection() {
   const items = await listFeaturedAchievements(3);
   if (items.length === 0) return null;
@@ -326,7 +304,7 @@ async function AchievementsSection() {
     <Reveal as="section" className="flex flex-col gap-6">
       <SectionHeader
         eyebrow="Recognition"
-        title="Awards and grants"
+        title="Scholarships, awards and admissions"
         action={<MoreLink href="/achievements">All achievements</MoreLink>}
       />
       <ul className="bg-card rounded-xl border px-5">
@@ -342,25 +320,15 @@ function JoinBand() {
   return (
     <Reveal>
       <section className="bg-surface relative isolate overflow-hidden rounded-2xl border px-6 py-12 sm:px-12 sm:py-16 2xl:px-20 2xl:py-20">
-        <CircuitGrid fade={false} className="opacity-60" />
-        <BorderBeam />
-        <div
-          aria-hidden="true"
-          className="text-primary/30 pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-1/2 lg:block"
-        >
-          <Parallax distance={18} className="h-full">
-            <Waveform kind="ecg" className="h-full" />
-          </Parallax>
-        </div>
+        <MoleculeField className="text-primary/15 absolute -right-6 top-1/2 -z-10 hidden h-[140%] -translate-y-1/2 lg:block" />
         <div className="flex max-w-xl flex-col gap-5">
           <span className="eyebrow">Member portal</span>
           <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
-            Part of the department? Claim your profile.
+            A lab member? Claim your profile.
           </h2>
           <p className="text-muted-foreground text-pretty">
-            Students and alumni can register with their student ID. Once an admin approves the
-            request you get access to the directory, event registration, notices, project submission
-            and opportunities.
+            Students and alumni sign in with the email the lab has on file, then keep their own
+            profile, research interests and links up to date. An admin confirms each account.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild className="press">

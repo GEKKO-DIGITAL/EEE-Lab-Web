@@ -16,21 +16,21 @@ export const PUBLIC_NAV: NavItem[] = [
     href: "/people",
     children: [
       {
-        label: "Faculty",
+        label: "Supervisors",
         href: "/people/teachers",
-        description: "Professors, lecturers and adjunct faculty",
+        description: "The faculty who direct and supervise lab work",
         icon: "graduation-cap",
       },
       {
-        label: "Students",
+        label: "Running students",
         href: "/people/students",
-        description: "Current undergraduate and graduate students",
+        description: "Lab students by supervisor and thesis team",
         icon: "users",
       },
       {
         label: "Alumni",
         href: "/people/alumni",
-        description: "Graduates and where they are now",
+        description: "Where lab alumni went next",
         icon: "briefcase",
       },
     ],
@@ -43,12 +43,6 @@ export const PUBLIC_NAV: NavItem[] = [
     label: "More",
     href: "#",
     children: [
-      {
-        label: "Student projects",
-        href: "/projects",
-        description: "Theses, capstones and showcased projects",
-        icon: "flask-conical",
-      },
       {
         label: "Achievements",
         href: "/achievements",
@@ -68,11 +62,11 @@ export const PUBLIC_NAV: NavItem[] = [
 
 export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
   {
-    heading: "Department",
+    heading: "The lab",
     items: [
       { label: "Leadership", href: "/leadership" },
       { label: "Research areas", href: "/research" },
-      { label: "Faculty", href: "/people/teachers" },
+      { label: "Supervisors", href: "/people/teachers" },
       { label: "Publications", href: "/papers" },
       { label: "Achievements", href: "/achievements" },
     ],
@@ -80,9 +74,8 @@ export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Community",
     items: [
-      { label: "Students", href: "/people/students" },
+      { label: "Running students", href: "/people/students" },
       { label: "Alumni", href: "/people/alumni" },
-      { label: "Student projects", href: "/projects" },
       { label: "Events", href: "/events" },
     ],
   },

@@ -28,7 +28,7 @@ function LeaderCard({ person, size }: { person: PersonPublic; size: "lg" | "md" 
         <ProfileIcon kind={profileKindOf(person.type)} fill />
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="font-heading text-[17px] font-semibold leading-snug">
+        <span className="font-display text-[17px] font-semibold leading-snug">
           {person.fullName}
         </span>
         <span className="text-primary text-sm font-medium">{person.designation}</span>
@@ -64,7 +64,7 @@ function Group({
         <span className="num text-muted-foreground text-xs font-semibold uppercase tracking-wider">
           {eyebrow}
         </span>
-        <h2 id={id} className="font-heading text-2xl font-semibold tracking-tight">
+        <h2 id={id} className="font-display text-2xl font-semibold tracking-tight">
           {title}
         </h2>
         <p className="text-muted-foreground max-w-2xl text-sm">{note}</p>

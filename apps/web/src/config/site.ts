@@ -3,22 +3,26 @@
  * these are the compile-time defaults and fallbacks.
  */
 export const siteConfig = {
-  name: "Department of EEE",
-  shortName: "EEE",
-  tagline: "Electrical & Electronic Engineering",
+  name: "Materials Research and Simulation Lab",
+  shortName: "MRSL",
+  tagline: "Dept. of EEE · IIUC",
+  institution: "International Islamic University Chittagong",
+  department: "Department of Electrical and Electronic Engineering",
   description:
-    "The official platform of the Department of Electrical and Electronic Engineering: people, research, publications, events and opportunities.",
+    "The Materials Research and Simulation Lab (MRSL) of the Department of EEE, International Islamic University Chittagong: people, research, publications and news.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   locale: "en",
+  /** Placeholders until the lab confirms its real contact details (editable in Site settings). */
   contact: {
-    email: "eee@university.edu",
-    phone: "+880 0000-000000",
-    address: "Faculty of Engineering, University Campus",
+    email: "mrsl@example.edu",
+    phone: "",
+    address:
+      "Department of Electrical and Electronic Engineering, International Islamic University Chittagong",
   },
   social: {
-    facebook: "https://facebook.com",
-    linkedin: "https://linkedin.com",
-    youtube: "https://youtube.com",
+    facebook: "",
+    linkedin: "",
+    youtube: "",
   },
 } as const;
 
