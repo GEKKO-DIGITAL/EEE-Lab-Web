@@ -167,6 +167,9 @@ export function NotificationsProvider({
   // Leader tab Socket.IO lifecycle (zero polling; lightweight `since` catch-up on connect).
   useEffect(() => {
     if (!isLeader) return;
+    // Hosts without the custom Socket.IO server (e.g. Vercel) set this to "false": the list still
+    // loads on each page render, it just doesn't update live.
+    if (process.env.NEXT_PUBLIC_REALTIME_ENABLED === "false") return;
 
     setConnectionState("connecting");
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
