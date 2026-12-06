@@ -769,25 +769,29 @@ html.intro-docking .intro-mark {
  * (scroll-driven animations), so it costs no JavaScript; browsers without support, and visitors
  * who prefer reduced motion, simply see the content.
  * ------------------------------------------------------------------------------------------- */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .reveal {
-      animation: reveal-in linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 45%;
-    }
-  }
+/* Scroll reveal (components/shared/scroll-reveal.tsx sets html.reveal-on and data-in). */
+html.reveal-on .reveal:not([data-in]) {
+  opacity: 0;
 }
 
-@keyframes reveal-in {
+html.reveal-on .reveal[data-in] {
+  animation: reveal-up 0.75s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms) both;
+}
+
+@keyframes reveal-up {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.985);
+    transform: translateY(28px) scale(0.98);
   }
   to {
     opacity: 1;
     transform: none;
   }
+}
+
+/* Hero entrance waits under the intro and plays as the intro hands over to the page. */
+html.intro-play:not(.intro-docking) .animate-rise {
+  animation-play-state: paused;
 }
 
 /* ---------------------------------------------------------------------------------------------

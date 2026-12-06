@@ -15,11 +15,11 @@ const KIND_LABEL: Record<string, string> = {
  * "Latest" band under the hero: the three newest public news items scroll right to left.
  * Straight from Firestore, so publishing, editing or unpublishing news in the dashboard updates it:
  * the news actions revalidate "/" on every save. Hover or keyboard focus pauses it; for
- * reduced-motion visitors it becomes a static, horizontally scrollable row.
+ * reduced-motion visitors it becomes a static, horizontally scrollable row. With no news yet, the
+ * band stays in place with a short placeholder line.
  */
 export async function NewsTicker() {
   const { items } = await listNews({ role: null, limit: 3 });
-  if (items.length === 0) return null;
 
   const row = (copy: number) => (
     <ul
@@ -58,10 +58,16 @@ export async function NewsTicker() {
           Latest
         </Link>
         <div className="ticker relative flex min-w-0 flex-1 overflow-hidden py-2.5">
-          <div className="ticker-track flex w-max">
-            {row(0)}
-            {row(1)}
-          </div>
+          {items.length > 0 ? (
+            <div className="ticker-track flex w-max">
+              {row(0)}
+              {row(1)}
+            </div>
+          ) : (
+            <p className="text-muted-foreground px-4 text-sm">
+              News and notices from the lab will appear here.
+            </p>
+          )}
         </div>
       </div>
     </section>

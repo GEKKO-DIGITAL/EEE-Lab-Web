@@ -136,6 +136,17 @@ export default async function PersonPage({ params }: Props) {
         </div>
       </header>
 
+      {person.message?.trim() ? (
+        <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
+          <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
+            Message
+          </h2>
+          <blockquote className="border-primary/40 max-w-3xl text-pretty border-l-2 pl-4 text-[15px] italic leading-relaxed">
+            {person.message}
+          </blockquote>
+        </section>
+      ) : null}
+
       {person.bio ? (
         <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
           <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">

@@ -29,8 +29,8 @@ export function LeaderCard({
       className={cn(
         "reveal glow-card bg-card hover:border-foreground/20 focus-visible:ring-ring ease-out-quart group flex h-full gap-4 rounded-xl border transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2",
         vertical
-          ? "border-primary/25 flex-col items-center p-6 text-center shadow-sm sm:flex-row sm:text-left"
-          : "items-center p-3.5 sm:p-4",
+          ? "border-primary/25 flex-col items-center p-6 text-center shadow-sm sm:flex-row sm:items-start sm:text-left"
+          : "items-start p-3.5 sm:p-4",
         className,
       )}
     >
@@ -75,6 +75,20 @@ export function LeaderCard({
         {person.headline && size !== "md" ? (
           <span className="text-muted-foreground text-[13px] leading-snug">{person.headline}</span>
         ) : null}
+        {person.message?.trim() ? (
+          <blockquote
+            className={cn(
+              "text-foreground/85 border-primary/30 relative mt-1.5 border-l-2 pl-3 text-left text-[13.5px] italic leading-relaxed",
+              size === "xl" ? "line-clamp-5 sm:text-[14.5px]" : "line-clamp-4",
+            )}
+          >
+            <Quote
+              className="text-primary/30 absolute -left-1 -top-3 size-3.5 bg-[var(--card)] not-italic"
+              aria-hidden="true"
+            />
+            {person.message}
+          </blockquote>
+        ) : null}
       </div>
     </Link>
   );
@@ -92,11 +106,11 @@ export function LeadershipTiers({ board }: { board: PersonPublic[] }) {
   const third = rest.slice(2);
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className="w-full max-w-xl">
+      <div className="w-full max-w-3xl">
         <LeaderCard person={head!} size="xl" />
       </div>
       {second.length ? (
-        <ul className="grid w-full max-w-4xl gap-4 sm:grid-cols-2">
+        <ul className="grid w-full gap-4 md:grid-cols-2">
           {second.map((p) => (
             <li key={p.id}>
               <LeaderCard person={p} size="lg" />
@@ -105,46 +119,14 @@ export function LeadershipTiers({ board }: { board: PersonPublic[] }) {
         </ul>
       ) : null}
       {third.length ? (
-        <ul className="flex w-full flex-wrap justify-center gap-3">
+        <ul className="flex w-full flex-wrap justify-center gap-4">
           {third.map((p) => (
-            <li key={p.id} className="w-full sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)]">
-              <LeaderCard person={p} size="md" />
+            <li key={p.id} className="w-full md:w-[calc(50%-0.5rem)]">
+              <LeaderCard person={p} size="lg" />
             </li>
           ))}
         </ul>
       ) : null}
-    </div>
-  );
-}
-
-/** Messages from leadership: shown only for people whose message an admin has entered. */
-export function LeaderMessages({ people }: { people: PersonPublic[] }) {
-  const withMessage = people.filter((p) => p.message?.trim());
-  if (withMessage.length === 0) return null;
-  return (
-    <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
-      {withMessage.map((p) => (
-        <figure
-          key={p.id}
-          className="reveal glow-card bg-card flex w-[min(88vw,30rem)] shrink-0 snap-start flex-col gap-4 rounded-xl border p-6"
-        >
-          <Quote className="text-primary/40 size-7" aria-hidden="true" />
-          <blockquote className="text-pretty text-[15px] leading-relaxed">
-            {p.message!.length > 420 ? `${p.message!.slice(0, 420).trimEnd()}…` : p.message}
-          </blockquote>
-          <figcaption className="mt-auto flex items-center gap-3 border-t pt-4">
-            <span className="relative block aspect-[4/5] w-10 shrink-0">
-              <PersonPhoto person={p} fill rounded="rounded-md" sizes="40px" />
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <Link href={`/people/${p.slug}`} className="text-sm font-semibold hover:underline">
-                {p.fullName}
-              </Link>
-              <span className="text-muted-foreground text-xs">{p.designation}</span>
-            </span>
-          </figcaption>
-        </figure>
-      ))}
     </div>
   );
 }

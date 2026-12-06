@@ -4,7 +4,7 @@ import { ArrowRight, ChevronRight } from "lucide-react";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
-import { LeaderCard, LeaderMessages, LeadershipTiers } from "@/components/cards/leader-card";
+import { LeaderCard, LeadershipTiers } from "@/components/cards/leader-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
@@ -146,7 +146,7 @@ async function LeadershipSection() {
           <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
             Joint Directors
           </h3>
-          <ul className="mx-auto grid w-full max-w-4xl gap-4 md:grid-cols-2">
+          <ul className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((d) => (
               <li key={d.id}>
                 <LeaderCard person={d} size="lg" />
@@ -155,7 +155,6 @@ async function LeadershipSection() {
           </ul>
         </div>
       ) : null}
-      <LeaderMessages people={[...board, ...directors]} />
     </section>
   );
 }

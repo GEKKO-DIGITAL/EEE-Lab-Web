@@ -8,7 +8,7 @@ type RGB = [number, number, number];
 type Atom = { ox: number; oy: number; x: number; y: number; ph: number };
 type Phonon = { x: number; y: number; t0: number };
 
-/** Navy-and-gold, the classic academic pairing: quiet blue-white at rest, warm gold under strain. */
+/** Watermark-quiet: faint blue-white at rest, a soft gold hint under the pointer. */
 const REST: RGB = [190, 212, 255];
 const HIGHLIGHT: RGB = [247, 205, 112];
 
@@ -38,7 +38,7 @@ type Props = {
  * text above stays clickable. The loop sleeps when off-screen or the tab is hidden; visitors who
  * prefer reduced motion get one static frame.
  */
-export function LatticeCanvas({ className, bond = 26, reach = 120 }: Props) {
+export function LatticeCanvas({ className, bond = 17, reach = 110 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -69,8 +69,8 @@ export function LatticeCanvas({ className, bond = 26, reach = 120 }: Props) {
     const palette = Array.from({ length: BUCKETS }, (_, i) => {
       const k = i / (BUCKETS - 1);
       return {
-        stroke: rgba(mix(REST, HIGHLIGHT, Math.min(1, k * 1.6)), 0.16 + k * 0.7),
-        width: 0.9 + k * 1.3,
+        stroke: rgba(mix(REST, HIGHLIGHT, Math.min(1, k * 1.4)), 0.06 + k * 0.16),
+        width: 0.6 + k * 0.4,
       };
     });
 
@@ -212,10 +212,10 @@ export function LatticeCanvas({ className, bond = 26, reach = 120 }: Props) {
       // Atoms.
       const dots = new Path2D();
       for (const a of atoms) {
-        dots.moveTo(a.x + 1.7, a.y);
-        dots.arc(a.x, a.y, 1.7, 0, Math.PI * 2);
+        dots.moveTo(a.x + 1.15, a.y);
+        dots.arc(a.x, a.y, 1.15, 0, Math.PI * 2);
       }
-      ctx!.fillStyle = rgba(REST, 0.38);
+      ctx!.fillStyle = rgba(REST, 0.12);
       ctx!.fill(dots);
     }
 
