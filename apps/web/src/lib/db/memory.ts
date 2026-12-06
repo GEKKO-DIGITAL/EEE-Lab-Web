@@ -138,7 +138,12 @@ class MemoryCollection<T extends WithId> implements Collection<T> {
 
   async query(spec: QuerySpec = {}) {
     const where = spec.where ?? [];
-    const orderBy: OrderBy[] = [...(spec.orderBy ?? []), ["id", "asc"]];
+    // Same id tie-break as Firestore: the direction of the last sort field.
+    const last = spec.orderBy?.at(-1);
+    const orderBy: OrderBy[] = [
+      ...(spec.orderBy ?? []),
+      ["id", last?.[1] === "desc" ? "desc" : "asc"],
+    ];
     let rows = [...this.table().entries()].map(
       ([id, row]) => ({ ...row, id }) as Record<string, unknown>,
     );
