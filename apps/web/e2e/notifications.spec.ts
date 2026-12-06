@@ -61,7 +61,8 @@ test.describe("real-time notifications (Student and Alumni only — Admin exclud
 
     // Navigate to full notification center, verify URL-synced category filter & privacy
     await page.getByRole("link", { name: "View all notifications" }).click();
-    await expect(page).toHaveURL(/\/portal\/notifications/);
+    // First visit compiles the route in the dev server, so allow more than the default 5s.
+    await expect(page).toHaveURL(/\/portal\/notifications/, { timeout: 20_000 });
     await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
 
     const newsBtn = page.getByRole("button", { name: "News & Notices", exact: true });

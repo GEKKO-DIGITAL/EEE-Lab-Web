@@ -22,6 +22,8 @@ const PUBLIC_PAGES = [
 
 test.describe("public site", () => {
   test("every public page renders and hydrates without mismatch warnings", async ({ page }) => {
+    // Nine pages, each compiled on first visit by the dev server.
+    test.setTimeout(180_000);
     const problems: string[] = [];
     page.on("console", (m) => {
       if (/hydrat/i.test(m.text())) problems.push(m.text());
@@ -147,7 +149,7 @@ test.describe("contact", () => {
   test("visitor can send a message and sees a calm confirmation", async ({ page }) => {
     await page.goto("/contact");
     await page.getByLabel(/your name/i).fill("Playwright Visitor");
-    await page.getByLabel(/^email/i).fill("visitor@example.com");
+    await page.getByRole("textbox", { name: /^email/i }).fill("visitor@example.com");
     await page.getByLabel(/^subject/i).fill("Smoke test enquiry");
     await page
       .getByLabel(/^message/i)
