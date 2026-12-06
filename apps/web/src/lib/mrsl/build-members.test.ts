@@ -83,3 +83,17 @@ describe("leadership", () => {
     expect(board.map((p) => p.rank)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });
+
+describe("Joint Director profiles", () => {
+  it("carry the IIUC faculty-page links and qualifications", () => {
+    const jd = buildMrslPeople("2026-01-01T00:00:00.000Z").filter(
+      (p) => p.leadershipGroup === "joint-director",
+    );
+    expect(jd).toHaveLength(2);
+    for (const p of jd) {
+      expect(p.bio).toMatch(/^Qualifications:/);
+      expect(p.links.scholar).toMatch(/^https:\/\/scholar\.google\.com\//);
+      expect(p.links.orcid).toMatch(/^https:\/\/orcid\.org\/\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/);
+    }
+  });
+});

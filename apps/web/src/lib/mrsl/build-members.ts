@@ -3,12 +3,52 @@ import { ALUMNI_ABROAD, RUNNING_MEMBERS, type Supervisor } from "./roster";
 import { derivePersonFields } from "@/lib/domain/person";
 import { slugify } from "@/lib/ids";
 
+/**
+ * Details come from each Joint Director's public IIUC faculty page. They only seed a new profile:
+ * once a profile exists, the person or an admin edits it from the dashboard and the importer
+ * leaves these fields alone.
+ */
 export const SUPERVISORS: Record<
   Supervisor,
-  { key: string; firstName: string; lastName: string; rank: number }
+  {
+    key: string;
+    firstName: string;
+    lastName: string;
+    rank: number;
+    headline: string;
+    bio: string;
+    links: Person["links"];
+  }
 > = {
-  DMZH: { key: "dmzh", firstName: "Dr. Md. Zahid", lastName: "Hasan", rank: 1 },
-  MRZ: { key: "mrz", firstName: "Md.", lastName: "Rasheduzzaman", rank: 2 },
+  DMZH: {
+    key: "dmzh",
+    firstName: "Dr. Md. Zahid",
+    lastName: "Hasan",
+    rank: 1,
+    headline: "Associate Professor, Dept. of EEE, IIUC",
+    bio: "Qualifications: B.Sc. (Hons) Physics, RU; M.Sc. Physics, RU; M.Phil, CUET; Ph.D., University of Yamanashi, Kofu, Japan.",
+    links: {
+      scholar: "https://scholar.google.com/citations?hl=en&user=cW89u-IAAAAJ",
+      orcid: "https://orcid.org/0000-0001-8616-1830",
+      researchgate: "https://www.researchgate.net/profile/Md-Hasan-217",
+      scopus: "https://www.scopus.com/authid/detail.uri?authorId=57219198705",
+      webofscience: "https://publons.com/researcher/4184217/md-zahid-hasan/",
+    },
+  },
+  MRZ: {
+    key: "mrz",
+    firstName: "Md.",
+    lastName: "Rasheduzzaman",
+    rank: 2,
+    headline: "Associate Professor, Dept. of EEE, IIUC",
+    bio: "Qualifications: B.Sc. (Hons) Applied Physics & Electronic Engineering, Rajshahi University; M.Sc. Applied Physics & Electronic Engineering, Rajshahi University.",
+    links: {
+      scholar: "https://scholar.google.com/citations?hl=en&user=Cm-RNp0AAAAJ",
+      orcid: "https://orcid.org/0009-0007-6389-0599",
+      researchgate: "https://www.researchgate.net/profile/Md-Rasheduzzaman-9",
+      scopus: "https://www.scopus.com/authid/detail.uri?authorId=57204094929",
+    },
+  },
 };
 
 /** Split "Md. Abdullah Al Muntasir" into first / last: the last word is the family name. */
@@ -144,6 +184,9 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
       leadershipGroup: "joint-director",
       rank: s.rank,
       supervisorKey: s.key,
+      headline: s.headline,
+      bio: s.bio,
+      links: s.links,
     });
   }
 

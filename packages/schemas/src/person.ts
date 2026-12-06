@@ -135,6 +135,7 @@ export const personAdminInput = z.object({
   visibility: personVisibility.default("public"),
   rank: z.coerce.number().int().min(0).max(999).default(100),
   leadershipGroup: leadershipGroup.nullable().default(null),
+  links: linksSchema.optional(),
 });
 export type PersonAdminInput = z.infer<typeof personAdminInput>;
 
