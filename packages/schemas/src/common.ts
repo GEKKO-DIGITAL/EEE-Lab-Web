@@ -55,6 +55,8 @@ export const linksSchema = z
     github: url.optional(),
     orcid: url.optional(),
     researchgate: url.optional(),
+    scopus: url.optional(),
+    webofscience: url.optional(),
   })
   .partial();
 export type Links = z.infer<typeof linksSchema>;

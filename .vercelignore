@@ -1,0 +1,15 @@
+# Never upload local secrets or private data
+credentials.txt
+info/
+**/.env
+**/.env.*
+!**/.env.example
+# Build output and caches (Vercel builds from source)
+**/node_modules
+**/.next
+**/.next-e2e
+**/.next-ci
+**/.turbo
+**/test-results
+**/playwright-report
+*.pdf

@@ -359,7 +359,8 @@ describe("Socket.IO realtime server — auth, isolation, push, sync & lifecycle"
 
   it("disconnects connected socket with reason expired when JWT exp passes", async () => {
     const cStudent = await connectClient(baseUrl, {
-      cookie: await sessionCookie(student, { maxAgeSeconds: 1 }),
+      // 2s, not 1s: on a slow CI runner a 1s token can expire before the handshake finishes.
+      cookie: await sessionCookie(student, { maxAgeSeconds: 2 }),
     });
     openClients.push(cStudent);
 
@@ -370,7 +371,7 @@ describe("Socket.IO realtime server — auth, isolation, push, sync & lifecycle"
       cStudent.once("disconnect", () => resolve());
     });
 
-    // Wait slightly past 1s JWT expiry + 120ms recheck interval
+    // Wait slightly past the JWT expiry + 120ms recheck interval
     expect(await revoked).toEqual({ reason: "expired" });
     await disconnected;
   });

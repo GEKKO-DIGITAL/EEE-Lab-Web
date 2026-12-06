@@ -49,3 +49,9 @@ pnpm-debug.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# local info for this portal
+/info/
+
+# local secrets
+/credentials.txt

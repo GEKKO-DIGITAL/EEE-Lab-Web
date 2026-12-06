@@ -1,4 +1,4 @@
-import { atLeast, can, type Permission, type Role } from "@eee/rbac";
+import { atLeast, can, isRouteDisabled, type Permission, type Role } from "@eee/rbac";
 
 export type NavItem = {
   label: string;
@@ -10,85 +10,58 @@ export type NavItem = {
 };
 
 export const PUBLIC_NAV: NavItem[] = [
+  { label: "Leadership", href: "/leadership" },
   {
     label: "People",
     href: "/people",
     children: [
       {
-        label: "Faculty",
+        label: "Supervisors",
         href: "/people/teachers",
-        description: "Professors, lecturers and adjunct faculty",
+        description: "The faculty who direct and supervise lab work",
         icon: "graduation-cap",
       },
       {
-        label: "Students",
+        label: "Running students",
         href: "/people/students",
-        description: "Current undergraduate and graduate students",
+        description: "Lab students by supervisor and thesis team",
         icon: "users",
       },
       {
         label: "Alumni",
         href: "/people/alumni",
-        description: "Graduates and where they are now",
+        description: "Where lab alumni went next",
         icon: "briefcase",
       },
     ],
   },
   { label: "Research", href: "/research" },
   { label: "Publications", href: "/papers" },
-  { label: "Events", href: "/events" },
   { label: "News", href: "/news" },
-  {
-    label: "More",
-    href: "#",
-    children: [
-      {
-        label: "Student projects",
-        href: "/projects",
-        description: "Theses, capstones and showcased projects",
-        icon: "flask-conical",
-      },
-      {
-        label: "Achievements",
-        href: "/achievements",
-        description: "Awards, grants and recognitions",
-        icon: "award",
-      },
-      { label: "Gallery", href: "/gallery", description: "Life in the department", icon: "image" },
-      {
-        label: "Contact",
-        href: "/contact",
-        description: "Get in touch with the office",
-        icon: "mail",
-      },
-    ],
-  },
+  { label: "Contact", href: "/contact" },
 ];
 
 export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
   {
-    heading: "Department",
+    heading: "The lab",
     items: [
+      { label: "Leadership", href: "/leadership" },
       { label: "Research areas", href: "/research" },
-      { label: "Faculty", href: "/people/teachers" },
+      { label: "Supervisors", href: "/people/teachers" },
       { label: "Publications", href: "/papers" },
-      { label: "Achievements", href: "/achievements" },
     ],
   },
   {
     heading: "Community",
     items: [
-      { label: "Students", href: "/people/students" },
+      { label: "Running students", href: "/people/students" },
       { label: "Alumni", href: "/people/alumni" },
-      { label: "Student projects", href: "/projects" },
-      { label: "Events", href: "/events" },
     ],
   },
   {
     heading: "Connect",
     items: [
       { label: "News & notices", href: "/news" },
-      { label: "Gallery", href: "/gallery" },
       { label: "Contact", href: "/contact" },
       { label: "Member portal", href: "/portal" },
     ],
@@ -137,7 +110,7 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         label: "Notifications",
         href: "/portal/notifications",
         icon: "bell",
-        roles: ["student", "alumni", "teacher"],
+        roles: ["student", "alumni"],
       },
       { label: "Events", href: "/portal/events", icon: "calendar", permission: "events:register" },
       {
@@ -301,6 +274,7 @@ export function visibleNav(role: Role): PortalNavGroup[] {
     ...g,
     items: g.items.filter(
       (i) =>
+        !isRouteDisabled(i.href) &&
         (i.roles ? i.roles.includes(role) : true) &&
         (i.permission ? can(role, i.permission) : true),
     ),
