@@ -52,3 +52,6 @@ pnpm-debug.log*
 
 # local info for this portal
 /info/
+
+# local secrets
+/credentials.txt
