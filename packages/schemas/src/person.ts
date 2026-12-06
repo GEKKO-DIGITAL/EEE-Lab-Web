@@ -19,6 +19,14 @@ export type PersonType = z.infer<typeof personType>;
 export const personVisibility = z.enum(["public", "members", "hidden"]);
 export type PersonVisibility = z.infer<typeof personVisibility>;
 
+/** Where a person appears on the public Leadership page. */
+export const leadershipGroup = z.enum(["advisory", "joint-director"]);
+export type LeadershipGroup = z.infer<typeof leadershipGroup>;
+export const LEADERSHIP_GROUP_LABEL: Record<LeadershipGroup, string> = {
+  advisory: "Advisory Board",
+  "joint-director": "Joint Director",
+};
+
 export const teacherDesignations = [
   "Professor",
   "Associate Professor",
@@ -26,6 +34,7 @@ export const teacherDesignations = [
   "Lecturer",
   "Adjunct Faculty",
   "Professor Emeritus",
+  "Joint Director, MRSL",
 ] as const;
 
 /** `people/{personId}` — unified directory for students, alumni, teachers, staff. */
@@ -67,6 +76,8 @@ export const personSchema = baseDoc.extend({
   userUid: z.string().nullable().default(null),
   /** Display priority for teachers (lower first). */
   rank: z.number().int().default(100),
+  /** Set for Advisory Board members and Joint Directors; drives the Leadership page. */
+  leadershipGroup: leadershipGroup.nullable().default(null),
   /** Lab supervisor key (`mrz`, `dmzh`); lets pages group students by supervisor. */
   supervisorKey: z.string().trim().max(20).nullable().default(null),
   /** Thesis team number from the lab roster; members of one team share it. */
@@ -123,6 +134,7 @@ export const personAdminInput = z.object({
   publicEmail: email.optional().or(z.literal("")),
   visibility: personVisibility.default("public"),
   rank: z.coerce.number().int().min(0).max(999).default(100),
+  leadershipGroup: leadershipGroup.nullable().default(null),
 });
 export type PersonAdminInput = z.infer<typeof personAdminInput>;
 
@@ -153,6 +165,7 @@ export const personPublicSchema = personSchema.pick({
   supervisorKey: true,
   thesisTeam: true,
   country: true,
+  leadershipGroup: true,
 });
 export type PersonPublic = z.infer<typeof personPublicSchema>;
 

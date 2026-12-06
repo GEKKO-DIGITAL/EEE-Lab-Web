@@ -4,6 +4,15 @@
       "collectionGroup": "people",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "leadershipGroup", "order": "ASCENDING" },
+        { "fieldPath": "visibility", "order": "ASCENDING" },
+        { "fieldPath": "rank", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "people",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "type", "order": "ASCENDING" },
         { "fieldPath": "visibility", "order": "ASCENDING" },
         { "fieldPath": "sortName", "order": "ASCENDING" }

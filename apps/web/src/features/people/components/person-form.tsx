@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
+  LEADERSHIP_GROUP_LABEL,
+  leadershipGroup,
   personType,
   personVisibility,
   teacherDesignations,
@@ -61,6 +63,7 @@ const schema = z.object({
   publicEmail: z.string().trim().email("Enter a valid email").or(z.literal("")),
   visibility: personVisibility,
   rank: z.coerce.number().int().min(0).max(999),
+  leadershipGroup: z.enum(["none", ...leadershipGroup.options]),
 });
 type Values = z.infer<typeof schema>;
 
@@ -104,6 +107,7 @@ export function PersonForm({
       publicEmail: person?.publicEmail ?? "",
       visibility: person?.visibility ?? "public",
       rank: person?.rank ?? 100,
+      leadershipGroup: person?.leadershipGroup ?? "none",
     },
   });
   const type = form.watch("type");
@@ -117,6 +121,7 @@ export function PersonForm({
         data: {
           ...v,
           graduationYear: v.graduationYear ? Number(v.graduationYear) : null,
+          leadershipGroup: v.leadershipGroup === "none" ? null : v.leadershipGroup,
           researchAreaIds: areaIds,
           interests: v.interests
             .split(",")
@@ -254,7 +259,33 @@ export function PersonForm({
             </div>
           ) : null}
           {faculty ? (
-            <div className="grid gap-5 sm:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <FormField
+                control={form.control}
+                name="leadershipGroup"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Leadership page</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Not listed</SelectItem>
+                        {leadershipGroup.options.map((g) => (
+                          <SelectItem key={g} value={g}>
+                            {LEADERSHIP_GROUP_LABEL[g]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>Shown on /leadership.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="designation"

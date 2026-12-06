@@ -1,7 +1,7 @@
 import { personSchema, personPublicSchema } from "@eee/schemas";
 import { describe, expect, it } from "vitest";
 
-import { buildMrslPeople, memberId, splitName } from "./build-members";
+import { ADVISORY_SEATS, buildMrslPeople, memberId, splitName } from "./build-members";
 import { ALUMNI_ABROAD, RUNNING_MEMBERS } from "./roster";
 
 const NOW = "2026-12-07T00:00:00.000Z";
@@ -11,7 +11,9 @@ describe("buildMrslPeople", () => {
   const people = buildMrslPeople(NOW, emails);
 
   it("builds supervisors, running students and alumni", () => {
-    expect(people).toHaveLength(2 + RUNNING_MEMBERS.length + ALUMNI_ABROAD.length);
+    expect(people).toHaveLength(
+      2 + RUNNING_MEMBERS.length + ALUMNI_ABROAD.length + ADVISORY_SEATS.length,
+    );
     expect(people.filter((p) => p.type === "teacher")).toHaveLength(2);
   });
 
@@ -43,5 +45,29 @@ describe("splitName", () => {
       firstName: "Md. Abdullah Al",
       lastName: "Muntasir",
     });
+  });
+});
+
+describe("leadership", () => {
+  const people = buildMrslPeople(NOW);
+
+  it("lists both Joint Directors publicly under joint-director", () => {
+    const jd = people.filter((p) => p.leadershipGroup === "joint-director");
+    expect(jd.map((p) => p.fullName).sort()).toEqual(["Dr. Md. Zahid Hasan", "Md. Rasheduzzaman"]);
+    expect(jd.every((p) => p.visibility === "public")).toBe(true);
+  });
+
+  it("creates the six Advisory Board seats hidden and in order until a name is added", () => {
+    const board = people.filter((p) => p.leadershipGroup === "advisory");
+    expect(board.map((p) => p.designation)).toEqual([
+      "Vice-Chancellor",
+      "Pro-Vice-Chancellor",
+      "Treasurer",
+      "Director, CRP",
+      "Dean",
+      "Chairman, Dept. of EEE",
+    ]);
+    expect(board.every((p) => p.visibility === "hidden" && p.type === "staff")).toBe(true);
+    expect(board.map((p) => p.rank)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });

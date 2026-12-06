@@ -14,7 +14,7 @@ import { resolve } from "node:path";
 import { COLLECTIONS } from "@eee/schemas";
 import { personToSearchDoc } from "@eee/search";
 
-import { buildMrslPeople } from "../src/lib/mrsl/build-members";
+import { buildMrslPeople, SEAT_IDS } from "../src/lib/mrsl/build-members";
 import { arg, hasFlag, initAdmin, requireConfirm } from "./_admin";
 
 async function main() {
@@ -42,12 +42,18 @@ async function main() {
 
   for (const p of people) {
     const existing = await col.get(p.id);
+    // Never clobber what people or admins have edited since: an existing profile only gets
+    // its roster-owned fields refreshed, and an Advisory Board seat is left entirely alone.
+    if (existing && SEAT_IDS.has(p.id)) continue;
     const doc = existing
       ? {
-          ...p,
-          createdAt: existing.createdAt,
-          userUid: existing.userUid,
-          photoPath: existing.photoPath,
+          ...existing,
+          batch: p.batch ?? existing.batch,
+          supervisorKey: p.supervisorKey,
+          thesisTeam: p.thesisTeam,
+          country: p.country ?? existing.country,
+          claimEmails: p.claimEmails.length ? p.claimEmails : existing.claimEmails,
+          updatedAt: now,
         }
       : p;
     await col.set(p.id, doc);

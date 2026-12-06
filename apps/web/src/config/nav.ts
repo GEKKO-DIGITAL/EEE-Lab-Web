@@ -10,6 +10,7 @@ export type NavItem = {
 };
 
 export const PUBLIC_NAV: NavItem[] = [
+  { label: "Leadership", href: "/leadership" },
   {
     label: "People",
     href: "/people",
@@ -69,6 +70,7 @@ export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Department",
     items: [
+      { label: "Leadership", href: "/leadership" },
       { label: "Research areas", href: "/research" },
       { label: "Faculty", href: "/people/teachers" },
       { label: "Publications", href: "/papers" },

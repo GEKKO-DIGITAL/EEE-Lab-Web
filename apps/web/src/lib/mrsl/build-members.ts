@@ -78,12 +78,29 @@ const EMPTY = {
   visibility: "public" as const,
   userUid: null,
   rank: 100,
+  leadershipGroup: null,
   supervisorKey: null,
   thesisTeam: null,
   country: null,
   studentId: null,
   batch: null,
 };
+
+/**
+ * Advisory Board seats from the lab's brief. Names are not known yet, so each seat is created
+ * hidden with the seat title as a stand-in: an admin edits the name and sets it to public.
+ * `buildMrslPeople` marks these `placeholder` so the importer never overwrites an admin's edit.
+ */
+export const ADVISORY_SEATS = [
+  { id: "mrsl-board-vc", designation: "Vice-Chancellor" },
+  { id: "mrsl-board-pro-vc", designation: "Pro-Vice-Chancellor" },
+  { id: "mrsl-board-treasurer", designation: "Treasurer" },
+  { id: "mrsl-board-crp-director", designation: "Director, CRP" },
+  { id: "mrsl-board-dean", designation: "Dean" },
+  { id: "mrsl-board-chairman", designation: "Chairman, Dept. of EEE" },
+] as const;
+
+export const SEAT_IDS: ReadonlySet<string> = new Set(ADVISORY_SEATS.map((s) => s.id));
 
 /**
  * Build every MRSL profile (supervisors, running students, alumni abroad).
@@ -99,10 +116,26 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
       ...base(full, now, emails),
       type: "teacher",
       designation: "Joint Director, MRSL",
+      leadershipGroup: "joint-director",
       rank: s.rank,
       supervisorKey: s.key,
     });
   }
+
+  ADVISORY_SEATS.forEach((seat, i) => {
+    const { firstName, lastName } = { firstName: seat.designation, lastName: "(name pending)" };
+    out.push({
+      ...EMPTY,
+      ...base(`${firstName} ${lastName}`, now, {}),
+      id: seat.id,
+      slug: seat.id,
+      type: "staff",
+      designation: seat.designation,
+      leadershipGroup: "advisory",
+      visibility: "hidden",
+      rank: i + 1,
+    });
+  });
 
   for (const m of RUNNING_MEMBERS) {
     const b = base(m.name, now, emails);
