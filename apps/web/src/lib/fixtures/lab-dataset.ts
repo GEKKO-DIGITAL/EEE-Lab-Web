@@ -52,8 +52,8 @@ export function initialSettings(now: string): SiteSettings {
     address:
       "Department of Electrical and Electronic Engineering, International Islamic University Chittagong, Kumira, Chattogram-4318, Bangladesh",
     social: {
-      facebook: "https://www.facebook.com/iiuc.ac.bd",
-      linkedin: "https://www.linkedin.com/company/iiuctg",
+      facebook: "https://www.facebook.com/mrsl.iiuc/",
+      linkedin: "https://www.linkedin.com/company/materials-research-and-simulation-lab/",
       youtube: "",
       twitter: "",
     },
