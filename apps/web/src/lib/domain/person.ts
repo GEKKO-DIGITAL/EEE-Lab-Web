@@ -78,6 +78,7 @@ export function buildPersonDoc(
     visibility: input.visibility,
     userUid: ctx.existing?.userUid ?? null,
     rank: input.rank,
+    leadershipGroup: input.leadershipGroup ?? null,
     supervisorKey: ctx.existing?.supervisorKey ?? null,
     thesisTeam: ctx.existing?.thesisTeam ?? null,
     country: ctx.existing?.country ?? null,

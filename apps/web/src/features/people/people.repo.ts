@@ -3,6 +3,7 @@ import "server-only";
 import { queryTokens } from "@eee/search";
 import {
   COLLECTIONS,
+  type LeadershipGroup,
   type Page,
   type Person,
   type PersonMember,
@@ -60,6 +61,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     paperCount: p.paperCount,
     projectCount: p.projectCount,
     rank: p.rank,
+    leadershipGroup: p.leadershipGroup,
     supervisorKey: p.supervisorKey,
     thesisTeam: p.thesisTeam,
     country: p.country,
@@ -116,6 +118,20 @@ export async function listPeople(params: PeopleListParams): Promise<Page<PersonP
   const rows = await col.query(pageSpec({ where, orderBy }, params.limit, params.cursor));
   const page = toPage(rows, params.limit, orderBy);
   return { ...page, items: await Promise.all(page.items.map(toPublic)) };
+}
+
+/** Public Leadership page: everyone in a group, in display order. */
+export async function listLeadership(group: LeadershipGroup): Promise<PersonPublic[]> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [
+      ["leadershipGroup", "==", group],
+      ["visibility", "==", "public"],
+    ],
+    orderBy: [["rank", "asc"]],
+    limit: 50,
+  });
+  return Promise.all(rows.map(toPublic));
 }
 
 export async function getPersonBySlug(slug: string): Promise<Person | null> {

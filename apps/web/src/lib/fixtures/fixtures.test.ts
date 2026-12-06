@@ -62,7 +62,8 @@ describe("fixture dataset", () => {
   });
 
   it("assigns expected graduation years to student fixtures and pending applicants", () => {
-    const students = d.people.filter((p) => p.type === "student");
+    // Real MRSL roster students (id prefix `mrsl-`) intentionally have no graduation year.
+    const students = d.people.filter((p) => p.type === "student" && !p.id.startsWith("mrsl-"));
     expect(students.every((s) => s.graduationYear === Number(s.batch) + 4)).toBe(true);
     const pending = d.users.filter((u) => u.status === "pending");
     expect(pending.every((u) => u.requestedGraduationYear === Number(u.requestedBatch) + 4)).toBe(

@@ -111,6 +111,7 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     visibility: "public",
     userUid: "u-student-test",
     rank: 100,
+    leadershipGroup: null,
     supervisorKey: null,
     thesisTeam: null,
     country: null,

@@ -1,5 +1,7 @@
 import { Faker, en } from "@faker-js/faker";
 import { buildTextTokens } from "@eee/search";
+
+import { buildMrslPeople } from "@/lib/mrsl/build-members";
 import type {
   Achievement,
   AuditLog,
@@ -383,6 +385,7 @@ export function generateDataset(seed = 20260101): Dataset {
       visibility: "public",
       userUid: null,
       rank: 100,
+      leadershipGroup: null,
       supervisorKey: null,
       thesisTeam: null,
       country: null,
@@ -1042,7 +1045,8 @@ export function generateDataset(seed = 20260101): Dataset {
 
   return {
     researchAreas,
-    people,
+    // Real MRSL roster (no emails) appended after all fake data is wired, so papers and events never reference it.
+    people: [...people, ...buildMrslPeople(nowIso)],
     users,
     papers,
     events,

@@ -13,6 +13,7 @@ export const revalidate = 3600;
 
 const STATIC = [
   "",
+  "/leadership",
   "/people/teachers",
   "/people/students",
   "/people/alumni",
