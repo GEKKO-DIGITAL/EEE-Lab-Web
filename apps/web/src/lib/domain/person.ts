@@ -71,12 +71,21 @@ export function buildPersonDoc(
     headline: blank(input.headline),
     bio: blank(input.bio),
     photoPath: ctx.existing?.photoPath ?? null,
-    links: ctx.existing?.links ?? {},
+    links: input.links
+      ? (Object.fromEntries(
+          Object.entries(input.links).filter(([, v]) => typeof v === "string" && v.trim()),
+        ) as Person["links"])
+      : (ctx.existing?.links ?? {}),
     publicEmail: blank(input.publicEmail),
     paperCount: ctx.existing?.paperCount ?? 0,
     projectCount: ctx.existing?.projectCount ?? 0,
     visibility: input.visibility,
     userUid: ctx.existing?.userUid ?? null,
     rank: input.rank,
+    leadershipGroup: input.leadershipGroup ?? null,
+    supervisorKey: ctx.existing?.supervisorKey ?? null,
+    thesisTeam: ctx.existing?.thesisTeam ?? null,
+    country: ctx.existing?.country ?? null,
+    claimEmails: ctx.existing?.claimEmails ?? [],
   };
 }

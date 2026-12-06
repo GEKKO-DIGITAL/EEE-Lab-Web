@@ -18,6 +18,20 @@ export type Role = (typeof ROLES)[number];
 export const MEMBER_ROLES = ["student", "alumni", "teacher"] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 
+/**
+ * Roles in use for the first MRSL release: students, alumni and staff. The `teacher` role
+ * stays in the type system (so it is easy to bring back) but cannot be assigned or demoed.
+ */
+export const ENABLED_MEMBER_ROLES = ["student", "alumni"] as const;
+export const ENABLED_ROLES: readonly Role[] = [
+  "pending",
+  "student",
+  "alumni",
+  "admin",
+  "superadmin",
+  "masteradmin",
+];
+
 /** Roles with access to the admin area. */
 export const STAFF_ROLES = ["admin", "superadmin", "masteradmin"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];

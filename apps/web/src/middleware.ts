@@ -36,6 +36,16 @@ export async function middleware(req: NextRequest) {
 
   const decision = decideRoute(pathname, role);
 
+  if (decision === "disabled") {
+    if (pathname.startsWith("/api/")) return NextResponse.json(fail("not-found"), { status: 404 });
+    const res = NextResponse.rewrite(new URL("/__disabled", req.url), {
+      status: 404,
+      request: { headers: requestHeaders },
+    });
+    res.headers.set("content-security-policy", csp);
+    return res;
+  }
+
   // API callers get a JSON envelope (same shape as server actions), never an HTML page.
   if (
     pathname.startsWith("/api/") &&
@@ -101,16 +111,21 @@ function buildCsp(nonce: string) {
   } catch {
     wsOrigin = "";
   }
+  // Vercel's preview toolbar (comments, feedback) loads from vercel.live. Allow it on preview
+  // deployments only; production keeps the strict policy.
+  const toolbar = process.env.VERCEL_ENV === "preview";
+  const live = (sources: string) => (toolbar ? ` ${sources}` : "");
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com https://www.google.com${IS_DEV ? " 'unsafe-eval'" : ""}`,
-    "style-src 'self' 'unsafe-inline'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com https://www.google.com${live("https://vercel.live")}${IS_DEV ? " 'unsafe-eval'" : ""}`,
+    `style-src 'self' 'unsafe-inline'${live("https://vercel.live")}`,
     "img-src 'self' blob: data: https:",
-    "font-src 'self' data:",
+    `font-src 'self' data:${live("https://vercel.live https://assets.vercel.com")}`,
     "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google.com https://*.cloudfunctions.net wss://*.firebaseio.com" +
       wsOrigin +
+      live("https://vercel.live wss://ws-us3.pusher.com") +
       (IS_DEV ? " http://127.0.0.1:* http://localhost:* ws://localhost:*" : ""),
-    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com",
+    `frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com${live("https://vercel.live")}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

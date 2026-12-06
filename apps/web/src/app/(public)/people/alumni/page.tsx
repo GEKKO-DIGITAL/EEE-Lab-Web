@@ -7,6 +7,11 @@ export const metadata: Metadata = {
   description: "Graduates of the department and where they are now.",
 };
 
-export default function AlumniPage() {
-  return <PeoplePage segment="alumni" />;
+export default async function AlumniPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const { view } = await searchParams;
+  return <PeoplePage segment="alumni" view={view} />;
 }

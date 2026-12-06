@@ -1,21 +1,19 @@
 /**
- * Seed Firestore with the deterministic fixture dataset.
+ * Seed Firestore with the lab's starting data (roster, leadership, site settings).
  *
  *   pnpm seed --dry-run            # print counts only
  *   pnpm seed --yes                # write to the configured project
- *   pnpm seed --yes --seed 42      # different faker seed
  *
  * Point FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 at the emulator to seed locally.
  * Users are written to the `users` collection only; Firebase Auth accounts are
  * created on first real sign-in (or via `bootstrap:masteradmin`).
  */
-import { generateDataset } from "../src/lib/fixtures/generate";
+import { buildLabDataset } from "../src/lib/fixtures/lab-dataset";
 import { seedDatabase } from "../src/lib/fixtures/seed";
-import { arg, hasFlag, initAdmin, requireConfirm } from "./_admin";
+import { hasFlag, initAdmin, requireConfirm } from "./_admin";
 
 async function main() {
-  const seed = Number(arg("seed") ?? 7);
-  const dataset = generateDataset(seed);
+  const dataset = buildLabDataset();
   const counts = {
     researchAreas: dataset.researchAreas.length,
     people: dataset.people.length,
@@ -38,7 +36,7 @@ async function main() {
     ? `emulator ${process.env.FIRESTORE_EMULATOR_HOST}`
     : `project ${process.env.FIREBASE_PROJECT_ID ?? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "(ADC default)"}`;
   requireConfirm(
-    `About to write fixtures to Firestore ${target}. This overwrites documents with the same ids.`,
+    `About to write the lab's starting data to Firestore ${target}. This overwrites documents with the same ids.`,
   );
 
   const { firestore } = initAdmin();

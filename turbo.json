@@ -9,7 +9,11 @@
     "UPSTASH_*",
     "SESSION_*",
     "MASTERADMIN_EMAIL",
-    "SKIP_ENV_VALIDATION"
+    "SKIP_ENV_VALIDATION",
+    "DATA_SOURCE",
+    "AUTH_MODE",
+    "APP_CHECK_ENFORCE",
+    "NEXT_DIST_DIR"
   ],
   "tasks": {
     "build": {

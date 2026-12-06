@@ -1,8 +1,8 @@
 /*
- * EEE Platform design tokens.
+ * MRSL design tokens.
  *
- * Light: "Daylight Lab"  - cool paper, volt blue actions, copper accent.
- * Dark:  "Oscilloscope"  - deep navy, soft blue actions, cyan trace.
+ * Light: "Lab Notebook"  - cool paper, deep navy actions (from the MRSL banner), sky-blue trace.
+ * Dark:  "Night Lab"     - deep navy, soft blue actions, sky trace.
  *
  * Every colour below passes WCAG AA against the surface it is designed for.
  * Semantic names follow shadcn/ui so primitives work untouched.
@@ -11,33 +11,35 @@
 :root {
   --radius: 0.625rem;
 
-  --background: #f6f7fb;
+  --background: #f7f9fc;
   --foreground: #0e1424;
 
   --surface: #ffffff;
-  --surface-2: #eef1f7;
+  --surface-2: #edf2f9;
 
   --card: #ffffff;
   --card-foreground: #0e1424;
   --popover: #ffffff;
   --popover-foreground: #0e1424;
 
-  --primary: #1a56db;
+  --primary: #12308f;
   --primary-foreground: #ffffff;
 
-  --secondary: #eef1f7;
+  --secondary: #edf2f9;
   --secondary-foreground: #1b2340;
 
   --muted: #eef1f7;
   --muted-foreground: #5a6482;
 
-  --accent: #e8eefb;
-  --accent-foreground: #163f9e;
+  --accent: #e4effc;
+  --accent-foreground: #0f2a7d;
 
-  --copper: #b8632b;
+  --copper: #946514;
   --copper-foreground: #ffffff;
 
-  --trace: #0891b2;
+  --trace: #2a86e0;
+  /* Text-safe variant of the trace blue: 5.7:1 on the page background. */
+  --trace-ink: #1a63b5;
 
   --success: #15803d;
   --success-foreground: #ffffff;
@@ -51,10 +53,10 @@
 
   --border: #dee3ee;
   --input: #d5dbe8;
-  --ring: #1a56db;
+  --ring: #12308f;
 
   /* Profile icon hues, one per kind of user. Tuned for 4.5:1 on their own 14% tint. */
-  --role-student: #1a56db;
+  --role-student: #12308f;
   --role-alumni: #0e7490;
   --role-teacher: #b8632b;
   --role-staff: #15803d;
@@ -63,7 +65,7 @@
   --role-masteradmin: #a16207;
   --role-pending: #64748b;
 
-  --chart-1: #1a56db;
+  --chart-1: #12308f;
   --chart-2: #0891b2;
   --chart-3: #b8632b;
   --chart-4: #7c3aed;
@@ -71,12 +73,12 @@
 
   --sidebar: #ffffff;
   --sidebar-foreground: #0e1424;
-  --sidebar-primary: #1a56db;
+  --sidebar-primary: #12308f;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #eef1f7;
   --sidebar-accent-foreground: #0e1424;
   --sidebar-border: #dee3ee;
-  --sidebar-ring: #1a56db;
+  --sidebar-ring: #12308f;
 
   color-scheme: light;
 }
@@ -93,7 +95,7 @@
   --popover: #111834;
   --popover-foreground: #e8ecf8;
 
-  --primary: #7aa7ff;
+  --primary: #8dbbff;
   --primary-foreground: #061033;
 
   --secondary: #182042;
@@ -108,7 +110,8 @@
   --copper: #e39a66;
   --copper-foreground: #1b0d04;
 
-  --trace: #22d3ee;
+  --trace: #5cb6ff;
+  --trace-ink: #5cb6ff;
 
   --success: #4ade80;
   --success-foreground: #04200f;

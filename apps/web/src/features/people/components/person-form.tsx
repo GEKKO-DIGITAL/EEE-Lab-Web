@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
+  LEADERSHIP_GROUP_LABEL,
+  leadershipGroup,
   personType,
   personVisibility,
   teacherDesignations,
@@ -17,6 +19,7 @@ import {
   type ResearchAreaPublic,
 } from "@eee/schemas";
 
+import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { FormSection } from "@/components/shared/form-section";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -41,6 +44,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { savePersonAction } from "@/features/people/admin-actions";
 import { applyFieldErrors } from "@/lib/forms";
 
+const optionalUrl = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((v) => v === "" || /^https?:\/\//i.test(v), "Must start with https://");
+
+const LINK_KEYS = PROFILE_LINKS.map((l) => l.key);
+
 const schema = z.object({
   type: personType,
   firstName: z.string().trim().min(1, "Required").max(80),
@@ -61,6 +72,8 @@ const schema = z.object({
   publicEmail: z.string().trim().email("Enter a valid email").or(z.literal("")),
   visibility: personVisibility,
   rank: z.coerce.number().int().min(0).max(999),
+  leadershipGroup: z.enum(["none", ...leadershipGroup.options]),
+  links: z.object(Object.fromEntries(LINK_KEYS.map((k) => [k, optionalUrl]))),
 });
 type Values = z.infer<typeof schema>;
 
@@ -104,6 +117,10 @@ export function PersonForm({
       publicEmail: person?.publicEmail ?? "",
       visibility: person?.visibility ?? "public",
       rank: person?.rank ?? 100,
+      leadershipGroup: person?.leadershipGroup ?? "none",
+      links: Object.fromEntries(
+        LINK_KEYS.map((k) => [k, person?.links?.[k] ?? ""]),
+      ) as Values["links"],
     },
   });
   const type = form.watch("type");
@@ -117,7 +134,11 @@ export function PersonForm({
         data: {
           ...v,
           graduationYear: v.graduationYear ? Number(v.graduationYear) : null,
+          leadershipGroup: v.leadershipGroup === "none" ? null : v.leadershipGroup,
           researchAreaIds: areaIds,
+          links: Object.fromEntries(
+            Object.entries(v.links).filter(([, u]) => u),
+          ) as Person["links"],
           interests: v.interests
             .split(",")
             .map((s) => s.trim())
@@ -254,7 +275,33 @@ export function PersonForm({
             </div>
           ) : null}
           {faculty ? (
-            <div className="grid gap-5 sm:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <FormField
+                control={form.control}
+                name="leadershipGroup"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Leadership page</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Not listed</SelectItem>
+                        {leadershipGroup.options.map((g) => (
+                          <SelectItem key={g} value={g}>
+                            {LEADERSHIP_GROUP_LABEL[g]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>Shown on /leadership.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="designation"
@@ -411,6 +458,29 @@ export function PersonForm({
                 );
               })}
             </ul>
+          </div>
+        </FormSection>
+
+        <FormSection title="Links">
+          <div className="grid gap-5 sm:grid-cols-2">
+            {PROFILE_LINKS.map(({ key, label, Icon, placeholder }) => (
+              <FormField
+                key={key}
+                control={form.control}
+                name={`links.${key}` as `links.${string}` as never}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="flex items-center gap-2">
+                      <Icon /> {label}
+                    </FormLabel>
+                    <FormControl>
+                      <Input type="url" inputMode="url" placeholder={placeholder} {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ))}
           </div>
         </FormSection>
 
