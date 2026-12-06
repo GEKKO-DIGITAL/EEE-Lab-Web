@@ -73,9 +73,10 @@ describe("route policy", () => {
     expect(decideRoute("/portal/admin/graduations", "student")).toBe("forbidden");
     expect(decideRoute("/portal/admin/graduations", "alumni")).toBe("forbidden");
     expect(decideRoute("/portal/admin/graduations", "teacher")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/graduations", "admin")).toBe("allow");
-    expect(decideRoute("/portal/admin/graduations", "superadmin")).toBe("allow");
-    expect(decideRoute("/portal/admin/graduations", "masteradmin")).toBe("allow");
+    // graduation queue is switched off for the first release
+    expect(decideRoute("/portal/admin/graduations", "admin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/graduations", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/graduations", "masteradmin")).toBe("forbidden");
     expect(decideRoute("/portal/admin/settings", "admin")).toBe("forbidden");
     expect(decideRoute("/portal/admin/settings/", "superadmin")).toBe("allow");
     expect(decideRoute("/portal/admin/system", "admin")).toBe("forbidden");
@@ -88,7 +89,7 @@ describe("route policy", () => {
     expect(decideRoute("/portal/notifications", "pending")).toBe("pending");
     expect(decideRoute("/portal/notifications", "student")).toBe("allow");
     expect(decideRoute("/portal/notifications", "alumni")).toBe("allow");
-    expect(decideRoute("/portal/notifications", "teacher")).toBe("allow");
+    expect(decideRoute("/portal/notifications", "teacher")).toBe("forbidden");
     expect(decideRoute("/portal/notifications", "admin")).toBe("forbidden");
     expect(decideRoute("/portal/notifications", "superadmin")).toBe("forbidden");
     expect(decideRoute("/portal/notifications", "masteradmin")).toBe("forbidden");
@@ -96,7 +97,7 @@ describe("route policy", () => {
     expect(decideRoute("/api/portal/notifications", "pending")).toBe("pending");
     expect(decideRoute("/api/portal/notifications", "student")).toBe("allow");
     expect(decideRoute("/api/portal/notifications", "alumni")).toBe("allow");
-    expect(decideRoute("/api/portal/notifications", "teacher")).toBe("allow");
+    expect(decideRoute("/api/portal/notifications", "teacher")).toBe("forbidden");
     expect(decideRoute("/api/portal/notifications", "admin")).toBe("forbidden");
     expect(decideRoute("/api/portal/notifications", "superadmin")).toBe("forbidden");
     expect(decideRoute("/api/portal/notifications", "masteradmin")).toBe("forbidden");
@@ -106,5 +107,26 @@ describe("route policy", () => {
     expect(homeFor("pending")).toBe("/portal/pending");
     expect(homeFor("student")).toBe("/portal");
     expect(homeFor("admin")).toBe("/portal/admin");
+  });
+});
+
+describe("first-release feature switches", () => {
+  it("blocks disabled portal sections for every signed-in role", () => {
+    for (const role of ["student", "alumni", "admin", "superadmin", "masteradmin"] as const) {
+      expect(decideRoute("/portal/projects", role)).toBe("forbidden");
+      expect(decideRoute("/portal/teach/papers", role)).toBe("forbidden");
+      expect(decideRoute("/portal/admin/graduations", role)).toBe("forbidden");
+    }
+  });
+
+  it("still sends anonymous visitors to sign-in and keeps live sections open", () => {
+    expect(decideRoute("/portal/projects", null)).toBe("sign-in");
+    expect(decideRoute("/portal/profile", "student")).toBe("allow");
+    expect(decideRoute("/portal/admin/people", "admin")).toBe("allow");
+  });
+
+  it("keeps notifications to students and alumni", () => {
+    expect(decideRoute("/portal/notifications", "alumni")).toBe("allow");
+    expect(decideRoute("/portal/notifications", "teacher")).toBe("forbidden");
   });
 });

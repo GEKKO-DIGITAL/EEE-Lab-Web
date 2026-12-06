@@ -1,4 +1,4 @@
-import { atLeast, can, type Permission, type Role } from "@eee/rbac";
+import { atLeast, can, isRouteDisabled, type Permission, type Role } from "@eee/rbac";
 
 export type NavItem = {
   label: string;
@@ -137,7 +137,7 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         label: "Notifications",
         href: "/portal/notifications",
         icon: "bell",
-        roles: ["student", "alumni", "teacher"],
+        roles: ["student", "alumni"],
       },
       { label: "Events", href: "/portal/events", icon: "calendar", permission: "events:register" },
       {
@@ -301,6 +301,7 @@ export function visibleNav(role: Role): PortalNavGroup[] {
     ...g,
     items: g.items.filter(
       (i) =>
+        !isRouteDisabled(i.href) &&
         (i.roles ? i.roles.includes(role) : true) &&
         (i.permission ? can(role, i.permission) : true),
     ),

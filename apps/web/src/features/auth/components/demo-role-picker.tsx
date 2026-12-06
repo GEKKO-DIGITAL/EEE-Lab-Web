@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FlaskConical, Loader2 } from "lucide-react";
 
-import { ROLES, type Role } from "@eee/rbac";
+import { ENABLED_ROLES, type Role } from "@eee/rbac";
 
 import { Button } from "@/components/ui/button";
 import { demoSignIn } from "@/features/auth/client";
@@ -52,7 +52,7 @@ export function DemoRolePicker() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {ROLES.map((r) => (
+        {ENABLED_ROLES.map((r) => (
           <Button
             key={r}
             type="button"

@@ -1,4 +1,4 @@
-import { atLeast, MEMBER_ROLES, type Role } from "./roles";
+import { atLeast, ENABLED_MEMBER_ROLES, type Role } from "./roles";
 
 export type RoutePolicy = {
   /** Path prefix (matched with startsWith after normalising trailing slashes). */
@@ -21,13 +21,13 @@ export const ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "/portal/admin/research-areas", min: "superadmin" },
   { prefix: "/portal/admin", min: "admin" },
   { prefix: "/portal/teach", min: "teacher" },
-  { prefix: "/portal/notifications", min: "student", roles: [...MEMBER_ROLES] },
+  { prefix: "/portal/notifications", min: "student", roles: [...ENABLED_MEMBER_ROLES] },
   { prefix: "/portal/pending", min: "pending" },
   { prefix: "/portal", min: "student" },
   { prefix: "/api/registration", min: "pending" },
   { prefix: "/api/uploads", min: "student" },
   { prefix: "/api/admin", min: "admin" },
-  { prefix: "/api/portal/notifications", min: "student", roles: [...MEMBER_ROLES] },
+  { prefix: "/api/portal/notifications", min: "student", roles: [...ENABLED_MEMBER_ROLES] },
   { prefix: "/api/portal", min: "student" },
 ];
 
@@ -39,6 +39,26 @@ function normalise(pathname: string) {
 export function findRoutePolicy(pathname: string): RoutePolicy | undefined {
   const p = normalise(pathname);
   return ROUTE_POLICIES.find((policy) => p === policy.prefix || p.startsWith(policy.prefix + "/"));
+}
+
+/**
+ * Portal sections switched off for the first MRSL release (code kept, easy to re-enable by
+ * removing a prefix). Disabled routes behave as forbidden for everyone, and the portal nav
+ * hides them automatically.
+ */
+export const DISABLED_ROUTE_PREFIXES: readonly string[] = [
+  "/portal/teach",
+  "/portal/projects",
+  "/portal/opportunities",
+  "/portal/admin/projects",
+  "/portal/admin/opportunities",
+  "/portal/admin/graduations",
+  "/portal/admin/invites",
+];
+
+export function isRouteDisabled(pathname: string): boolean {
+  const p = normalise(pathname);
+  return DISABLED_ROUTE_PREFIXES.some((d) => p === d || p.startsWith(d + "/"));
 }
 
 export type RouteDecision = "public" | "allow" | "sign-in" | "pending" | "forbidden";
@@ -55,6 +75,7 @@ export function decideRoute(pathname: string, role: Role | null): RouteDecision 
   const policy = findRoutePolicy(pathname);
   if (!policy) return "public";
   if (!role) return "sign-in";
+  if (isRouteDisabled(pathname)) return role === "pending" ? "pending" : "forbidden";
   if (policy.roles) {
     if (policy.roles.includes(role)) return "allow";
     return role === "pending" ? "pending" : "forbidden";
