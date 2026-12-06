@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Github, Globe, GraduationCap, Linkedin, Mail } from "lucide-react";
 
-import { isMember } from "@eee/rbac";
+import { isMember, isPublicRouteDisabled } from "@eee/rbac";
 
 import { AchievementItem } from "@/components/cards/achievement-item";
 import { PaperRow } from "@/components/cards/paper-row";
@@ -20,6 +20,10 @@ import { listProjects } from "@/features/projects/projects.repo";
 import { getViewer } from "@/lib/auth/session";
 
 export const revalidate = 600;
+
+// Sections that are switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
+const showProjects = !isPublicRouteDisabled("/projects");
+const showAchievements = !isPublicRouteDisabled("/achievements");
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -182,7 +186,7 @@ export default async function PersonPage({ params }: Props) {
         </section>
       ) : null}
 
-      {projects.items.length > 0 ? (
+      {showProjects && projects.items.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader
             eyebrow="Student work"
@@ -196,7 +200,7 @@ export default async function PersonPage({ params }: Props) {
         </section>
       ) : null}
 
-      {achievements.length > 0 ? (
+      {showAchievements && achievements.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader eyebrow="Recognition" title="Achievements" />
           <ul className="bg-card rounded-xl border px-5">

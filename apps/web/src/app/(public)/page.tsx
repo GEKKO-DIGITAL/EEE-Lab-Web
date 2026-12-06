@@ -4,8 +4,6 @@ import { ArrowRight, ChevronRight } from "lucide-react";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
-import { AchievementItem } from "@/components/cards/achievement-item";
-import { EventCard } from "@/components/cards/event-card";
 import { MemberTile } from "@/components/cards/member-tile";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
@@ -20,8 +18,6 @@ import {
 } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
-import { listFeaturedAchievements } from "@/features/achievements/achievements.repo";
-import { listFeaturedEvents } from "@/features/events/events.repo";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
 import { listRecentPapers } from "@/features/papers/papers.repo";
 import { listAllAlumni, listLabStudents, listLeadership } from "@/features/people/people.repo";
@@ -52,12 +48,6 @@ export default function HomePage() {
             <NewsSection />
           </Suspense>
         </div>
-        <Suspense fallback={<CardGridSkeleton count={3} />}>
-          <EventsSection />
-        </Suspense>
-        <Suspense fallback={<RowListSkeleton count={3} />}>
-          <AchievementsSection />
-        </Suspense>
         <JoinBand />
       </Container>
     </>
@@ -274,48 +264,6 @@ async function NewsSection() {
           <NewsCard key={n.id} item={n} compact />
         ))}
       </div>
-    </Reveal>
-  );
-}
-
-async function EventsSection() {
-  const events = await listFeaturedEvents(3);
-  if (events.length === 0) return null;
-  return (
-    <section className="flex flex-col gap-8">
-      <Reveal>
-        <SectionHeader
-          eyebrow="Events"
-          title="Seminars and events"
-          action={<MoreLink href="/events">All events</MoreLink>}
-        />
-      </Reveal>
-      <RevealGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {events.map((e) => (
-          <RevealItem key={e.id} className="h-full">
-            <EventCard event={e} />
-          </RevealItem>
-        ))}
-      </RevealGroup>
-    </section>
-  );
-}
-
-async function AchievementsSection() {
-  const items = await listFeaturedAchievements(3);
-  if (items.length === 0) return null;
-  return (
-    <Reveal as="section" className="flex flex-col gap-6">
-      <SectionHeader
-        eyebrow="Recognition"
-        title="Scholarships, awards and admissions"
-        action={<MoreLink href="/achievements">All achievements</MoreLink>}
-      />
-      <ul className="bg-card rounded-xl border px-5">
-        {items.map((a) => (
-          <AchievementItem key={a.id} item={a} />
-        ))}
-      </ul>
     </Reveal>
   );
 }

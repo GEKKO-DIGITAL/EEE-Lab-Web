@@ -130,3 +130,36 @@ describe("first-release feature switches", () => {
     expect(decideRoute("/portal/notifications", "teacher")).toBe("forbidden");
   });
 });
+
+describe("switched-off public sections", () => {
+  it("answers disabled for events, projects, achievements and gallery, for everyone", () => {
+    for (const role of [null, "student", "admin", "masteradmin"] as const) {
+      expect(decideRoute("/events", role)).toBe("disabled");
+      expect(decideRoute("/events/some-event", role)).toBe("disabled");
+      expect(decideRoute("/gallery", role)).toBe("disabled");
+      expect(decideRoute("/projects/x", role)).toBe("disabled");
+      expect(decideRoute("/achievements", role)).toBe("disabled");
+      expect(decideRoute("/api/events", role)).toBe("disabled");
+    }
+  });
+
+  it("leaves the pages the lab keeps untouched", () => {
+    for (const path of [
+      "/",
+      "/leadership",
+      "/people/students",
+      "/research",
+      "/papers",
+      "/news",
+      "/contact",
+    ])
+      expect(decideRoute(path, null)).toBe("public");
+  });
+
+  it("hides the matching dashboard sections", () => {
+    expect(decideRoute("/portal/events", "student")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/events", "admin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/gallery", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/news", "admin")).toBe("allow");
+  });
+});

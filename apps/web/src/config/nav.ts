@@ -37,27 +37,8 @@ export const PUBLIC_NAV: NavItem[] = [
   },
   { label: "Research", href: "/research" },
   { label: "Publications", href: "/papers" },
-  { label: "Events", href: "/events" },
   { label: "News", href: "/news" },
-  {
-    label: "More",
-    href: "#",
-    children: [
-      {
-        label: "Achievements",
-        href: "/achievements",
-        description: "Awards, grants and recognitions",
-        icon: "award",
-      },
-      { label: "Gallery", href: "/gallery", description: "Life in the department", icon: "image" },
-      {
-        label: "Contact",
-        href: "/contact",
-        description: "Get in touch with the office",
-        icon: "mail",
-      },
-    ],
-  },
+  { label: "Contact", href: "/contact" },
 ];
 
 export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
@@ -68,7 +49,6 @@ export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
       { label: "Research areas", href: "/research" },
       { label: "Supervisors", href: "/people/teachers" },
       { label: "Publications", href: "/papers" },
-      { label: "Achievements", href: "/achievements" },
     ],
   },
   {
@@ -76,14 +56,12 @@ export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
     items: [
       { label: "Running students", href: "/people/students" },
       { label: "Alumni", href: "/people/alumni" },
-      { label: "Events", href: "/events" },
     ],
   },
   {
     heading: "Connect",
     items: [
       { label: "News & notices", href: "/news" },
-      { label: "Gallery", href: "/gallery" },
       { label: "Contact", href: "/contact" },
       { label: "Member portal", href: "/portal" },
     ],
