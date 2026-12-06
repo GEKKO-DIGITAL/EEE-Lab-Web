@@ -3,12 +3,14 @@ import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
+import { Spotlight } from "@/components/astryx/spotlight";
 import { AchievementItem } from "@/components/cards/achievement-item";
 import { EventCard } from "@/components/cards/event-card";
 import { MemberTile } from "@/components/cards/member-tile";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
+import { InteractiveMolecule } from "@/components/eee/interactive-molecule";
 import { MoleculeField } from "@/components/eee/molecule-field";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import {
@@ -76,7 +78,7 @@ async function Hero() {
   ];
   return (
     <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white">
-      <MoleculeField className="absolute -right-10 top-1/2 -z-10 h-[130%] -translate-y-1/2 text-sky-200/40 sm:-right-4 lg:right-6" />
+      <InteractiveMolecule className="absolute -right-10 top-1/2 -z-10 h-[130%] -translate-y-1/2 text-sky-200/40 sm:-right-4 lg:right-6" />
       <Container className="relative grid items-end gap-12 py-20 sm:py-28 lg:grid-cols-[1.4fr_1fr] lg:py-32 2xl:py-40">
         <div className="flex max-w-3xl flex-col gap-6 2xl:max-w-4xl">
           <span className="animate-rise text-xs font-semibold uppercase tracking-[0.16em] text-sky-200">
@@ -171,7 +173,9 @@ async function ResearchSection() {
       <RevealGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {areas.map((a) => (
           <RevealItem key={a.id} className="h-full">
-            <ResearchCard area={a} className="h-full" />
+            <Spotlight className="h-full rounded-xl">
+              <ResearchCard area={a} className="h-full" />
+            </Spotlight>
           </RevealItem>
         ))}
       </RevealGroup>
