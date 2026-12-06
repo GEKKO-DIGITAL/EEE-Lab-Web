@@ -4,6 +4,7 @@ import { Mail, MapPin, Phone } from "lucide-react";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { ContactForm } from "@/features/contact/components/contact-form";
 import { siteConfig } from "@/config/site";
+import { SocialLinks } from "@/components/shared/social-links";
 import { getSiteSettings } from "@/features/site/site.repo";
 
 export const metadata: Metadata = {
@@ -60,9 +61,9 @@ export default async function ContactPage() {
               </div>
             ))}
           </dl>
+          <SocialLinks email={email} social={s?.social} />
           <div className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm">
-            Students and alumni: once signed in, use the portal for transcript requests, profile
-            updates and event registration — it reaches the office faster.
+            Lab students and alumni: sign in to the portal to update your own profile.
           </div>
         </aside>
         <div className="relative">
