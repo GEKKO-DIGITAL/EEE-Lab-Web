@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { Logo } from "@/components/eee/logo";
+import { QbitKernelsMark } from "@/components/shared/qbitkernels-mark";
 import { FOOTER_NAV } from "@/config/nav";
 import { siteConfig } from "@/config/site";
 import { getSiteSettings } from "@/features/site/site.repo";
@@ -63,14 +64,15 @@ export async function SiteFooter() {
           <span>
             {siteConfig.department}, {siteConfig.institution}
           </span>
-          <span>
-            Developed and maintained by{" "}
+          <span className="inline-flex items-center gap-1.5">
+            Developed and maintained by
             <a
               href="https://qbitkernels.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-white/90 underline-offset-4 hover:text-white hover:underline"
+              className="qk-credit inline-flex items-center gap-1.5 font-medium text-white/90 underline-offset-4 hover:text-white hover:underline"
             >
+              <QbitKernelsMark />
               QbitKernels
             </a>
           </span>
