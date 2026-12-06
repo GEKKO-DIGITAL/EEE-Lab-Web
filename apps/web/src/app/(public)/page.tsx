@@ -1,10 +1,12 @@
 import { Suspense } from "react";
+import { PAPER_TYPE_LABEL } from "@eee/schemas";
 import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
 import { LeaderCard, LeadershipTiers } from "@/components/cards/leader-card";
+import { EventCard } from "@/components/cards/event-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
@@ -22,7 +24,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
-import { listRecentPapers } from "@/features/papers/papers.repo";
+import { listFeaturedPapers, listRecentPapers } from "@/features/papers/papers.repo";
+import { listEvents } from "@/features/events/events.repo";
 import { listAllAlumni, listLabStudents, listLeadership } from "@/features/people/people.repo";
 import { listResearchAreas } from "@/features/research/research.repo";
 import { getSiteSettings } from "@/features/site/site.repo";
@@ -37,11 +40,20 @@ export default function HomePage() {
         <NewsTicker />
       </Suspense>
       <Container className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-20 2xl:gap-28 2xl:py-24">
+        <Suspense fallback={null}>
+          <AboutSection />
+        </Suspense>
         <Suspense fallback={<PeopleGridSkeleton count={2} />}>
           <LeadershipSection />
         </Suspense>
         <Suspense fallback={<CardGridSkeleton count={4} />}>
           <ResearchSection />
+        </Suspense>
+        <Suspense fallback={<CardGridSkeleton count={3} />}>
+          <HighlightsSection />
+        </Suspense>
+        <Suspense fallback={<CardGridSkeleton count={3} />}>
+          <UpcomingSection />
         </Suspense>
         <Suspense fallback={<PeopleGridSkeleton count={4} />}>
           <CommunitySection />
@@ -54,6 +66,9 @@ export default function HomePage() {
             <NewsSection />
           </Suspense>
         </div>
+        <Suspense fallback={null}>
+          <PartnersSection />
+        </Suspense>
         <JoinBand />
       </Container>
     </>
@@ -114,6 +129,157 @@ async function Hero() {
           ))}
         </dl>
       </Container>
+    </section>
+  );
+}
+
+/** "About the lab": text, year and tools from Site settings. Hidden until an admin writes it. */
+async function AboutSection() {
+  const settings = await getSiteSettings();
+  const about = settings?.about;
+  if (!about?.body?.trim()) return null;
+  return (
+    <section className="grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
+      <div className="reveal flex flex-col gap-5">
+        <span className="eyebrow">About the lab</span>
+        <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+          {about.title || "Materials Research and Simulation Lab"}
+        </h2>
+        <div className="text-muted-foreground flex max-w-2xl flex-col gap-4 text-pretty text-[15.5px] leading-relaxed">
+          {about.body.split(/\n{2,}/).map((para, i) => (
+            <p key={i}>{para}</p>
+          ))}
+        </div>
+      </div>
+      <div className="reveal glow-card bg-card flex flex-col gap-6 self-start rounded-xl border p-6">
+        {about.established ? (
+          <div className="flex items-baseline gap-3">
+            <span className="font-display text-primary text-4xl font-semibold">
+              {about.established}
+            </span>
+            <span className="text-muted-foreground text-sm">Established</span>
+          </div>
+        ) : null}
+        {about.tools.length ? (
+          <div className="flex flex-col gap-3">
+            <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+              Methods and tools
+            </span>
+            <ul className="flex flex-wrap gap-2">
+              {about.tools.map((t) => (
+                <li
+                  key={t}
+                  className="num bg-accent text-accent-foreground rounded-md px-2.5 py-1 text-xs font-medium"
+                >
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <MoreLink href="/research">Research areas</MoreLink>
+          <MoreLink href="/contact">Contact the lab</MoreLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Papers an admin marked "featured". Hidden when there are none. */
+async function HighlightsSection() {
+  const papers = await listFeaturedPapers(3);
+  if (papers.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-8">
+      <SectionHeader
+        eyebrow="Highlights"
+        title="Selected work from the lab"
+        action={<MoreLink href="/papers">All publications</MoreLink>}
+      />
+      <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {papers.map((p) => (
+          <li key={p.id}>
+            <Link
+              href={`/papers/${p.id}`}
+              className="reveal glow-card bg-card hover:border-foreground/20 ease-out-quart group flex h-full flex-col gap-3 rounded-xl border p-5 transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <span className="flex items-center gap-2 text-xs">
+                <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 font-semibold">
+                  {PAPER_TYPE_LABEL[p.type]}
+                </span>
+                <span className="num text-muted-foreground">{p.year}</span>
+              </span>
+              <span className="font-display group-hover:text-primary text-[17px] font-semibold leading-snug">
+                {p.title}
+              </span>
+              {p.venue ? (
+                <span className="text-muted-foreground text-sm italic">{p.venue}</span>
+              ) : null}
+              <span className="text-muted-foreground mt-auto line-clamp-2 pt-2 text-xs">
+                {p.authorNames.slice(0, 4).join(", ")}
+                {p.authorNames.length > 4 ? " et al." : ""}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Next public events (seminars, defences, workshops). Hidden when nothing is scheduled. */
+async function UpcomingSection() {
+  const { items } = await listEvents({ scope: "upcoming", limit: 3 });
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-8">
+      <SectionHeader
+        eyebrow="Upcoming"
+        title="Seminars, defences and events"
+        action={<MoreLink href="/events">All events</MoreLink>}
+      />
+      <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {items.map((e) => (
+          <li key={e.id}>
+            <EventCard event={e} className="h-full" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Partner institutions from Site settings, as a quiet strip of names. */
+async function PartnersSection() {
+  const settings = await getSiteSettings();
+  const partners = settings?.partners ?? [];
+  if (partners.length === 0) return null;
+  return (
+    <section className="reveal flex flex-col items-center gap-5 text-center">
+      <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+        Partners and collaborators
+      </span>
+      <ul className="flex flex-wrap justify-center gap-x-8 gap-y-3">
+        {partners.map((p) =>
+          p.url ? (
+            <li key={p.name}>
+              <a
+                href={p.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-display text-foreground/70 hover:text-primary text-lg font-semibold transition-colors"
+              >
+                {p.name}
+              </a>
+            </li>
+          ) : (
+            <li key={p.name} className="font-display text-foreground/70 text-lg font-semibold">
+              {p.name}
+            </li>
+          ),
+        )}
+      </ul>
     </section>
   );
 }
@@ -298,7 +464,8 @@ async function CommunitySection() {
                   key={c}
                   className="bg-accent text-accent-foreground rounded-full px-3 py-1 text-sm font-medium"
                 >
-                  {c} <span className="num opacity-70">{n}</span>
+                  <span aria-hidden="true">{flagOf(c)}</span> {c}{" "}
+                  <span className="num opacity-70">{n}</span>
                 </li>
               ))}
             </ul>
@@ -399,6 +566,42 @@ function JoinBand() {
       </section>
     </Reveal>
   );
+}
+
+const COUNTRY_CODES: Record<string, string> = {
+  Japan: "JP",
+  Australia: "AU",
+  Italy: "IT",
+  USA: "US",
+  "United States": "US",
+  Canada: "CA",
+  China: "CN",
+  Germany: "DE",
+  "South Korea": "KR",
+  Korea: "KR",
+  Malaysia: "MY",
+  UK: "GB",
+  "United Kingdom": "GB",
+  Sweden: "SE",
+  Finland: "FI",
+  Taiwan: "TW",
+  Singapore: "SG",
+  Saudi: "SA",
+  "Saudi Arabia": "SA",
+  Turkey: "TR",
+  France: "FR",
+  Netherlands: "NL",
+  Bangladesh: "BD",
+  India: "IN",
+  "New Zealand": "NZ",
+  Belgium: "BE",
+  Spain: "ES",
+};
+
+/** Flag emoji for a country name we know; empty otherwise. */
+function flagOf(country: string): string {
+  const code = COUNTRY_CODES[country];
+  return code ? String.fromCodePoint(...[...code].map((ch) => 0x1f1a5 + ch.charCodeAt(0))) : "";
 }
 
 function MoreLink({ href, children }: { href: string; children: React.ReactNode }) {

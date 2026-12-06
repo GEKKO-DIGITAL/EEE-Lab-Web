@@ -69,16 +69,40 @@ member's page.
 - `pnpm test-accounts` recreates them with fresh passwords. It refuses to run against any project
   that isn't `-dev`.
 
+## Home page content (all from the dashboard)
+
+Every home section reads live data and stays hidden until it has content, so the dev site can be
+filled with real content from the dashboard to test it end to end.
+
+| Section                    | Where to edit it                                                      |
+| -------------------------- | --------------------------------------------------------------------- |
+| Hero title and subtitle    | Admin → Site settings → Landing page                                  |
+| "Latest" news band         | Admin → News (the three newest published items scroll under the hero) |
+| About the lab              | Admin → Site settings → About the lab (text, year, methods and tools) |
+| Leadership and messages    | Admin → People → edit a person: leadership group, rank, home message  |
+| Research areas             | Admin → Research                                                      |
+| Highlights                 | Admin → Papers → mark a paper "featured"                              |
+| Upcoming events            | Admin → Events (published, public, future start date)                 |
+| Students and alumni        | Admin → People (supervisor, batch, country, current position)         |
+| Recent papers, latest news | Admin → Papers / News                                                 |
+| Partners                   | Admin → Site settings → Partners (one per line, optional link)        |
+
 ## UI notes
 
-- **Intro.** A first-visit animation tells a small MD story: a melt cools to a hexagonal crystal,
-  then the MRSL mark assembles and flies into the header logo. It plays once per browser session,
-  and never for reduced-motion visitors. Code: `components/brand/intro-splash.tsx` and the intro
-  block in `styles/globals.css`.
-- **Hero lattice.** `components/eee/lattice-canvas.tsx`: hover gently indents the crystal and bonds
-  glow gold by real strain. A click sends a phonon wave.
-- **Cards.** Cards reveal on scroll (CSS `animation-timeline: view()`) and get a cursor spotlight
-  (`.glow-card`, fed by `components/shared/pointer-glow.tsx`).
-- **Leadership order.** Leadership follows `rank` (official order of precedence) and shows a
-  numbered position mark (`components/cards/leader-card.tsx`).
-- **Theme.** Colours are tokens in `styles/tokens.css`, light and dark.
+- **Intro.** On the first visit a melt cools into a hexagonal crystal, the MRSL mark assembles,
+  and then it flies into the header logo. It plays once per browser session and never for
+  reduced-motion visitors. Code: `components/brand/intro-splash.tsx` plus the intro block in
+  `styles/globals.css`.
+- **Hero lattice.** `components/eee/lattice-canvas.tsx` draws a watermark-faint crystal. The
+  pointer gently indents it, and a click sends a phonon wave.
+- **Motion.**
+  - Cards and section headings reveal one after another on scroll
+    (`components/shared/scroll-reveal.tsx`, Web Animations API, hydration-safe).
+  - The hero stats count up.
+  - Cards get a cursor spotlight (`.glow-card`).
+- **Leadership.** The Advisory Board is shown by precedence (`rank`): the Vice-Chancellor on top,
+  then the Pro-VC and Treasurer, then the rest, with no numbering. Each message sits inside its
+  leader's card (`components/cards/leader-card.tsx`).
+- **Labels.** `personRole()` in `components/cards/person-card.tsx` is the single place that names a
+  person's role (Advisory Board, Joint Director, Supervisor, Student, Alumni).
+- **Theme.** Colours are tokens in `styles/tokens.css`, for light and dark.
