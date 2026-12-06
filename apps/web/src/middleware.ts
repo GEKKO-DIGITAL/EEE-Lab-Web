@@ -111,21 +111,16 @@ function buildCsp(nonce: string) {
   } catch {
     wsOrigin = "";
   }
-  // Vercel's preview toolbar (comments, feedback) loads from vercel.live. Allow it on preview
-  // deployments only; production keeps the strict policy.
-  const toolbar = process.env.VERCEL_ENV === "preview";
-  const live = (sources: string) => (toolbar ? ` ${sources}` : "");
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com https://www.google.com${live("https://vercel.live")}${IS_DEV ? " 'unsafe-eval'" : ""}`,
-    `style-src 'self' 'unsafe-inline'${live("https://vercel.live")}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com https://www.google.com${IS_DEV ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data: https:",
-    `font-src 'self' data:${live("https://vercel.live https://assets.vercel.com")}`,
+    "font-src 'self' data:",
     "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google.com https://*.cloudfunctions.net wss://*.firebaseio.com" +
       wsOrigin +
-      live("https://vercel.live wss://ws-us3.pusher.com") +
       (IS_DEV ? " http://127.0.0.1:* http://localhost:* ws://localhost:*" : ""),
-    `frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com${live("https://vercel.live")}`,
+    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
