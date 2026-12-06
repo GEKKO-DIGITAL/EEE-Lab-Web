@@ -63,8 +63,9 @@ export const env = createEnv({
     DATA_SOURCE: process.env.DATA_SOURCE,
     AUTH_MODE: process.env.AUTH_MODE,
     SESSION_SECRET: process.env.SESSION_SECRET,
-    SESSION_COOKIE_NAME: process.env.SESSION_COOKIE_NAME,
-    SESSION_MAX_AGE_DAYS: process.env.SESSION_MAX_AGE_DAYS,
+    // Fallbacks match the schema defaults: with SKIP_ENV_VALIDATION (CI) the defaults are not applied.
+    SESSION_COOKIE_NAME: process.env.SESSION_COOKIE_NAME || "eee_session",
+    SESSION_MAX_AGE_DAYS: process.env.SESSION_MAX_AGE_DAYS || "5",
     FIREBASE_SERVICE_ACCOUNT_BASE64: process.env.FIREBASE_SERVICE_ACCOUNT_BASE64,
     FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
     FIREBASE_STORAGE_BUCKET: process.env.FIREBASE_STORAGE_BUCKET,

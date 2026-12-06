@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isMember, atLeast, type Role } from "@eee/rbac";
+import { atLeast, isMember, isPublicRouteDisabled, isRouteDisabled, type Role } from "@eee/rbac";
 import { queryTokens, type SearchDocType } from "@eee/search";
 import { COLLECTIONS, type SearchDoc, type SearchHit } from "@eee/schemas";
 
@@ -51,7 +51,9 @@ export async function searchDocs(params: SearchParams): Promise<(SearchHit & { i
 
   let rows = await run(primary);
   if (rows.length === 0 && fallback) rows = await run(fallback);
-  return rows.map((r) => ({
+  // Never surface hits that point into a switched-off section.
+  const live = rows.filter((r) => !isPublicRouteDisabled(r.href) && !isRouteDisabled(r.href));
+  return live.map((r) => ({
     id: r.id,
     type: r.type,
     title: r.title,

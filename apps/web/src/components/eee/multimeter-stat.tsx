@@ -16,7 +16,7 @@ type MultimeterStatProps = {
 const TONE: Record<NonNullable<MultimeterStatProps["tone"]>, string> = {
   default: "text-foreground",
   copper: "text-copper",
-  trace: "text-trace",
+  trace: "text-trace-ink",
 };
 
 /**
@@ -59,7 +59,7 @@ export function MultimeterStat({
             value
           )}
         </span>
-        {unit ? <span className="num text-trace text-sm">{unit}</span> : null}
+        {unit ? <span className="num text-trace-ink text-sm">{unit}</span> : null}
       </span>
       {hint ? <span className="text-muted-foreground text-xs">{hint}</span> : null}
     </div>
