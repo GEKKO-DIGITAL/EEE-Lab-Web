@@ -51,11 +51,18 @@ function toFirestoreData(data: Record<string, unknown>): DocumentData {
   return out;
 }
 
+export function tieBreakDirection(spec: Pick<QuerySpec, "orderBy">): "asc" | "desc" {
+  const last = spec.orderBy?.at(-1);
+  return last?.[1] === "desc" ? "desc" : "asc";
+}
+
 function buildQuery(ref: CollectionReference, spec: QuerySpec): Query {
   let q: Query = ref;
   for (const [field, op, value] of spec.where ?? []) q = q.where(field, op, value);
   for (const [field, dir] of spec.orderBy ?? []) q = q.orderBy(field, dir ?? "asc");
-  q = q.orderBy(FieldPath.documentId(), "asc");
+  // Tie-break on the document id in the direction of the last sort field. That is Firestore's own
+  // default, so an index ending in a DESC field serves the query without an explicit __name__ entry.
+  q = q.orderBy(FieldPath.documentId(), tieBreakDirection(spec));
   if (spec.startAfter) q = q.startAfter(...spec.startAfter);
   if (spec.limit) q = q.limit(spec.limit);
   return q;
