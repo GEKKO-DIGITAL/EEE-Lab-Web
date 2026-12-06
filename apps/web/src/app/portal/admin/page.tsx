@@ -11,7 +11,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { listAudit } from "@/features/audit/audit.repo";
 import { countPendingUsers, countUsers, listPendingUsers } from "@/features/auth/users.repo";
 import { countUnread, listMessages } from "@/features/inbox/messages.repo";
-import { countReviewQueue } from "@/features/projects/projects.repo";
 import { getPublicStats } from "@/features/site/site.repo";
 import { requireRole } from "@/lib/auth/guards";
 import { formatRelative } from "@/lib/format";
@@ -20,17 +19,15 @@ export const metadata: Metadata = { title: "Admin overview" };
 
 export default async function AdminOverview() {
   await requireRole("admin");
-  const [stats, pendingCount, unread, reviewQueue, members, pending, inbox, audit] =
-    await Promise.all([
-      getPublicStats(),
-      countPendingUsers(),
-      countUnread(),
-      countReviewQueue(null),
-      countUsers([["status", "==", "active"]]),
-      listPendingUsers({ limit: 5 }),
-      listMessages({ filter: "unread", limit: 5 }),
-      listAudit({ limit: 8 }),
-    ]);
+  const [stats, pendingCount, unread, members, pending, inbox, audit] = await Promise.all([
+    getPublicStats(),
+    countPendingUsers(),
+    countUnread(),
+    countUsers([["status", "==", "active"]]),
+    listPendingUsers({ limit: 5 }),
+    listMessages({ filter: "unread", limit: 5 }),
+    listAudit({ limit: 8 }),
+  ]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -39,7 +36,7 @@ export default async function AdminOverview() {
         description="What needs attention today, and the health of the public site."
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <MultimeterStat
           label="Awaiting approval"
           value={pendingCount}
@@ -53,14 +50,9 @@ export default async function AdminOverview() {
           tone={unread ? "copper" : "default"}
         />
         <MultimeterStat
-          label="Projects to review"
-          value={reviewQueue}
-          hint="Submitted by students"
-        />
-        <MultimeterStat
           label="Active members"
           value={members}
-          hint={`${stats.students} students · ${stats.alumni} alumni · ${stats.teachers} faculty`}
+          hint={`${stats.students} students · ${stats.alumni} alumni`}
         />
       </div>
 
