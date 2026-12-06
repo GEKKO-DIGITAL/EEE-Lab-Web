@@ -57,17 +57,29 @@ describe("leadership", () => {
     expect(jd.every((p) => p.visibility === "public")).toBe(true);
   });
 
-  it("creates the six Advisory Board seats hidden and in order until a name is added", () => {
+  it("creates the six Advisory Board seats in order, public only once a holder is named", () => {
     const board = people.filter((p) => p.leadershipGroup === "advisory");
     expect(board.map((p) => p.designation)).toEqual([
       "Vice-Chancellor",
       "Pro-Vice-Chancellor",
       "Treasurer",
       "Director, CRP",
-      "Dean",
+      "Dean, Faculty of Science and Engineering",
       "Chairman, Dept. of EEE",
     ]);
-    expect(board.every((p) => p.visibility === "hidden" && p.type === "staff")).toBe(true);
+    expect(board.every((p) => p.type === "staff")).toBe(true);
+    const shown = board.filter((p) => p.visibility === "public").map((p) => p.fullName);
+    expect(shown).toEqual([
+      "Prof. Dr. Mohammad Ali Azadi",
+      "Prof. Dr. Mohammad Hasmat Ali",
+      "Prof. Dr. Muhammad Mahbubur Rahman",
+      "Prof. Engr. Md. Razu Ahmed",
+      "Engr. Sk. Md. Golam Mostafa",
+    ]);
+    // Seats with no confirmed holder stay hidden.
+    expect(board.filter((p) => p.visibility === "hidden").map((p) => p.id)).toEqual([
+      "mrsl-board-crp-director",
+    ]);
     expect(board.map((p) => p.rank)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });

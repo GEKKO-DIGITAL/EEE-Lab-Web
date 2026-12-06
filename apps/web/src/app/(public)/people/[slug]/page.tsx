@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Github, Globe, GraduationCap, Linkedin, Mail } from "lucide-react";
+import { ArrowLeft, Mail } from "lucide-react";
 
 import { isMember, isPublicRouteDisabled } from "@eee/rbac";
 
@@ -10,6 +10,7 @@ import { PaperRow } from "@/components/cards/paper-row";
 import { ProjectCard } from "@/components/cards/project-card";
 import { personSubtitle } from "@/components/cards/person-card";
 import { ProfileIcon, profileKindOf } from "@/components/eee/profile-icon";
+import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -123,20 +124,13 @@ export default async function PersonPage({ params }: Props) {
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            {person.links.website ? (
-              <LinkButton href={person.links.website} icon={Globe} label="Website" />
-            ) : null}
-            {person.links.scholar ? (
-              <LinkButton href={person.links.scholar} icon={GraduationCap} label="Scholar" />
-            ) : null}
-            {person.links.linkedin ? (
-              <LinkButton href={person.links.linkedin} icon={Linkedin} label="LinkedIn" />
-            ) : null}
-            {person.links.github ? (
-              <LinkButton href={person.links.github} icon={Github} label="GitHub" />
-            ) : null}
+            {PROFILE_LINKS.map(({ key, label, Icon }) =>
+              person.links[key] ? (
+                <LinkButton key={key} href={person.links[key]!} icon={Icon} label={label} />
+              ) : null,
+            )}
             {person.publicEmail ? (
-              <LinkButton href={`mailto:${person.publicEmail}`} icon={Mail} label="Email" />
+              <LinkButton href={`mailto:${person.publicEmail}`} icon={MailIcon} label="Email" />
             ) : null}
           </div>
         </div>
@@ -214,6 +208,8 @@ export default async function PersonPage({ params }: Props) {
   );
 }
 
+const MailIcon = (p: { className?: string }) => <Mail className={p.className} aria-hidden="true" />;
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col">
@@ -229,7 +225,7 @@ function LinkButton({
   label,
 }: {
   href: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: (p: { className?: string }) => React.ReactNode;
   label: string;
 }) {
   return (

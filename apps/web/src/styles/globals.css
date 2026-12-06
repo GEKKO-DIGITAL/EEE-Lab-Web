@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fontsource-variable/source-serif-4";
-@import "@fontsource-variable/space-grotesk";
 @import "@fontsource-variable/jetbrains-mono";
 @import "./tokens.css";
 
@@ -10,8 +9,6 @@
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-display: "Source Serif 4 Variable", "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --font-grotesk:
-    "Space Grotesk Variable", var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono:
     "JetBrains Mono Variable", var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo,
     monospace;
@@ -41,6 +38,7 @@
   --color-copper: var(--copper);
   --color-copper-foreground: var(--copper-foreground);
   --color-trace: var(--trace);
+  --color-trace-ink: var(--trace-ink);
   --color-role-student: var(--role-student);
   --color-role-alumni: var(--role-alumni);
   --color-role-teacher: var(--role-teacher);
