@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
 
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { ContactForm } from "@/features/contact/components/contact-form";
@@ -26,15 +26,14 @@ export default async function ContactPage() {
       value: phone,
       href: phone ? `tel:${phone.replace(/\s+/g, "")}` : undefined,
     },
-    { icon: Clock, label: "Office hours", value: "Sunday – Thursday, 9:00 – 17:00" },
   ].filter((f) => f.value);
 
   return (
     <Container className="flex flex-col gap-10 py-10 sm:py-14" size="lg">
       <PageHeader
         eyebrow="Get in touch"
-        title="Contact the department"
-        description="Questions about admissions, collaboration, alumni events or anything else — send a note and the office will route it to the right person."
+        title="Contact the lab"
+        description="Questions about joining the lab, research collaboration or alumni news: send a note and it reaches the lab admins."
       />
       <div className="grid gap-8 lg:grid-cols-[320px_1fr]">
         <aside className="flex flex-col gap-5">

@@ -4,8 +4,15 @@ import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { Logo } from "@/components/eee/logo";
 import { FOOTER_NAV } from "@/config/nav";
 import { siteConfig } from "@/config/site";
+import { getSiteSettings } from "@/features/site/site.repo";
 
-export function SiteFooter() {
+/** Contact details come from Site settings in the database; siteConfig only fills gaps. */
+export async function SiteFooter() {
+  const s = await getSiteSettings();
+  const name = s?.name || siteConfig.name;
+  const address = s?.address || siteConfig.contact.address;
+  const email = s?.contactEmail || null;
+  const phone = s?.contactPhone || null;
   return (
     <footer className="relative isolate mt-24 overflow-hidden border-t bg-[linear-gradient(160deg,#0a1f6b,#0e2a82)] text-white">
       <LatticeCanvas bond={20} reach={120} />
@@ -14,15 +21,19 @@ export function SiteFooter() {
           <Logo inverse />
           <p className="max-w-xs text-pretty text-sm text-sky-100/80">{siteConfig.description}</p>
           <address className="text-sm not-italic text-sky-100/80">
-            {siteConfig.contact.address}
-            <br />
-            <a href={`mailto:${siteConfig.contact.email}`} className="hover:text-white">
-              {siteConfig.contact.email}
-            </a>
-            {siteConfig.contact.phone ? (
+            {address}
+            {email ? (
               <>
                 <br />
-                <span className="num">{siteConfig.contact.phone}</span>
+                <a href={`mailto:${email}`} className="hover:text-white">
+                  {email}
+                </a>
+              </>
+            ) : null}
+            {phone ? (
+              <>
+                <br />
+                <span className="num">{phone}</span>
               </>
             ) : null}
           </address>
@@ -47,10 +58,21 @@ export function SiteFooter() {
       <div className="relative border-t border-white/15">
         <div className="mx-auto flex max-w-[1800px] flex-col gap-2 px-4 py-5 text-xs text-sky-100/70 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10 2xl:px-16">
           <span>
-            © {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
+            © {new Date().getFullYear()} {name}. All rights reserved.
           </span>
           <span>
             {siteConfig.department}, {siteConfig.institution}
+          </span>
+          <span>
+            Developed and maintained by{" "}
+            <a
+              href="https://qbitkernels.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-white/90 underline-offset-4 hover:text-white hover:underline"
+            >
+              QbitKernels
+            </a>
           </span>
         </div>
       </div>
