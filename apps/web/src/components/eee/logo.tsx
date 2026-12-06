@@ -1,22 +1,81 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 
-/** Molecular-network mark taken from the MRSL banner: a bonded cluster of atoms. */
+/**
+ * Atoms and bonds of the MRSL mark, redrawn from the lab banner: a navy molecule with a sky-blue
+ * partner. Shared with the intro animation so the two always match.
+ */
+export const LAB_MARK = {
+  ink: {
+    bonds: [
+      [22, 32, 10, 25],
+      [22, 32, 16, 47],
+      [22, 32, 30, 15],
+      [22, 32, 32, 45],
+    ],
+    atoms: [
+      [22, 32, 6.4],
+      [10, 25, 4.2],
+      [16, 47, 4.4],
+      [30, 15, 4.8],
+      [32, 45, 5.6],
+    ],
+  },
+  accent: {
+    bonds: [
+      [46, 30, 42, 17],
+      [46, 30, 56, 22],
+      [46, 30, 57, 37],
+      [46, 30, 46, 45],
+    ],
+    atoms: [
+      [46, 30, 5.2],
+      [42, 17, 3.2],
+      [56, 22, 3.4],
+      [57, 37, 3.4],
+      [46, 45, 3.8],
+    ],
+  },
+} as const;
+
+/** The lab mark on a transparent background; colours follow the theme (`--logo-*` tokens). */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("size-9", className)}>
-      <rect width="64" height="64" rx="14" className="fill-primary" />
-      <g className="stroke-primary-foreground/70" strokeWidth="2.6" strokeLinecap="round">
-        <path d="M22 40L32 30M32 30L44 22M32 30L40 44M22 40L18 28" />
-      </g>
-      <circle cx="32" cy="30" r="6.5" className="fill-primary-foreground" />
-      <circle cx="44" cy="22" r="4.5" className="fill-trace" />
-      <circle cx="40" cy="44" r="5" className="fill-primary-foreground" />
-      <circle cx="22" cy="40" r="4.2" className="fill-trace" />
-      <circle cx="18" cy="28" r="3.2" className="fill-primary-foreground" />
+    <svg viewBox="4 8 58 46" aria-hidden="true" className={cn("lab-mark h-9 w-auto", className)}>
+      {(["ink", "accent"] as const).map((part) => {
+        const color = part === "ink" ? "var(--logo-ink)" : "var(--logo-accent)";
+        const m = LAB_MARK[part];
+        return (
+          <g key={part}>
+            <g stroke={color} strokeWidth={part === "ink" ? 2.8 : 2.2} strokeLinecap="round">
+              {m.bonds.map(([x1, y1, x2, y2]) => (
+                <line key={`${x2}-${y2}`} x1={x1} y1={y1} x2={x2} y2={y2} />
+              ))}
+            </g>
+            {m.atoms.map(([cx, cy, r]) => (
+              <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} fill={color} />
+            ))}
+          </g>
+        );
+      })}
     </svg>
+  );
+}
+
+/** International Islamic University Chittagong crest, from iiuc.ac.bd. */
+export function IiucCrest({ className, size = 36 }: { className?: string; size?: number }) {
+  return (
+    <Image
+      src="/brand/iiuc-crest.webp"
+      alt="International Islamic University Chittagong"
+      width={Math.round(size * 0.948)}
+      height={size}
+      className={cn("shrink-0 select-none", className)}
+      priority
+    />
   );
 }
 
@@ -24,41 +83,65 @@ export function Logo({
   href = "/",
   compact = false,
   inverse = false,
+  withCrest = false,
   className,
 }: {
   href?: string;
   compact?: boolean;
   /** Light text for dark bands (footer). */
   inverse?: boolean;
+  /** Show the IIUC crest after a divider (site header). */
+  withCrest?: boolean;
   className?: string;
 }) {
   return (
-    <Link
-      href={href}
+    <div
       className={cn("flex items-center gap-3", className)}
-      aria-label={compact ? `${siteConfig.name} home` : undefined}
+      // On dark bands the mark switches to its dark-theme colours.
+      style={
+        inverse
+          ? ({ "--logo-ink": "#dce7ff", "--logo-accent": "#6cb8ff" } as React.CSSProperties)
+          : undefined
+      }
     >
-      <LogoMark />
-      {!compact ? (
-        <span className="flex flex-col leading-none">
-          <span
-            className={cn(
-              "font-display text-[19px] font-semibold tracking-tight",
-              inverse && "text-white",
-            )}
-          >
-            {siteConfig.shortName}
+      <Link
+        href={href}
+        className="group/logo flex items-center gap-2.5"
+        aria-label={compact ? `${siteConfig.name} home` : undefined}
+      >
+        <LogoMark />
+        {!compact ? (
+          <span className="flex flex-col leading-none">
+            <span
+              className={cn(
+                "font-display text-[19px] font-semibold tracking-tight",
+                inverse && "text-white",
+              )}
+            >
+              {siteConfig.shortName}
+            </span>
+            <span
+              className={cn(
+                "mt-1 text-[10.5px] font-medium uppercase tracking-[0.12em]",
+                inverse ? "text-sky-200" : "text-muted-foreground",
+              )}
+            >
+              {siteConfig.tagline}
+            </span>
           </span>
-          <span
-            className={cn(
-              "mt-1 text-[10.5px] font-medium uppercase tracking-[0.12em]",
-              inverse ? "text-sky-200" : "text-muted-foreground",
-            )}
-          >
-            {siteConfig.tagline}
-          </span>
-        </span>
+        ) : null}
+      </Link>
+      {withCrest ? (
+        <a
+          href="https://www.iiuc.ac.bd/"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="International Islamic University Chittagong"
+          className="border-border hidden items-center border-l pl-3 sm:flex"
+        >
+          <IiucCrest size={34} />
+        </a>
       ) : null}
-    </Link>
+    </div>
   );
 }

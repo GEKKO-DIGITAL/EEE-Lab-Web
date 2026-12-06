@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-
 import type { PersonPublic } from "@eee/schemas";
 
-import { PersonPhoto } from "@/components/shared/person-photo";
+import { LeaderCard } from "@/components/cards/leader-card";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { listLeadership } from "@/features/people/people.repo";
 
@@ -13,34 +11,6 @@ export const metadata: Metadata = {
     "The Advisory Board and Joint Directors of the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC.",
 };
 export const revalidate = 600;
-
-function LeaderCard({ person, size }: { person: PersonPublic; size: "lg" | "md" }) {
-  return (
-    <Link
-      href={`/people/${person.slug}`}
-      className="bg-card hover:border-foreground/20 focus-visible:ring-ring group flex items-center gap-4 rounded-xl border p-4 transition-[box-shadow,border-color] duration-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 sm:p-5"
-    >
-      <div
-        className={
-          size === "lg" ? "relative size-20 shrink-0 sm:size-24" : "relative size-16 shrink-0"
-        }
-      >
-        <PersonPhoto person={person} fill sizes="96px" />
-      </div>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="font-display text-[17px] font-semibold leading-snug">
-          {person.fullName}
-        </span>
-        <span className="text-primary text-sm font-medium">{person.designation}</span>
-        {person.headline ? (
-          <span className="text-muted-foreground mt-1 text-[13px] leading-snug">
-            {person.headline}
-          </span>
-        ) : null}
-      </div>
-    </Link>
-  );
-}
 
 function Group({
   id,
@@ -69,15 +39,18 @@ function Group({
         </h2>
         <p className="text-muted-foreground max-w-2xl text-sm">{note}</p>
       </div>
-      <div
+      {/* An ordered list: the order is the official protocol order (rank), shown as numbers. */}
+      <ol
         className={
           size === "lg" ? "grid gap-4 md:grid-cols-2" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
         }
       >
-        {people.map((p) => (
-          <LeaderCard key={p.id} person={p} size={size} />
+        {people.map((p, i) => (
+          <li key={p.id}>
+            <LeaderCard person={p} position={i + 1} size={size} />
+          </li>
         ))}
-      </div>
+      </ol>
     </section>
   );
 }
@@ -107,7 +80,7 @@ export default async function LeadershipPage() {
         id="advisory"
         eyebrow="Governance"
         title="Advisory Board"
-        note="University leadership advising the lab on strategy, resources and partnerships."
+        note="University leadership advising the lab on strategy, resources and partnerships, listed in order of precedence."
         people={board}
         size="md"
       />

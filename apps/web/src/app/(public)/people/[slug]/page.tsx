@@ -71,7 +71,7 @@ export default async function PersonPage({ params }: Props) {
       </Link>
 
       <header className="grid gap-8 md:grid-cols-[200px_1fr] md:gap-12">
-        <div className="bg-surface-2 relative aspect-square w-40 overflow-hidden rounded-2xl border md:w-full">
+        <div className="bg-surface-2 relative aspect-[4/5] w-40 overflow-hidden rounded-2xl border md:w-full">
           <PersonPhoto person={person} fill rounded="rounded-2xl" sizes="200px" />
         </div>
         <div className="flex flex-col gap-4">
@@ -229,9 +229,10 @@ function LinkButton({
   label: string;
 }) {
   return (
-    <Button variant="outline" size="sm" asChild>
+    <Button variant="outline" size="sm" asChild className="group/link press">
       <a href={href} target="_blank" rel="noopener noreferrer">
-        <Icon className="size-4" /> {label}
+        <Icon className="ease-out-quart group-hover/link:scale-115 size-4 transition-transform duration-300 group-hover/link:-translate-y-px group-hover/link:-rotate-6" />{" "}
+        {label}
       </a>
     </Button>
   );

@@ -2,7 +2,7 @@
  * MRSL design tokens.
  *
  * Light: "Lab Notebook"  - cool paper, deep navy actions (from the MRSL banner), sky-blue trace.
- * Dark:  "Night Lab"     - deep navy, soft blue actions, sky trace.
+ * Dark:  "Night Lab"     - calm slate-navy (low saturation for long reading), soft blue actions.
  *
  * Every colour below passes WCAG AA against the surface it is designed for.
  * Semantic names follow shadcn/ui so primitives work untouched.
@@ -80,31 +80,35 @@
   --sidebar-border: #dee3ee;
   --sidebar-ring: #12308f;
 
+  /* Lab mark: the banner's navy molecule and its sky-blue partner. */
+  --logo-ink: #12308f;
+  --logo-accent: #3d95ec;
+
   color-scheme: light;
 }
 
 .dark {
-  --background: #0a0f1e;
+  --background: #0b1120;
   --foreground: #e8ecf8;
 
-  --surface: #111834;
-  --surface-2: #182042;
+  --surface: #111a2c;
+  --surface-2: #18223a;
 
-  --card: #111834;
+  --card: #111a2c;
   --card-foreground: #e8ecf8;
-  --popover: #111834;
+  --popover: #131c30;
   --popover-foreground: #e8ecf8;
 
   --primary: #8dbbff;
   --primary-foreground: #061033;
 
-  --secondary: #182042;
+  --secondary: #18223a;
   --secondary-foreground: #e8ecf8;
 
-  --muted: #182042;
-  --muted-foreground: #9aa6c8;
+  --muted: #18223a;
+  --muted-foreground: #a2acc2;
 
-  --accent: #1a2a5c;
+  --accent: #1b2a4d;
   --accent-foreground: #c7d7ff;
 
   --copper: #e39a66;
@@ -142,14 +146,17 @@
   --chart-4: #c084fc;
   --chart-5: #4ade80;
 
-  --sidebar: #0d1328;
+  --sidebar: #0e1626;
   --sidebar-foreground: #e8ecf8;
   --sidebar-primary: #7aa7ff;
   --sidebar-primary-foreground: #061033;
-  --sidebar-accent: #182042;
+  --sidebar-accent: #18223a;
   --sidebar-accent-foreground: #e8ecf8;
   --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-ring: #7aa7ff;
+
+  --logo-ink: #dce7ff;
+  --logo-accent: #6cb8ff;
 
   color-scheme: dark;
 }

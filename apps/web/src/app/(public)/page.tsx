@@ -4,7 +4,7 @@ import { ArrowRight, ChevronRight } from "lucide-react";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
-import { MemberTile } from "@/components/cards/member-tile";
+import { LeaderCard } from "@/components/cards/leader-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
@@ -67,7 +67,7 @@ async function Hero() {
     ["Countries reached", countries],
   ];
   return (
-    <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white">
+    <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white dark:bg-[linear-gradient(135deg,#050b22,#0a1a4f_55%,#11367a)]">
       <LatticeCanvas />
       <Container className="relative grid items-end gap-12 py-20 sm:py-28 lg:grid-cols-[1.4fr_1fr] lg:py-32 2xl:py-40">
         <div className="flex max-w-3xl flex-col gap-6 2xl:max-w-4xl">
@@ -125,23 +125,26 @@ async function LeadershipSection() {
           action={<MoreLink href="/leadership">Leadership</MoreLink>}
         />
       </Reveal>
-      <RevealGroup className="grid gap-4 md:grid-cols-2" stagger={0.06}>
-        {directors.map((d) => (
-          <RevealItem key={d.id}>
-            <MemberTile
-              person={d}
-              meta={d.designation}
-              className="p-5 [&_span:first-of-type]:text-base"
-            />
-          </RevealItem>
+      <ol className="grid gap-4 md:grid-cols-2">
+        {directors.map((d, i) => (
+          <li key={d.id}>
+            <LeaderCard person={d} position={i + 1} size="lg" />
+          </li>
         ))}
-      </RevealGroup>
+      </ol>
       {board.length > 0 ? (
-        <Reveal>
-          <p className="text-muted-foreground text-sm">
-            Advisory Board: {board.map((b) => `${b.fullName} (${b.designation})`).join(" · ")}
-          </p>
-        </Reveal>
+        <div className="flex flex-col gap-3">
+          <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+            Advisory Board
+          </h3>
+          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+            {board.map((b, i) => (
+              <li key={b.id}>
+                <LeaderCard person={b} position={i + 1} size="sm" />
+              </li>
+            ))}
+          </ol>
+        </div>
       ) : null}
     </section>
   );
@@ -181,7 +184,21 @@ async function CommunitySection() {
   const byCountry = new Map<string, number>();
   for (const a of alumni)
     byCountry.set(a.country ?? "Elsewhere", (byCountry.get(a.country ?? "Elsewhere") ?? 0) + 1);
-  const top = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const top = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const supervisorNames: Record<string, string> = {
+    dmzh: "Dr. Md. Zahid Hasan",
+    mrz: "Md. Rasheduzzaman",
+  };
+  const perSupervisor = new Map<string, number>();
+  for (const s of students) {
+    const name = s.supervisorKey ? supervisorNames[s.supervisorKey] : undefined;
+    if (name) perSupervisor.set(name, (perSupervisor.get(name) ?? 0) + 1);
+  }
+  const bySupervisor = [...perSupervisor.entries()];
+  const recentAlumni = [...alumni]
+    .filter((a) => a.currentPosition || a.country)
+    .sort((a, b) => (b.graduationYear ?? 0) - (a.graduationYear ?? 0))
+    .slice(0, 3);
 
   return (
     <section className="flex flex-col gap-8">
@@ -193,17 +210,67 @@ async function CommunitySection() {
         />
       </Reveal>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Reveal className="bg-card flex flex-col gap-4 rounded-xl border p-6">
-          <h3 className="font-display text-xl font-semibold">Running students</h3>
-          <p className="text-muted-foreground text-sm">
-            {students.length} students across batches{" "}
-            {latestBatches.length ? latestBatches.map((b) => b).join(", ") : "—"} and earlier,
-            grouped by supervisor.
-          </p>
-          <MoreLink href="/people/students">See all students</MoreLink>
+        <Reveal className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-display text-xl font-semibold">Running students</h3>
+              <p className="text-muted-foreground text-sm">
+                Thesis teams grouped by supervisor, newest batches first.
+              </p>
+            </div>
+            <span className="font-display text-primary text-4xl font-semibold leading-none">
+              {students.length}
+            </span>
+          </div>
+          {bySupervisor.length ? (
+            <ul className="flex flex-col gap-2.5">
+              {bySupervisor.map(([name, n]) => (
+                <li key={name} className="flex flex-col gap-1">
+                  <span className="flex justify-between text-sm">
+                    <span className="font-medium">{name}</span>
+                    <span className="num text-muted-foreground">{n} students</span>
+                  </span>
+                  <span className="bg-surface-2 h-1.5 overflow-hidden rounded-full">
+                    <span
+                      className="bg-primary block h-full rounded-full"
+                      style={{ width: `${(n / Math.max(1, students.length)) * 100}%` }}
+                    />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {latestBatches.length ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground text-xs uppercase tracking-wider">
+                Batches
+              </span>
+              {latestBatches.map((b) => (
+                <span key={b} className="num rounded-full border px-2.5 py-0.5 text-xs font-medium">
+                  {b}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <div className="mt-auto">
+            <MoreLink href="/people/students">See all students</MoreLink>
+          </div>
         </Reveal>
-        <Reveal delay={0.08} className="bg-card flex flex-col gap-4 rounded-xl border p-6">
-          <h3 className="font-display text-xl font-semibold">Alumni abroad</h3>
+        <Reveal
+          delay={0.08}
+          className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-display text-xl font-semibold">Alumni abroad</h3>
+              <p className="text-muted-foreground text-sm">
+                Graduates continuing in {byCountry.size} countries, mostly in graduate programmes.
+              </p>
+            </div>
+            <span className="font-display text-primary text-4xl font-semibold leading-none">
+              {alumni.length}
+            </span>
+          </div>
           {top.length ? (
             <ul className="flex flex-wrap gap-2">
               {top.map(([c, n]) => (
@@ -216,7 +283,23 @@ async function CommunitySection() {
               ))}
             </ul>
           ) : null}
-          <MoreLink href="/people/alumni">Where alumni went</MoreLink>
+          {recentAlumni.length ? (
+            <ul className="flex flex-col divide-y text-sm">
+              {recentAlumni.map((a) => (
+                <li key={a.id} className="flex items-baseline justify-between gap-3 py-2">
+                  <Link href={`/people/${a.slug}`} className="truncate font-medium hover:underline">
+                    {a.fullName}
+                  </Link>
+                  <span className="text-muted-foreground truncate text-xs">
+                    {a.currentPosition ?? a.country}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="mt-auto">
+            <MoreLink href="/people/alumni">Where alumni went</MoreLink>
+          </div>
         </Reveal>
       </div>
     </section>
