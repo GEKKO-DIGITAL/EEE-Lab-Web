@@ -6,8 +6,30 @@ import { PersonPhoto } from "@/components/shared/person-photo";
 import { ProfileIcon, type ProfileKind } from "@/components/eee/profile-icon";
 import { cn } from "@/lib/utils";
 
+/**
+ * How a person is labelled and where "back" goes, the same on every page. Leadership (Advisory
+ * Board, Joint Directors) is labelled by its group, never by the record type.
+ */
+export function personRole(p: Pick<PersonPublic, "type" | "leadershipGroup">): {
+  label: string;
+  backHref: string;
+  backLabel: string;
+} {
+  if (p.leadershipGroup === "advisory")
+    return { label: "Advisory Board", backHref: "/leadership", backLabel: "Leadership" };
+  if (p.leadershipGroup === "joint-director")
+    return { label: "Joint Director", backHref: "/leadership", backLabel: "Leadership" };
+  if (p.type === "teacher")
+    return { label: "Supervisor", backHref: "/people/teachers", backLabel: "Supervisors" };
+  if (p.type === "staff") return { label: "Staff", backHref: "/people", backLabel: "People" };
+  if (p.type === "alumni")
+    return { label: "Alumni", backHref: "/people/alumni", backLabel: "Alumni" };
+  return { label: "Student", backHref: "/people/students", backLabel: "Students" };
+}
+
 export function personSubtitle(p: PersonPublic) {
-  if (p.type === "teacher") return p.designation ?? "Faculty";
+  if (p.leadershipGroup || p.type === "teacher" || p.type === "staff")
+    return p.designation ?? personRole(p).label;
   if (p.type === "alumni")
     return (
       [p.currentPosition, p.currentOrganization].filter(Boolean).join(" · ") ||

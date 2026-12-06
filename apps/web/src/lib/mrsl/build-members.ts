@@ -139,7 +139,14 @@ export const ADVISORY_SEATS: ReadonlyArray<{
   id: string;
   designation: string;
   /** Set once the holder is confirmed; a seat without a name stays hidden. */
-  holder?: { firstName: string; lastName: string; title?: string; photo?: string };
+  holder?: {
+    firstName: string;
+    lastName: string;
+    title?: string;
+    photo?: string;
+    headline?: string;
+    website?: string;
+  };
 }> = [
   {
     id: "mrsl-board-vc",
@@ -180,6 +187,8 @@ export const ADVISORY_SEATS: ReadonlyArray<{
       firstName: "Md. Razu",
       lastName: "Ahmed",
       photo: "/people/dean-fse.jpg",
+      headline: "Chairman, Dept. of Computer and Communication Engineering, IIUC",
+      website: "https://www.iiuc.ac.bd/web/fse",
     },
   },
   {
@@ -239,6 +248,8 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
         : {}),
       designation: seat.designation,
       photoPath: h?.photo ?? null,
+      headline: h?.headline ?? null,
+      links: h?.website ? { website: h.website } : {},
       leadershipGroup: "advisory",
       visibility: h ? "public" : "hidden",
       rank: i + 1,
