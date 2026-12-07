@@ -1,5 +1,5 @@
-import { PublicListSkeleton } from "@/components/shared/skeletons";
+import { PeopleSectionSkeleton } from "@/components/shared/skeletons";
 
 export default function Loading() {
-  return <PublicListSkeleton variant="people" />;
+  return <PeopleSectionSkeleton variant="alumni" />;
 }
