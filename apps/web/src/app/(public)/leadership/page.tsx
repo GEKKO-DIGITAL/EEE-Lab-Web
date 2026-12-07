@@ -62,7 +62,7 @@ export default async function LeadershipPage() {
       <section aria-labelledby="advisory" className="flex flex-col gap-6">
         <GroupHeader
           id="advisory"
-          eyebrow="A · Governance"
+          eyebrow="Governance"
           title="Advisory Board"
           note="The Honourable Vice-Chancellor chairs the board; the Pro-Vice-Chancellor, Treasurer, CRP Director, Dean of FSE and Chairman of the Department of EEE are members."
         />
@@ -77,7 +77,7 @@ export default async function LeadershipPage() {
       <section aria-labelledby="executive" className="flex flex-col gap-6">
         <GroupHeader
           id="executive"
-          eyebrow="B · Lab direction"
+          eyebrow="Lab direction"
           title="Executive Leadership"
           note="Two Joint Directors lead the lab: research planning, thesis supervision and day-to-day direction."
         />
@@ -95,7 +95,7 @@ export default async function LeadershipPage() {
         <section key={tier.key} aria-labelledby={tier.key} className="flex flex-col gap-6">
           <GroupHeader
             id={tier.key}
-            eyebrow={`${String.fromCharCode(67 + i)} · ${i === 0 ? "Coordination" : "Research team"}`}
+            eyebrow={i === 0 ? "Coordination" : "Research team"}
             title={tier.title}
             note={TIER_NOTE[tier.key]}
           />
