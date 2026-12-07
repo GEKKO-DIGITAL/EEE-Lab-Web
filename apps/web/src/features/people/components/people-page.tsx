@@ -17,10 +17,13 @@ import { PeopleDirectory } from "./people-directory";
 export async function PeoplePage({
   segment,
   view,
+  batch,
 }: {
   segment: PeopleSegment;
   /** `search` switches the lab's grouped view (students, alumni) to the searchable directory. */
   view?: string;
+  /** Students' grouped view: show one batch only. */
+  batch?: string;
 }) {
   const type = PEOPLE_SEGMENTS[segment];
   const grouped = (segment === "students" || segment === "alumni") && view !== "search";
@@ -56,7 +59,7 @@ export async function PeoplePage({
       </nav>
       {grouped ? (
         segment === "students" ? (
-          <LabStudents />
+          <LabStudents batch={batch} />
         ) : (
           <LabAlumni />
         )

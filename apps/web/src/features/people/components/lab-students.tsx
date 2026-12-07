@@ -26,11 +26,13 @@ function meta(p: PersonPublic) {
 }
 
 /** Running students, grouped under their supervisor: the way a lab actually describes its people. */
-export async function LabStudents() {
-  const [students, directors] = await Promise.all([
-    listLabStudents(),
-    listLeadership("joint-director"),
-  ]);
+export async function LabStudents({ batch }: { batch?: string }) {
+  const [all, directors] = await Promise.all([listLabStudents(), listLeadership("joint-director")]);
+  const batches = [...new Set(all.map((s) => s.batch).filter(Boolean) as string[])].sort(
+    (a, b) => Number(b) - Number(a),
+  );
+  const active = batch && batches.includes(batch) ? batch : null;
+  const students = active ? all.filter((s) => s.batch === active) : all;
   const groups = [
     ...Object.entries(SUPERVISORS).map(([key, s]) => ({
       key,
@@ -53,8 +55,33 @@ export async function LabStudents() {
 
   return (
     <div className="flex flex-col gap-12">
+      {batches.length > 1 ? (
+        <nav aria-label="Filter by batch" className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground mr-1 text-xs font-semibold uppercase tracking-wider">
+            Batch
+          </span>
+          {[null, ...batches].map((b) => (
+            <Link
+              key={b ?? "all"}
+              href={b ? `/people/students?batch=${b}` : "/people/students"}
+              scroll={false}
+              aria-current={active === b ? "page" : undefined}
+              className={
+                active === b
+                  ? "bg-primary text-primary-foreground num rounded-full px-3 py-1 text-sm font-medium"
+                  : "num hover:bg-accent rounded-full border px-3 py-1 text-sm font-medium transition-colors"
+              }
+            >
+              {b ?? "All"}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       <p className="text-muted-foreground text-sm">
-        {students.length} running students. Want to search by name or ID instead?{" "}
+        {active
+          ? `${students.length} students in batch ${active}.`
+          : `${students.length} running students.`}{" "}
+        Want to search by name or ID instead?{" "}
         <Link href="/people/students?view=search" className="text-primary font-medium underline">
           Open the searchable list
         </Link>
