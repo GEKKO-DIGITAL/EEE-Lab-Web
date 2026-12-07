@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
 import { listFeaturedPapers, listRecentPapers } from "@/features/papers/papers.repo";
+import { isPublicRouteDisabled } from "@eee/rbac";
+
 import { listEvents } from "@/features/events/events.repo";
 import { listAllAlumni, listLabStudents, listLeadership } from "@/features/people/people.repo";
 import { listResearchAreas } from "@/features/research/research.repo";
@@ -228,8 +230,12 @@ async function HighlightsSection() {
   );
 }
 
-/** Next public events (seminars, defences, workshops). Hidden when nothing is scheduled. */
+/**
+ * Next public events (seminars, defences, workshops). Hidden when nothing is scheduled, and while
+ * the events section is switched off in `@eee/rbac` (its pages would 404).
+ */
 async function UpcomingSection() {
+  if (isPublicRouteDisabled("/events")) return null;
   const { items } = await listEvents({ scope: "upcoming", limit: 3 });
   if (items.length === 0) return null;
   return (
