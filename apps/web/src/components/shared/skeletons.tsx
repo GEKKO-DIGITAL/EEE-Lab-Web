@@ -1,3 +1,4 @@
+import { Container } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -122,6 +123,217 @@ export function TableSkeleton({ rows = 8, cols = 5 }: { rows?: number; cols?: nu
           ))}
         </div>
       ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Whole-route skeletons: what `loading.tsx` files render so every page
+ * change shows the shape of the destination instantly.
+ * ------------------------------------------------------------------ */
+
+const PUBLIC_WRAP = "flex flex-col gap-8 py-10 sm:py-14";
+
+export function PublicListSkeleton({
+  variant = "cards",
+  filters = true,
+}: {
+  variant?: "cards" | "rows" | "people";
+  filters?: boolean;
+}) {
+  return (
+    <Container className={PUBLIC_WRAP}>
+      <PageHeaderSkeleton />
+      {filters ? <Skeleton className="h-10 w-full max-w-md" /> : null}
+      {variant === "people" ? (
+        <PeopleGridSkeleton count={12} />
+      ) : variant === "rows" ? (
+        <RowListSkeleton count={10} />
+      ) : (
+        <CardGridSkeleton count={6} />
+      )}
+    </Container>
+  );
+}
+
+function DetailBodySkeleton() {
+  return (
+    <>
+      <Skeleton className="h-4 w-24" />
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-3 w-32" />
+        <Skeleton className="h-10 w-11/12" />
+        <Skeleton className="h-5 w-2/3" />
+      </div>
+      <Skeleton className="aspect-[16/9] w-full rounded-2xl" />
+      <div className="flex flex-col gap-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className={cn("h-4", i % 3 === 2 ? "w-3/5" : "w-full")} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function PublicDetailSkeleton() {
+  return (
+    <Container size="md" className={PUBLIC_WRAP}>
+      <DetailBodySkeleton />
+    </Container>
+  );
+}
+
+export function PortalDetailSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+      <DetailBodySkeleton />
+    </div>
+  );
+}
+
+export function PublicFormSkeleton() {
+  return (
+    <Container size="md" className={PUBLIC_WRAP}>
+      <PageHeaderSkeleton />
+      <div className="bg-card flex flex-col gap-5 rounded-xl border p-6">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex flex-col gap-2">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className={cn("w-full", i === 3 ? "h-28" : "h-10")} />
+          </div>
+        ))}
+        <Skeleton className="h-10 w-32" />
+      </div>
+    </Container>
+  );
+}
+
+function PortalHeadSkeleton() {
+  return (
+    <div className="flex flex-col gap-2">
+      <Skeleton className="h-7 w-56" />
+      <Skeleton className="h-4 w-80 max-w-full" />
+    </div>
+  );
+}
+
+export function PortalListSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <PortalHeadSkeleton />
+      <Skeleton className="h-9 w-full max-w-md" />
+      <CardGridSkeleton count={6} />
+    </div>
+  );
+}
+
+export function PortalTablePageSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <PortalHeadSkeleton />
+      <Skeleton className="h-9 w-full max-w-md" />
+      <TableSkeleton rows={10} cols={4} />
+    </div>
+  );
+}
+
+export function PortalFormPageSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <PortalHeadSkeleton />
+      {Array.from({ length: 2 }, (_, s) => (
+        <div key={s} className="bg-card flex flex-col gap-5 rounded-xl border p-6">
+          <Skeleton className="h-4 w-28" />
+          {Array.from({ length: s === 0 ? 3 : 2 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-2">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className={cn("w-full", s === 0 && i === 2 ? "h-28" : "h-10")} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SectionHeaderSkeleton() {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Skeleton className="h-3 w-20" />
+      <Skeleton className="h-8 w-80 max-w-full" />
+      <Skeleton className="h-4 w-[28rem] max-w-full" />
+    </div>
+  );
+}
+
+/** A light bar for the dark hero band, with a slow sweep instead of the default pulse. */
+function HeroBar({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "hero-skeleton relative overflow-hidden rounded-md bg-white/10 motion-reduce:after:hidden",
+        className,
+      )}
+    />
+  );
+}
+
+/**
+ * The home page while it streams in: the same blue hero band (so nothing jumps when the intro
+ * hands over or the real hero replaces it), then the first sections as cards. Every block keeps
+ * the size of what replaces it.
+ */
+export function HomeSkeleton() {
+  return (
+    <div role="status" aria-label="Loading the home page">
+      <section
+        data-hero
+        className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] dark:bg-[linear-gradient(135deg,#050b22,#0a1a4f_55%,#11367a)]"
+      >
+        <Container className="relative grid items-end gap-12 py-20 sm:py-28 lg:grid-cols-[1.4fr_1fr] lg:py-32 2xl:py-40">
+          <div className="flex max-w-3xl flex-col gap-6 2xl:max-w-4xl">
+            <HeroBar className="h-3.5 w-56" />
+            <div className="flex flex-col gap-3">
+              <HeroBar className="h-10 w-full sm:h-12 lg:h-14" />
+              <HeroBar className="h-10 w-2/3 sm:h-12 lg:h-14" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <HeroBar className="h-5 w-11/12" />
+              <HeroBar className="h-5 w-3/4" />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <HeroBar className="h-11 w-44 rounded-md" />
+              <HeroBar className="h-11 w-36 rounded-md" />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-px self-end overflow-hidden rounded-xl border border-white/20 bg-white/20">
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="flex flex-col gap-3 bg-[#0a1f6b]/70 p-4 sm:p-5">
+                <HeroBar className="h-8 w-12 sm:h-9" />
+                <HeroBar className="h-2.5 w-16" />
+              </div>
+            ))}
+          </div>
+        </Container>
+      </section>
+      <Container className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-20 2xl:gap-28 2xl:py-24">
+        <div className="flex flex-col gap-8">
+          <SectionHeaderSkeleton />
+          <div className="flex flex-col items-center gap-4">
+            <Skeleton className="h-44 w-full max-w-3xl rounded-xl" />
+            <div className="grid w-full gap-4 md:grid-cols-2">
+              <Skeleton className="h-36 rounded-xl" />
+              <Skeleton className="h-36 rounded-xl" />
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-col gap-8">
+          <SectionHeaderSkeleton />
+          <CardGridSkeleton count={3} cols="sm:grid-cols-2 lg:grid-cols-3" />
+        </div>
+      </Container>
+      <span className="sr-only">Loading…</span>
     </div>
   );
 }

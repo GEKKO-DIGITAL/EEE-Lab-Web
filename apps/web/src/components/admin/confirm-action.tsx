@@ -19,9 +19,14 @@ import {
 import type { ActionResult } from "@/lib/errors/action-result";
 import type { VariantProps } from "class-variance-authority";
 
-type Props = {
-  /** Runs the server action; return the ActionResult so errors surface as toasts. */
-  action: () => Promise<ActionResult<unknown>>;
+type Props<I> = {
+  /**
+   * Runs the server action; return the ActionResult so errors surface as toasts.
+   * From a Server Component pass the action itself plus `input` (functions made inline
+   * cannot cross to the client); from a Client Component a closure also works.
+   */
+  action: (input: I) => Promise<ActionResult<unknown>>;
+  input?: I;
   title: string;
   description?: string;
   confirmLabel?: string;
@@ -38,8 +43,9 @@ type Props = {
 };
 
 /** Button that runs a server action, optionally behind a confirm dialog. */
-export function ConfirmAction({
+export function ConfirmAction<I = void>({
   action,
+  input,
   title,
   description,
   confirmLabel = "Confirm",
@@ -51,7 +57,7 @@ export function ConfirmAction({
   className,
   disabled,
   children,
-}: Props) {
+}: Props<I>) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -59,7 +65,7 @@ export function ConfirmAction({
 
   function run() {
     start(async () => {
-      const res = await action();
+      const res = await action(input as I);
       if (res.ok) {
         if (successMessage) toast.success(successMessage);
         for (const key of invalidate ?? []) void qc.invalidateQueries({ queryKey: key });

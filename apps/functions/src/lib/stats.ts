@@ -20,7 +20,16 @@ export async function computeStats(): Promise<PublicStats> {
     count(fs.collection(COLLECTIONS.projects).where("status", "==", "published")),
     count(fs.collection(COLLECTIONS.researchAreas).where("active", "==", true)),
   ]);
-  return { students, alumni, teachers, papers, events, projects, researchAreas, updatedAt: nowIso() };
+  return {
+    students,
+    alumni,
+    teachers,
+    papers,
+    events,
+    projects,
+    researchAreas,
+    updatedAt: nowIso(),
+  };
 }
 
 export async function readStats(): Promise<PublicStats | null> {
@@ -37,7 +46,10 @@ export async function writeStats(stats: PublicStats) {
  * so a retry can double-apply; the hourly `computeStats` pass corrects drift.
  */
 export async function bumpStat(key: StatKey, delta: 1 | -1) {
-  await statsRef().set({ [key]: FieldValue.increment(delta), updatedAt: nowIso() }, { merge: true });
+  await statsRef().set(
+    { [key]: FieldValue.increment(delta), updatedAt: nowIso() },
+    { merge: true },
+  );
 }
 
 /** Maps a before/after pair to a +1/-1/0 change for one headline number. */

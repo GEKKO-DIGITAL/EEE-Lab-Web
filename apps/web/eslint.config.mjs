@@ -8,7 +8,13 @@ const config = [
   ...nextBase,
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
-    ignores: ["next-env.d.ts", ".next/**", "playwright-report/**", "test-results/**"],
+    ignores: [
+      "next-env.d.ts",
+      ".next/**",
+      ".next-e2e/**",
+      "playwright-report/**",
+      "test-results/**",
+    ],
   },
   {
     files: ["src/**/*.{ts,tsx}"],

@@ -40,7 +40,8 @@ export const USER_MESSAGES: Record<ErrorCode, { title: string; description: stri
   },
   "invite-invalid": {
     title: "This invitation can't be used",
-    description: "It may have expired, been used already, or been withdrawn. Ask the person who invited you for a new link.",
+    description:
+      "It may have expired, been used already, or been withdrawn. Ask the person who invited you for a new link.",
   },
   "invite-email-mismatch": {
     title: "That's a different email",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
@@ -11,6 +11,7 @@ import { z } from "zod";
 import { newsAudience, newsKind, type News } from "@eee/schemas";
 
 import { FormSection } from "@/components/shared/form-section";
+import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -59,15 +60,22 @@ const AUDIENCE_LABEL: Record<Values["audience"], string> = {
 
 export function NewsForm({
   news,
+  initialCoverUrl,
   canPublish,
   backHref,
 }: {
   news: News | null;
+  initialCoverUrl?: string | null;
   canPublish: boolean;
   backHref: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [cover, setCover] = useState<CoverMediaValue>({
+    mediaId: undefined,
+    previewUrl: initialCoverUrl ?? null,
+  });
+  const [coverError, setCoverError] = useState<string | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -82,11 +90,16 @@ export function NewsForm({
 
   function submit(status: "draft" | "published") {
     return form.handleSubmit((v) => {
+      setCoverError(null);
       start(async () => {
         const res = await saveNewsAction({
           id: news?.id ?? null,
           status,
-          data: { ...v, pinned: canPublish ? v.pinned : (news?.pinned ?? false) },
+          data: {
+            ...v,
+            pinned: canPublish ? v.pinned : (news?.pinned ?? false),
+            coverMediaId: cover.mediaId,
+          },
         });
         if (res.ok) {
           toast.success(status === "published" ? "Published" : "Draft saved");
@@ -94,6 +107,7 @@ export function NewsForm({
           router.refresh();
         } else {
           applyFieldErrors(form, res.error.fieldErrors);
+          if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
           toast.error(res.error.title, { description: res.error.description });
         }
       });
@@ -146,6 +160,17 @@ export function NewsForm({
                 <FormMessage />
               </FormItem>
             )}
+          />
+          <ImageUploadField
+            kind="news-cover"
+            value={cover}
+            onChange={(next) => {
+              setCoverError(null);
+              setCover(next);
+            }}
+            error={coverError}
+            disabled={pending}
+            alt="Article cover preview"
           />
         </FormSection>
         <FormSection title="Publishing">

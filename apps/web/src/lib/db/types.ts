@@ -4,7 +4,8 @@
  * OR across fields, full-text) is intentionally absent, so code written
  * against the memory store never silently degrades in production.
  */
-export type WhereOp = "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not-in" | "array-contains" | "array-contains-any";
+export type WhereOp =
+  "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not-in" | "array-contains" | "array-contains-any";
 
 export type Where = readonly [field: string, op: WhereOp, value: unknown];
 export type OrderBy = readonly [field: string, direction?: "asc" | "desc"];
@@ -43,7 +44,11 @@ export interface Collection<T extends WithId> {
 }
 
 export interface Batch {
-  set<T extends WithId>(col: Collection<T>, id: string, data: Omit<T, "id"> & Partial<WithId>): Batch;
+  set<T extends WithId>(
+    col: Collection<T>,
+    id: string,
+    data: Omit<T, "id"> & Partial<WithId>,
+  ): Batch;
   update<T extends WithId>(col: Collection<T>, id: string, data: UpdateData<T>): Batch;
   delete<T extends WithId>(col: Collection<T>, id: string): Batch;
   commit(): Promise<void>;
@@ -61,7 +66,11 @@ export interface Db {
 
 export interface Tx {
   get<T extends WithId>(col: Collection<T>, id: string): Promise<T | null>;
-  set<T extends WithId>(col: Collection<T>, id: string, data: Omit<T, "id"> & Partial<WithId>): void;
+  set<T extends WithId>(
+    col: Collection<T>,
+    id: string,
+    data: Omit<T, "id"> & Partial<WithId>,
+  ): void;
   update<T extends WithId>(col: Collection<T>, id: string, data: UpdateData<T>): void;
   delete<T extends WithId>(col: Collection<T>, id: string): void;
 }
@@ -69,7 +78,10 @@ export interface Tx {
 export const inc = (by = 1): IncrementOp => ({ __op: "increment", by });
 export const deleteField = (): DeleteFieldOp => ({ __op: "delete" });
 export const arrayUnion = (...values: unknown[]): ArrayUnionOp => ({ __op: "arrayUnion", values });
-export const arrayRemove = (...values: unknown[]): ArrayRemoveOp => ({ __op: "arrayRemove", values });
+export const arrayRemove = (...values: unknown[]): ArrayRemoveOp => ({
+  __op: "arrayRemove",
+  values,
+});
 
 export function isFieldOp(v: unknown): v is FieldOp {
   return typeof v === "object" && v !== null && "__op" in v;

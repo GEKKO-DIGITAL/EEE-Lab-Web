@@ -4,7 +4,9 @@ import type { Person, PersonAdminInput } from "@eee/schemas";
 import { newId, slugWithSuffix } from "@/lib/ids";
 
 /** Fields derived from names and ids. Re-run whenever names change. */
-export function derivePersonFields(p: Pick<Person, "firstName" | "lastName" | "studentId"> & { publicEmail?: string | null }) {
+export function derivePersonFields(
+  p: Pick<Person, "firstName" | "lastName" | "studentId"> & { publicEmail?: string | null },
+) {
   const fullName = `${p.firstName} ${p.lastName}`.replace(/\s+/g, " ").trim();
   const firstNameLower = normalize(p.firstName);
   const lastNameLower = normalize(p.lastName);
@@ -29,7 +31,13 @@ const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null
 /** Build a complete Person document from an admin input payload. */
 export function buildPersonDoc(
   input: PersonAdminInput,
-  ctx: { now: string; by: string | null; researchAreaNames: string[]; id?: string; existing?: Person },
+  ctx: {
+    now: string;
+    by: string | null;
+    researchAreaNames: string[];
+    id?: string;
+    existing?: Person;
+  },
 ): Person {
   const id = ctx.id ?? ctx.existing?.id ?? newId();
   const studentId = blank(input.studentId);
@@ -62,13 +70,25 @@ export function buildPersonDoc(
     interests: input.interests,
     headline: blank(input.headline),
     bio: blank(input.bio),
+    message: blank(input.message),
     photoPath: ctx.existing?.photoPath ?? null,
-    links: ctx.existing?.links ?? {},
+    links: input.links
+      ? (Object.fromEntries(
+          Object.entries(input.links).filter(([, v]) => typeof v === "string" && v.trim()),
+        ) as Person["links"])
+      : (ctx.existing?.links ?? {}),
     publicEmail: blank(input.publicEmail),
     paperCount: ctx.existing?.paperCount ?? 0,
     projectCount: ctx.existing?.projectCount ?? 0,
     visibility: input.visibility,
     userUid: ctx.existing?.userUid ?? null,
     rank: input.rank,
+    leadershipGroup: input.leadershipGroup ?? null,
+    labRole: input.labRole ?? null,
+    staffId: blank(input.staffId),
+    supervisorKey: ctx.existing?.supervisorKey ?? null,
+    thesisTeam: ctx.existing?.thesisTeam ?? null,
+    country: ctx.existing?.country ?? null,
+    claimEmails: ctx.existing?.claimEmails ?? [],
   };
 }

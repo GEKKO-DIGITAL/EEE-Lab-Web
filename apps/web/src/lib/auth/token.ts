@@ -19,6 +19,8 @@ export type SessionClaims = {
   sv: number;
   /** Unix seconds when claims were last re-read from the database. */
   rv: number;
+  /** Optional JWT expiry (Unix seconds), populated by `verifySession`. */
+  exp?: number;
 };
 
 const ISSUER = "eee-platform";
@@ -31,7 +33,11 @@ function key(secret: string) {
   return new TextEncoder().encode(secret);
 }
 
-export async function signSession(claims: SessionClaims, secret: string, maxAgeSeconds: number): Promise<string> {
+export async function signSession(
+  claims: SessionClaims,
+  secret: string,
+  maxAgeSeconds: number,
+): Promise<string> {
   const payload: JWTPayload & Omit<SessionClaims, "uid"> = {
     email: claims.email,
     name: claims.name,
@@ -54,7 +60,11 @@ export async function signSession(claims: SessionClaims, secret: string, maxAgeS
 
 export async function verifySession(token: string, secret: string): Promise<SessionClaims | null> {
   try {
-    const { payload } = await jwtVerify(token, key(secret), { issuer: ISSUER, audience: AUDIENCE, algorithms: ["HS256"] });
+    const { payload } = await jwtVerify(token, key(secret), {
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      algorithms: ["HS256"],
+    });
     const role = payload.role;
     if (!payload.sub || !isRole(role)) return null;
     return {
@@ -67,12 +77,16 @@ export async function verifySession(token: string, secret: string): Promise<Sess
       personId: (payload.personId as string | null) ?? null,
       sv: Number(payload.sv ?? 0),
       rv: Number(payload.rv ?? 0),
+      exp: typeof payload.exp === "number" ? payload.exp : undefined,
     };
   } catch {
     return null;
   }
 }
 
-export function needsRevalidation(claims: SessionClaims, nowSeconds = Math.floor(Date.now() / 1000)) {
+export function needsRevalidation(
+  claims: SessionClaims,
+  nowSeconds = Math.floor(Date.now() / 1000),
+) {
   return nowSeconds - claims.rv > REVALIDATE_AFTER_SECONDS;
 }

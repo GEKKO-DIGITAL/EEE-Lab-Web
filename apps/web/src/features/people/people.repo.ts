@@ -3,6 +3,9 @@ import "server-only";
 import { queryTokens } from "@eee/search";
 import {
   COLLECTIONS,
+  labRole,
+  type LabRole,
+  type LeadershipGroup,
   type Page,
   type Person,
   type PersonMember,
@@ -55,11 +58,19 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     interests: p.interests,
     headline: p.headline,
     bio: p.bio,
+    message: p.message ?? null,
     links: p.links,
     publicEmail: p.publicEmail,
     paperCount: p.paperCount,
     projectCount: p.projectCount,
     rank: p.rank,
+    leadershipGroup: p.leadershipGroup,
+    labRole: p.labRole ?? null,
+    staffId: p.staffId ?? null,
+    photoPath: p.photoPath,
+    supervisorKey: p.supervisorKey,
+    thesisTeam: p.thesisTeam,
+    country: p.country,
   };
 }
 
@@ -115,6 +126,72 @@ export async function listPeople(params: PeopleListParams): Promise<Page<PersonP
   return { ...page, items: await Promise.all(page.items.map(toPublic)) };
 }
 
+/** Every public student of the lab, newest batch first, for the supervisor-grouped view. */
+export async function listLabStudents(limit = 300): Promise<PersonPublic[]> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [
+      ["type", "==", "student"],
+      ["visibility", "==", "public"],
+    ],
+    orderBy: [["sortName", "asc"]],
+    limit,
+  });
+  return Promise.all(rows.map(toPublic));
+}
+
+/** Every public alumnus, for the by-country outcomes view. */
+export async function listAllAlumni(limit = 500): Promise<PersonPublic[]> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [
+      ["type", "==", "alumni"],
+      ["visibility", "==", "public"],
+    ],
+    orderBy: [["sortName", "asc"]],
+    limit,
+  });
+  return Promise.all(rows.map(toPublic));
+}
+
+/** Public Leadership page: everyone in a group, in display order. */
+export async function listLeadership(group: LeadershipGroup): Promise<PersonPublic[]> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [
+      ["leadershipGroup", "==", group],
+      ["visibility", "==", "public"],
+    ],
+    orderBy: [["rank", "asc"]],
+    limit: 50,
+  });
+  return Promise.all(rows.map(toPublic));
+}
+
+/**
+ * Public holders of MRSL coordination and personnel positions, grouped by position. Each list
+ * is ordered by display rank, then name. Equality-only filters, so no composite index.
+ */
+export async function listLabRoleHolders(): Promise<Map<LabRole, PersonPublic[]>> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [
+      ["labRole", "in", [...labRole.options]],
+      ["visibility", "==", "public"],
+    ],
+    limit: 300,
+  });
+  rows.sort((a, b) => a.rank - b.rank || a.sortName.localeCompare(b.sortName));
+  const out = new Map<LabRole, PersonPublic[]>();
+  for (const p of rows) {
+    if (!p.labRole) continue;
+    const list = out.get(p.labRole) ?? [];
+    list.push(await toPublic(p));
+    out.set(p.labRole, list);
+  }
+  return out;
+}
+
 export async function getPersonBySlug(slug: string): Promise<Person | null> {
   const col = await peopleCol();
   const rows = await col.query({ where: [["slug", "==", slug]], limit: 1 });
@@ -140,6 +217,17 @@ export async function getPersonByStudentId(studentIdNorm: string): Promise<Perso
   const col = await peopleCol();
   const rows = await col.query({ where: [["studentIdNorm", "==", studentIdNorm]], limit: 1 });
   return rows[0] ?? null;
+}
+
+/** Unclaimed profile that lists this (verified, lower-cased) email as allowed to claim it. */
+export async function getPersonByClaimEmail(email: string): Promise<Person | null> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [["claimEmails", "array-contains", email.trim().toLowerCase()]],
+    limit: 2,
+  });
+  const free = rows.filter((r) => !r.userUid);
+  return free.length === 1 ? free[0]! : null;
 }
 
 export async function getPrivateContact(personId: string): Promise<PersonPrivateContact | null> {

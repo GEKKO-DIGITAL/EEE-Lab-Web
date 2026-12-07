@@ -12,6 +12,7 @@ import {
 } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { emitDirectNotification } from "@/features/notifications/emit";
 import {
   applyToOpportunity,
   getOpportunity,
@@ -55,6 +56,19 @@ export async function applyToOpportunityAction(opportunityId: string, input: unk
       targetLabel: opp.title,
       ...(await requestMeta()),
     });
+    if (opp.postedByUid) {
+      await emitDirectNotification({
+        recipientUid: opp.postedByUid,
+        excludeUid: user.uid,
+        type: "opportunity.application_received",
+        category: "opportunity",
+        title: "New opportunity application",
+        body: `${user.displayName} applied to "${opp.title}".`,
+        href: `/portal/opportunities/${opp.id}`,
+        actorName: user.displayName,
+        dedupeKey: `opportunity:apply:${opp.id}:${user.uid}`,
+      });
+    }
     revalidatePath(`/portal/opportunities/${opp.id}`);
     revalidatePath("/portal/opportunities");
   });

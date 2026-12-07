@@ -4,22 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 
-import { atLeast, can, type Role } from "@eee/rbac";
+import type { Role } from "@eee/rbac";
 
 import { Icon } from "@/components/icons";
 import { Logo } from "@/components/eee/logo";
-import { PORTAL_NAV, type PortalNavGroup, type PortalNavItem } from "@/config/nav";
+import { visibleNav, type PortalNavItem } from "@/config/nav";
 import { cn } from "@/lib/utils";
 
+export { visibleNav };
 export type PortalBadges = Partial<Record<NonNullable<PortalNavItem["badgeKey"]>, number>>;
-
-/** Filters PORTAL_NAV for a role: hides groups below minRole and items without permission. */
-export function visibleNav(role: Role): PortalNavGroup[] {
-  return PORTAL_NAV.map((g) => ({
-    ...g,
-    items: g.items.filter((i) => (i.permission ? can(role, i.permission) : true)),
-  })).filter((g) => g.items.length > 0 && (g.minRole ? atLeast(role, g.minRole) : true));
-}
 
 export function PortalSidebar({
   role,
@@ -41,7 +34,7 @@ export function PortalSidebar({
       className={cn("flex h-full flex-col gap-6 overflow-y-auto px-3 py-4", className)}
     >
       <div className="px-2">
-        <Logo />
+        <Logo withCrest />
       </div>
       {groups.map((g) => (
         <div key={g.heading} className="flex flex-col gap-1">

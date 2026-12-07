@@ -25,3 +25,10 @@ Ours lives in `components/astryx` (copy-in, owned by us). Principle: **professio
 - Pointer effects update CSS variables on the element (see `Spotlight`); never `setState` on pointermove.
 - Client islands stay small: wrap server-rendered children with a tiny client animator, do not turn a data section into a client component for animation.
 - New effect? Add it to `components/astryx`, export from `index.ts`, document it here, and check it with Lighthouse (no CLS, TBT near 0).
+
+## Navigation feedback (every route change must feel like a page change)
+
+- Every route segment that fetches data has a `loading.tsx` that renders a **content-shaped** skeleton from `components/shared/skeletons` (`PublicListSkeleton`, `PublicDetailSkeleton`, `PublicFormSkeleton`, `PortalListSkeleton`, `PortalTablePageSkeleton`, `PortalFormPageSkeleton`, `PortalDetailSkeleton`). Dynamic detail and `new` routes get their own. Do not ship a segment without one.
+- `RouteProgress` (top trace, mounted in `AppProviders`) starts on any in-app link click and ends when the new page renders. Do not add a second loader.
+- `template.tsx` in `(public)`, `portal` and `(auth)` wraps pages in `PageTransition` (short fade and rise on client navigation only; never on first load). Keep it to opacity and a few pixels of translate; no layout-affecting animation.
+- Cursor lists (`PagedList`, `AdminTable`) show skeleton items under the list while the next page loads, never only a spinner.

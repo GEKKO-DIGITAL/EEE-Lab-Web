@@ -25,13 +25,30 @@ for (const file of process.argv.slice(2)) {
   groups.set(ws, list);
 }
 
+const npmExec = process.env.npm_execpath;
+const useNodePnpm = Boolean(npmExec && /\.[cm]?js$/i.test(npmExec));
+
 let failed = false;
 for (const [ws, files] of groups) {
-  const result = spawnSync("pnpm", ["exec", "eslint", "--fix", "--no-warn-ignored", ...files], {
-    cwd: path.join(root, ws),
-    stdio: "inherit",
-    shell: process.platform === "win32",
-  });
+  const wsDir = path.join(root, ws);
+  const eslintArgs = ["exec", "eslint", "--fix", "--no-warn-ignored", ...files];
+  let result;
+  if (useNodePnpm) {
+    result = spawnSync(process.execPath, [npmExec, ...eslintArgs], {
+      cwd: wsDir,
+      stdio: "inherit",
+    });
+  } else if (process.platform === "win32") {
+    // Quote paths for cmd.exe so Next.js route groups like `(public)` and `[id]` stay literal.
+    const quoted = files.map((f) => `"${f.replace(/"/g, '\\"')}"`);
+    result = spawnSync("pnpm", ["exec", "eslint", "--fix", "--no-warn-ignored", ...quoted], {
+      cwd: wsDir,
+      stdio: "inherit",
+      shell: true,
+    });
+  } else {
+    result = spawnSync("pnpm", eslintArgs, { cwd: wsDir, stdio: "inherit" });
+  }
   if (result.status !== 0) failed = true;
 }
 process.exit(failed ? 1 : 0);

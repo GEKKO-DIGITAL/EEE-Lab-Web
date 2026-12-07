@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Github, Globe, GraduationCap, Linkedin, Mail } from "lucide-react";
+import { ArrowLeft, Mail } from "lucide-react";
 
-import { isMember } from "@eee/rbac";
+import { isMember, isPublicRouteDisabled } from "@eee/rbac";
 
 import { AchievementItem } from "@/components/cards/achievement-item";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ProjectCard } from "@/components/cards/project-card";
-import { personSubtitle } from "@/components/cards/person-card";
-import { ProfileIcon, profileKindOf } from "@/components/eee/profile-icon";
+import { personRole, personSubtitle } from "@/components/cards/person-card";
+import { PersonPhoto } from "@/components/shared/person-photo";
+import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,10 @@ import { listProjects } from "@/features/projects/projects.repo";
 import { getViewer } from "@/lib/auth/session";
 
 export const revalidate = 600;
+
+// Sections that are switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
+const showProjects = !isPublicRouteDisabled("/projects");
+const showAchievements = !isPublicRouteDisabled("/achievements");
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -48,36 +53,24 @@ export default async function PersonPage({ params }: Props) {
     ),
     listAchievementsForPerson(person.id),
   ]);
-  const back =
-    person.type === "teacher"
-      ? "/people/teachers"
-      : person.type === "alumni"
-        ? "/people/alumni"
-        : "/people/students";
+  const role = personRole(person);
 
   return (
     <Container className="flex flex-col gap-12 py-10 sm:py-14">
       <Link
-        href={back}
+        href={role.backHref}
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
       >
-        <ArrowLeft className="size-4" />{" "}
-        {person.type === "teacher" ? "Faculty" : person.type === "alumni" ? "Alumni" : "Students"}
+        <ArrowLeft className="size-4" /> {role.backLabel}
       </Link>
 
       <header className="grid gap-8 md:grid-cols-[200px_1fr] md:gap-12">
-        <div className="bg-surface-2 relative aspect-square w-40 overflow-hidden rounded-2xl border md:w-full">
-          <ProfileIcon kind={profileKindOf(person.type)} fill rounded="rounded-2xl" />
+        <div className="bg-surface-2 relative aspect-[4/5] w-40 overflow-hidden rounded-2xl border md:w-full">
+          <PersonPhoto person={person} fill rounded="rounded-2xl" sizes="200px" />
         </div>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <span className="eyebrow">
-              {person.type === "teacher"
-                ? "Faculty"
-                : person.type === "alumni"
-                  ? "Alumni"
-                  : "Student"}
-            </span>
+            <span className="eyebrow">{role.label}</span>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{person.fullName}</h1>
             <p className="text-muted-foreground text-lg">{personSubtitle(person)}</p>
           </div>
@@ -119,24 +112,28 @@ export default async function PersonPage({ params }: Props) {
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            {person.links.website ? (
-              <LinkButton href={person.links.website} icon={Globe} label="Website" />
-            ) : null}
-            {person.links.scholar ? (
-              <LinkButton href={person.links.scholar} icon={GraduationCap} label="Scholar" />
-            ) : null}
-            {person.links.linkedin ? (
-              <LinkButton href={person.links.linkedin} icon={Linkedin} label="LinkedIn" />
-            ) : null}
-            {person.links.github ? (
-              <LinkButton href={person.links.github} icon={Github} label="GitHub" />
-            ) : null}
+            {PROFILE_LINKS.map(({ key, label, Icon }) =>
+              person.links[key] ? (
+                <LinkButton key={key} href={person.links[key]!} icon={Icon} label={label} />
+              ) : null,
+            )}
             {person.publicEmail ? (
-              <LinkButton href={`mailto:${person.publicEmail}`} icon={Mail} label="Email" />
+              <LinkButton href={`mailto:${person.publicEmail}`} icon={MailIcon} label="Email" />
             ) : null}
           </div>
         </div>
       </header>
+
+      {person.message?.trim() ? (
+        <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
+          <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
+            Message
+          </h2>
+          <blockquote className="border-primary/40 max-w-3xl text-pretty border-l-2 pl-4 text-[15px] italic leading-relaxed">
+            {person.message}
+          </blockquote>
+        </section>
+      ) : null}
 
       {person.bio ? (
         <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
@@ -174,15 +171,26 @@ export default async function PersonPage({ params }: Props) {
               </Link>
             }
           />
-          <div className="bg-card rounded-xl border px-4">
-            {papers.map((p) => (
-              <PaperRow key={p.id} paper={p} />
+          <div className="flex flex-col gap-6">
+            {[...new Set(papers.map((p) => p.year))].map((year) => (
+              <div key={year} className="grid gap-3 md:grid-cols-[80px_1fr] md:gap-6">
+                <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
+                  {year}
+                </h3>
+                <div className="bg-card rounded-xl border px-4">
+                  {papers
+                    .filter((p) => p.year === year)
+                    .map((p) => (
+                      <PaperRow key={p.id} paper={p} />
+                    ))}
+                </div>
+              </div>
             ))}
           </div>
         </section>
       ) : null}
 
-      {projects.items.length > 0 ? (
+      {showProjects && projects.items.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader
             eyebrow="Student work"
@@ -196,7 +204,7 @@ export default async function PersonPage({ params }: Props) {
         </section>
       ) : null}
 
-      {achievements.length > 0 ? (
+      {showAchievements && achievements.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader eyebrow="Recognition" title="Achievements" />
           <ul className="bg-card rounded-xl border px-5">
@@ -209,6 +217,8 @@ export default async function PersonPage({ params }: Props) {
     </Container>
   );
 }
+
+const MailIcon = (p: { className?: string }) => <Mail className={p.className} aria-hidden="true" />;
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -225,13 +235,14 @@ function LinkButton({
   label,
 }: {
   href: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: (p: { className?: string }) => React.ReactNode;
   label: string;
 }) {
   return (
-    <Button variant="outline" size="sm" asChild>
+    <Button variant="outline" size="sm" asChild className="group/link press">
       <a href={href} target="_blank" rel="noopener noreferrer">
-        <Icon className="size-4" /> {label}
+        <Icon className="ease-out-quart group-hover/link:scale-115 size-4 transition-transform duration-300 group-hover/link:-translate-y-px group-hover/link:-rotate-6" />{" "}
+        {label}
       </a>
     </Button>
   );

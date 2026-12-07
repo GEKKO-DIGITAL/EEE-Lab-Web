@@ -43,14 +43,34 @@ export async function getAlbumBySlug(slug: string): Promise<GalleryAlbum | null>
   return rows[0] ?? null;
 }
 
-export async function listPhotos(albumId: string, limit = 200): Promise<GalleryPhotoPublic[]> {
+async function fetchRawPhotos(albumId: string, limit: number): Promise<GalleryPhoto[]> {
   const c = await col();
-  const rows = await c
-    .sub<GalleryPhoto>(albumId, "photos")
-    .query({ orderBy: [["order", "asc"]], limit });
+  return c.sub<GalleryPhoto>(albumId, "photos").query({ orderBy: [["order", "asc"]], limit });
+}
+
+async function resolvePhotoUrls(rows: GalleryPhoto[]): Promise<GalleryPhotoPublic[]> {
   return Promise.all(
     rows.map(async ({ path, ...rest }) => ({ ...rest, url: (await resolveUrl(path)) ?? "" })),
   );
+}
+
+export async function listPhotos(albumId: string, limit = 200): Promise<GalleryPhotoPublic[]> {
+  return resolvePhotoUrls(await fetchRawPhotos(albumId, limit));
+}
+
+/**
+ * List album photos alongside the id of whichever photo matches `coverPath`.
+ * Comparing raw paths on the server avoids false negatives when V4 signed URLs
+ * are generated with slightly different timestamps.
+ */
+export async function listPhotosForEditor(
+  albumId: string,
+  coverPath: string | null,
+  limit = 200,
+): Promise<{ photos: GalleryPhotoPublic[]; coverPhotoId: string | null }> {
+  const rows = await fetchRawPhotos(albumId, limit);
+  const coverPhotoId = coverPath ? (rows.find((r) => r.path === coverPath)?.id ?? null) : null;
+  return { photos: await resolvePhotoUrls(rows), coverPhotoId };
 }
 
 export async function saveAlbum(a: GalleryAlbum) {

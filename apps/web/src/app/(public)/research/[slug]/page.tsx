@@ -1,3 +1,5 @@
+import { isPublicRouteDisabled } from "@eee/rbac";
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,7 +14,13 @@ import { Container, SectionHeader } from "@/components/shared/page-header";
 import { listPapers } from "@/features/papers/papers.repo";
 import { getPersonById, listPeople, toPublic } from "@/features/people/people.repo";
 import { listProjects } from "@/features/projects/projects.repo";
-import { getResearchAreaBySlug, toResearchPublic } from "@/features/research/research.repo";
+import {
+  getResearchAreaBySlug,
+  toResearchPublicWithCover,
+} from "@/features/research/research.repo";
+
+// Switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
+const showProjects = !isPublicRouteDisabled("/projects");
 
 export const revalidate = 600;
 
@@ -29,7 +37,7 @@ export default async function ResearchAreaPage({ params }: Props) {
   const { slug } = await params;
   const raw = await getResearchAreaBySlug(slug);
   if (!raw || !raw.active) notFound();
-  const area = toResearchPublic(raw);
+  const area = await toResearchPublicWithCover(raw);
   const [headRaw, teachers, students, papers, projects] = await Promise.all([
     area.headPersonId ? getPersonById(area.headPersonId) : null,
     listPeople({ type: "teacher", researchAreaId: area.id, limit: 12 }),
@@ -86,11 +94,19 @@ export default async function ResearchAreaPage({ params }: Props) {
         </div>
       </header>
 
+      {area.coverUrl ? (
+        <div className="bg-muted aspect-[21/9] w-full overflow-hidden rounded-2xl border">
+          {/* Resolved server-side URL (signed Storage or demo media route). */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={area.coverUrl} alt={area.name} className="size-full object-cover" />
+        </div>
+      ) : null}
+
       {teachers.items.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader
-            eyebrow="Faculty"
-            title="Faculty in this area"
+            eyebrow="Supervisors"
+            title="Supervisors in this area"
             action={
               <Link
                 href={`/people/teachers?area=${area.id}`}
@@ -130,7 +146,7 @@ export default async function ResearchAreaPage({ params }: Props) {
         </section>
       ) : null}
 
-      {projects.items.length > 0 ? (
+      {showProjects && projects.items.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader
             eyebrow="Student work"

@@ -4,9 +4,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { opportunityToSearchDoc } from "@eee/search";
-import { opportunityInput, opportunityStatus, type Opportunity } from "@eee/schemas";
+import {
+  audienceToRoleRooms,
+  opportunityInput,
+  opportunityStatus,
+  type Opportunity,
+} from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { emitBroadcastNotification, emitDirectNotification } from "@/features/notifications/emit";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildOpportunityDoc } from "@/lib/domain/content";
@@ -55,6 +61,39 @@ export async function moderateOpportunityAction(raw: unknown) {
       diff: { from: opp.status, to: status },
       ...(await requestMeta()),
     });
+    if (opp.postedByUid) {
+      await emitDirectNotification({
+        recipientUid: opp.postedByUid,
+        excludeUid: actor.uid,
+        type: status === "published" ? "opportunity.published" : "opportunity.moderated",
+        category: "opportunity",
+        title:
+          status === "published"
+            ? "Opportunity approved and published"
+            : status === "rejected"
+              ? "Opportunity not approved"
+              : status === "closed"
+                ? "Opportunity closed"
+                : "Opportunity reopened for review",
+        body: `"${opp.title}" (${opp.organization}) status changed to ${status}.`,
+        href: `/portal/opportunities/${oid}`,
+        actorName: actor.displayName,
+        dedupeKey: `opportunity:mod:${oid}:${status}:${now}`,
+      });
+    }
+    if (status === "published" && opp.status !== "published") {
+      await emitBroadcastNotification({
+        targetRooms: audienceToRoleRooms("members"),
+        excludeUid: opp.postedByUid ?? actor.uid,
+        type: "opportunity.published",
+        category: "opportunity",
+        title: `New ${opp.kind}: ${opp.title}`,
+        body: `${opp.organization}${opp.isRemote ? " · Remote" : opp.location ? ` · ${opp.location}` : ""}`,
+        href: `/portal/opportunities/${oid}`,
+        actorName: opp.postedBy?.name ?? actor.displayName,
+        dedupeKey: `opportunity:publish:${oid}`,
+      });
+    }
     invalidate(oid);
   });
 }

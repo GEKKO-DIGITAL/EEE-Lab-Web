@@ -18,6 +18,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { AuthError, GoogleButton, OrDivider } from "@/features/auth/components/auth-shared";
 import { useFirebaseAuth } from "@/features/auth/components/use-firebase-auth";
 import { acceptInviteDemoAction } from "@/features/invites/actions";
@@ -99,8 +100,7 @@ export function InviteAcceptForm({
               <FormItem>
                 <FormLabel>{mode === "create" ? "Choose a password" : "Password"}</FormLabel>
                 <FormControl>
-                  <Input
-                    type="password"
+                  <PasswordInput
                     autoComplete={mode === "create" ? "new-password" : "current-password"}
                     {...field}
                   />

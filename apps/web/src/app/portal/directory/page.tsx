@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { personType, type PersonType } from "@eee/schemas";
+import { personType, type PersonType, DEFAULT_PAGE_SIZE } from "@eee/schemas";
 
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { PeopleDirectory } from "@/features/people/components/people-directory";
@@ -28,7 +28,7 @@ export default async function DirectoryPage({
   const parsed = personType.safeParse(sp.type);
   const type: PersonType = parsed.success && parsed.data !== "staff" ? parsed.data : "student";
   const [initialPage, batches, areas] = await Promise.all([
-    listPeople({ type, limit: 24, includeMembersOnly: true }),
+    listPeople({ type, limit: DEFAULT_PAGE_SIZE, includeMembersOnly: true }),
     type === "teacher" ? Promise.resolve([]) : listBatches(type),
     listResearchAreas(),
   ]);

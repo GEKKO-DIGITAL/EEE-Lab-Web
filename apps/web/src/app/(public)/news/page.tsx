@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from "@eee/schemas";
 import type { Metadata } from "next";
 
 import { NewsCard } from "@/components/cards/news-card";
@@ -14,7 +15,7 @@ export const revalidate = 300;
 export default async function NewsPage() {
   const [pinned, initialPage] = await Promise.all([
     listPinnedNews(null, 2),
-    listNews({ role: null, limit: 12 }),
+    listNews({ role: null, limit: DEFAULT_PAGE_SIZE }),
   ]);
   return (
     <Container className="flex flex-col gap-8 py-10 sm:py-14">

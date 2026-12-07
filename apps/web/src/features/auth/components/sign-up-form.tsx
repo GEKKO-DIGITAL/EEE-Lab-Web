@@ -20,6 +20,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -143,14 +144,9 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
               name="requestedStudentId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Student ID</FormLabel>
+                  <FormLabel>Student ID (optional)</FormLabel>
                   <FormControl>
-                    <Input
-                      inputMode="numeric"
-                      className="num"
-                      placeholder="e.g. 2019-1-60-042"
-                      {...field}
-                    />
+                    <Input className="num" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -198,7 +194,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" autoComplete="new-password" {...field} />
+                      <PasswordInput autoComplete="new-password" {...field} />
                     </FormControl>
                     <FormDescription>At least 8 characters.</FormDescription>
                     <FormMessage />

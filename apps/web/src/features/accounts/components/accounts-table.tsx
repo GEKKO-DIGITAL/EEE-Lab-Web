@@ -7,7 +7,15 @@ import { parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
 import { Ban, KeyRound, Link2, MoreHorizontal, ShieldCheck, UserCog } from "lucide-react";
 import { toast } from "sonner";
 
-import { assignableRoles, can, outranks, ROLE_LABEL, ROLES, type Role } from "@eee/rbac";
+import {
+  assignableRoles,
+  can,
+  outranks,
+  ENABLED_ROLES,
+  ROLE_LABEL,
+  ROLES,
+  type Role,
+} from "@eee/rbac";
 
 import { AdminTable } from "@/components/admin/admin-table";
 import type { ColumnDef } from "@/components/admin/data-table";
@@ -63,7 +71,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
   });
   const [dialog, setDialog] = useState<Dialogs>(null);
   const params = useMemo(
-    () => ({ limit: 25, role: filters.role, status: filters.status, email: filters.email || null }),
+    () => ({ role: filters.role, status: filters.status, email: filters.email || null }),
     [filters],
   );
   const queryKey = keys.admin.accounts(params);
@@ -169,7 +177,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Any role</SelectItem>
-                  {ROLES.map((r) => (
+                  {ENABLED_ROLES.map((r) => (
                     <SelectItem key={r} value={r}>
                       {ROLE_LABEL[r]}
                     </SelectItem>

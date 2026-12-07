@@ -59,16 +59,107 @@ describe("route policy", () => {
     expect(decideRoute("/portal", null)).toBe("sign-in");
     expect(decideRoute("/portal", "pending")).toBe("pending");
     expect(decideRoute("/portal/pending", "pending")).toBe("allow");
+    expect(decideRoute("/api/registration/proof", null)).toBe("sign-in");
+    expect(decideRoute("/api/registration/proof", "pending")).toBe("allow");
+    expect(decideRoute("/api/uploads/image", null)).toBe("sign-in");
+    expect(decideRoute("/api/uploads/image", "pending")).toBe("pending");
+    expect(decideRoute("/api/uploads/image", "student")).toBe("allow");
+    expect(decideRoute("/api/media/event-cover/abc1234567", null)).toBe("public");
+    expect(decideRoute("/api/admin/registrations/proof", "pending")).toBe("pending");
+    expect(decideRoute("/api/admin/registrations/proof", "teacher")).toBe("forbidden");
     expect(decideRoute("/portal/admin", "teacher")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/graduations", null)).toBe("sign-in");
+    expect(decideRoute("/portal/admin/graduations", "pending")).toBe("pending");
+    expect(decideRoute("/portal/admin/graduations", "student")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/graduations", "alumni")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/graduations", "teacher")).toBe("forbidden");
+    // graduation queue is switched off for the first release
+    expect(decideRoute("/portal/admin/graduations", "admin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/graduations", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/graduations", "masteradmin")).toBe("forbidden");
     expect(decideRoute("/portal/admin/settings", "admin")).toBe("forbidden");
     expect(decideRoute("/portal/admin/settings/", "superadmin")).toBe("allow");
+    expect(decideRoute("/portal/admin/system", "admin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/system", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/system", "masteradmin")).toBe("allow");
     expect(decideRoute("/portal/admin/system/export", "superadmin")).toBe("forbidden");
     expect(decideRoute("/portal/admin/system/export", "masteradmin")).toBe("allow");
+    // Notifications are strictly for Student, Alumni, and Teacher (not Admin/Staff).
+    expect(decideRoute("/portal/notifications", null)).toBe("sign-in");
+    expect(decideRoute("/portal/notifications", "pending")).toBe("pending");
+    expect(decideRoute("/portal/notifications", "student")).toBe("allow");
+    expect(decideRoute("/portal/notifications", "alumni")).toBe("allow");
+    expect(decideRoute("/portal/notifications", "teacher")).toBe("forbidden");
+    expect(decideRoute("/portal/notifications", "admin")).toBe("forbidden");
+    expect(decideRoute("/portal/notifications", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/portal/notifications", "masteradmin")).toBe("forbidden");
+    expect(decideRoute("/api/portal/notifications", null)).toBe("sign-in");
+    expect(decideRoute("/api/portal/notifications", "pending")).toBe("pending");
+    expect(decideRoute("/api/portal/notifications", "student")).toBe("allow");
+    expect(decideRoute("/api/portal/notifications", "alumni")).toBe("allow");
+    expect(decideRoute("/api/portal/notifications", "teacher")).toBe("forbidden");
+    expect(decideRoute("/api/portal/notifications", "admin")).toBe("forbidden");
+    expect(decideRoute("/api/portal/notifications", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/api/portal/notifications", "masteradmin")).toBe("forbidden");
   });
 
   it("routes users home by role", () => {
     expect(homeFor("pending")).toBe("/portal/pending");
     expect(homeFor("student")).toBe("/portal");
     expect(homeFor("admin")).toBe("/portal/admin");
+  });
+});
+
+describe("first-release feature switches", () => {
+  it("blocks disabled portal sections for every signed-in role", () => {
+    for (const role of ["student", "alumni", "admin", "superadmin", "masteradmin"] as const) {
+      expect(decideRoute("/portal/projects", role)).toBe("forbidden");
+      expect(decideRoute("/portal/teach/papers", role)).toBe("forbidden");
+      expect(decideRoute("/portal/admin/graduations", role)).toBe("forbidden");
+    }
+  });
+
+  it("still sends anonymous visitors to sign-in and keeps live sections open", () => {
+    expect(decideRoute("/portal/projects", null)).toBe("sign-in");
+    expect(decideRoute("/portal/profile", "student")).toBe("allow");
+    expect(decideRoute("/portal/admin/people", "admin")).toBe("allow");
+  });
+
+  it("keeps notifications to students and alumni", () => {
+    expect(decideRoute("/portal/notifications", "alumni")).toBe("allow");
+    expect(decideRoute("/portal/notifications", "teacher")).toBe("forbidden");
+  });
+});
+
+describe("switched-off public sections", () => {
+  it("answers disabled for events, projects, achievements and gallery, for everyone", () => {
+    for (const role of [null, "student", "admin", "masteradmin"] as const) {
+      expect(decideRoute("/events", role)).toBe("disabled");
+      expect(decideRoute("/events/some-event", role)).toBe("disabled");
+      expect(decideRoute("/gallery", role)).toBe("disabled");
+      expect(decideRoute("/projects/x", role)).toBe("disabled");
+      expect(decideRoute("/achievements", role)).toBe("disabled");
+      expect(decideRoute("/api/events", role)).toBe("disabled");
+    }
+  });
+
+  it("leaves the pages the lab keeps untouched", () => {
+    for (const path of [
+      "/",
+      "/leadership",
+      "/people/students",
+      "/research",
+      "/papers",
+      "/news",
+      "/contact",
+    ])
+      expect(decideRoute(path, null)).toBe("public");
+  });
+
+  it("hides the matching dashboard sections", () => {
+    expect(decideRoute("/portal/events", "student")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/events", "admin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/gallery", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/news", "admin")).toBe("allow");
   });
 });

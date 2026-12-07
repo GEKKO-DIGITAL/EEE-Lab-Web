@@ -34,7 +34,7 @@ export const EXPORTABLE = {
   accounts: {
     collection: COLLECTIONS.users,
     label: "Accounts",
-    omit: ["sessionVersion", "providers", "tenantId", "photoURL"],
+    omit: ["sessionVersion", "providers", "tenantId", "photoURL", "proof"],
   },
   auditLogs: {
     collection: COLLECTIONS.auditLogs,

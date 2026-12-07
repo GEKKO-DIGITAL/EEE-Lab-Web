@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from "@eee/schemas";
 import Link from "next/link";
 
 import { isMember } from "@eee/rbac";
@@ -9,16 +10,31 @@ import { listResearchAreas } from "@/features/research/research.repo";
 import { cn } from "@/lib/utils";
 
 import { PEOPLE_COPY, PEOPLE_SEGMENTS, type PeopleSegment } from "../params";
+import { LabAlumni } from "./lab-alumni";
+import { LabStudents } from "./lab-students";
 import { PeopleDirectory } from "./people-directory";
 
-export async function PeoplePage({ segment }: { segment: PeopleSegment }) {
+export async function PeoplePage({
+  segment,
+  view,
+  batch,
+}: {
+  segment: PeopleSegment;
+  /** `search` switches the lab's grouped view (students, alumni) to the searchable directory. */
+  view?: string;
+  /** Students' grouped view: show one batch only. */
+  batch?: string;
+}) {
   const type = PEOPLE_SEGMENTS[segment];
+  const grouped = (segment === "students" || segment === "alumni") && view !== "search";
   const viewer = await getViewer();
-  const [initialPage, batches, areas] = await Promise.all([
-    listPeople({ type, limit: 24, includeMembersOnly: isMember(viewer?.role) }),
-    type === "teacher" ? Promise.resolve([]) : listBatches(type),
-    listResearchAreas(),
-  ]);
+  const [initialPage, batches, areas] = grouped
+    ? [{ items: [], nextCursor: null, hasMore: false } as never, [], []]
+    : await Promise.all([
+        listPeople({ type, limit: DEFAULT_PAGE_SIZE, includeMembersOnly: isMember(viewer?.role) }),
+        type === "teacher" ? Promise.resolve([]) : listBatches(type),
+        listResearchAreas(),
+      ]);
   const copy = PEOPLE_COPY[segment];
 
   return (
@@ -41,12 +57,20 @@ export async function PeoplePage({ segment }: { segment: PeopleSegment }) {
           </Link>
         ))}
       </nav>
-      <PeopleDirectory
-        type={type}
-        initialPage={initialPage}
-        batches={batches}
-        areas={type === "alumni" ? [] : areas}
-      />
+      {grouped ? (
+        segment === "students" ? (
+          <LabStudents batch={batch} />
+        ) : (
+          <LabAlumni />
+        )
+      ) : (
+        <PeopleDirectory
+          type={type}
+          initialPage={initialPage}
+          batches={batches}
+          areas={type === "alumni" ? [] : areas}
+        />
+      )}
     </Container>
   );
 }

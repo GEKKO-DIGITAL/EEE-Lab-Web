@@ -1,10 +1,12 @@
 node_modules
 .next
+.next-e2e
 dist
-lib
+apps/functions/lib
 .turbo
 pnpm-lock.yaml
 samples
 firebase/.emulator-data
 coverage
 playwright-report
+.impeccable

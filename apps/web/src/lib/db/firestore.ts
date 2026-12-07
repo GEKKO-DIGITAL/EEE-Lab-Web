@@ -51,11 +51,18 @@ function toFirestoreData(data: Record<string, unknown>): DocumentData {
   return out;
 }
 
+export function tieBreakDirection(spec: Pick<QuerySpec, "orderBy">): "asc" | "desc" {
+  const last = spec.orderBy?.at(-1);
+  return last?.[1] === "desc" ? "desc" : "asc";
+}
+
 function buildQuery(ref: CollectionReference, spec: QuerySpec): Query {
   let q: Query = ref;
   for (const [field, op, value] of spec.where ?? []) q = q.where(field, op, value);
   for (const [field, dir] of spec.orderBy ?? []) q = q.orderBy(field, dir ?? "asc");
-  q = q.orderBy(FieldPath.documentId(), "asc");
+  // Tie-break on the document id in the direction of the last sort field. That is Firestore's own
+  // default, so an index ending in a DESC field serves the query without an explicit __name__ entry.
+  q = q.orderBy(FieldPath.documentId(), tieBreakDirection(spec));
   if (spec.startAfter) q = q.startAfter(...spec.startAfter);
   if (spec.limit) q = q.limit(spec.limit);
   return q;
@@ -89,7 +96,8 @@ class FirestoreCollection<T extends WithId> implements Collection<T> {
     try {
       await this.ref.doc(id).update(toFirestoreData(data as Record<string, unknown>));
     } catch (e) {
-      if ((e as { code?: number }).code === 5) throw new AppError("not-found", `No document ${this.path}/${id}`);
+      if ((e as { code?: number }).code === 5)
+        throw new AppError("not-found", `No document ${this.path}/${id}`);
       throw e;
     }
   }
@@ -121,11 +129,17 @@ class FirestoreBatch implements Batch {
     private readonly wb: WriteBatch = fs.batch(),
   ) {}
   set<T extends WithId>(col: Collection<T>, id: string, data: Omit<T, "id"> & Partial<WithId>) {
-    this.wb.set(this.fs.collection(col.path).doc(id), toFirestoreData(data as Record<string, unknown>));
+    this.wb.set(
+      this.fs.collection(col.path).doc(id),
+      toFirestoreData(data as Record<string, unknown>),
+    );
     return this;
   }
   update<T extends WithId>(col: Collection<T>, id: string, data: UpdateData<T>) {
-    this.wb.update(this.fs.collection(col.path).doc(id), toFirestoreData(data as Record<string, unknown>));
+    this.wb.update(
+      this.fs.collection(col.path).doc(id),
+      toFirestoreData(data as Record<string, unknown>),
+    );
     return this;
   }
   delete<T extends WithId>(col: Collection<T>, id: string) {
@@ -155,9 +169,15 @@ export class FirestoreDb implements Db {
           return snap.exists ? ({ ...snap.data(), id: snap.id } as never) : null;
         },
         set: (col, id, data) =>
-          void t.set(this.fs.collection(col.path).doc(id), toFirestoreData(data as Record<string, unknown>)),
+          void t.set(
+            this.fs.collection(col.path).doc(id),
+            toFirestoreData(data as Record<string, unknown>),
+          ),
         update: (col, id, data) =>
-          void t.update(this.fs.collection(col.path).doc(id), toFirestoreData(data as Record<string, unknown>)),
+          void t.update(
+            this.fs.collection(col.path).doc(id),
+            toFirestoreData(data as Record<string, unknown>),
+          ),
         delete: (col, id) => void t.delete(this.fs.collection(col.path).doc(id)),
       };
       return fn(tx);

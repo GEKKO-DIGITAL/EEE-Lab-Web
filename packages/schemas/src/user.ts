@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { docId, email, isoDate } from "./common";
+import { docId, email, isoDate, yearSchema } from "./common";
 
 export const roleSchema = z.enum([
   "pending",
@@ -18,6 +18,17 @@ export type UserStatus = z.infer<typeof userStatus>;
 
 export const authProvider = z.enum(["password", "google"]);
 
+export const registrationProofSchema = z.object({
+  /** Private object path; never sent to the browser. */
+  path: z.string().min(1),
+  /** Sanitised original file name, shown to the reviewer. */
+  name: z.string().min(1).max(120),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
+  size: z.number().int().min(1),
+  uploadedAt: isoDate,
+});
+export type RegistrationProof = z.infer<typeof registrationProofSchema>;
+
 /** `users/{uid}` — account record keyed by Firebase Auth UID. */
 export const userSchema = z.object({
   uid: z.string().min(1),
@@ -34,9 +45,14 @@ export const userSchema = z.object({
   requestedRole: z.enum(["student", "alumni", "teacher"]).nullable().default(null),
   requestedStudentId: z.string().trim().max(40).nullable().default(null),
   requestedBatch: z.string().trim().max(20).nullable().default(null),
+  requestedGraduationYear: yearSchema.nullable().default(null),
   note: z.string().trim().max(600).nullable().default(null),
+  /** Optional proof of identity (ID card photo or PDF) for the reviewer; deleted once the request is decided. */
+  proof: registrationProofSchema.nullable().default(null),
   /** Bumped to invalidate every session for this account. */
   sessionVersion: z.number().int().min(0).default(0),
+  /** Set when an automated transition promoted `users.role` but Firebase Auth claims sync failed and must be retried. */
+  authClaimsSyncPending: z.boolean().optional(),
   lastLoginAt: isoDate.nullable().default(null),
   approvedAt: isoDate.nullable().default(null),
   approvedBy: z.string().nullable().default(null),
@@ -48,8 +64,9 @@ export type User = z.infer<typeof userSchema>;
 export const signUpInput = z.object({
   displayName: z.string().trim().min(2).max(120),
   requestedRole: z.enum(["student", "alumni"]),
-  requestedStudentId: z.string().trim().min(3).max(40),
-  requestedBatch: z.string().trim().min(1).max(20),
+  /** Optional: lab members are matched by their registered email instead. */
+  requestedStudentId: z.string().trim().max(40).optional(),
+  requestedBatch: z.string().trim().max(20).optional(),
   note: z.string().trim().max(600).optional(),
 });
 export type SignUpInput = z.infer<typeof signUpInput>;

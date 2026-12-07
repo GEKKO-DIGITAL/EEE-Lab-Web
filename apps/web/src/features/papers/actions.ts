@@ -16,6 +16,7 @@ import {
 } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { emitDirectToPeople } from "@/features/notifications/emit";
 import { deletePaper, getPaper, savePaper, updatePaper } from "@/features/papers/papers.repo";
 import { getPeopleByIds } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
@@ -141,6 +142,19 @@ export async function savePaperAction(raw: unknown) {
         diff: { status: [existing.status, input.status] },
         ...(await requestMeta()),
       });
+      if (wantsPublish && !wasPublished && authorIds.length > 0) {
+        await emitDirectToPeople({
+          personIds: authorIds,
+          excludeUid: user.uid,
+          type: "paper.published",
+          category: "paper",
+          title: "Paper published",
+          body: `You are listed as an author on "${merged.title}" (${merged.year}).`,
+          href: `/papers/${existing.id}`,
+          actorName: user.displayName,
+          dedupeKey: `paper:publish:${existing.id}`,
+        });
+      }
       invalidatePapers(existing.id, authorSlugs);
       return { id: existing.id };
     }
@@ -168,6 +182,19 @@ export async function savePaperAction(raw: unknown) {
       targetLabel: paper.title,
       ...(await requestMeta()),
     });
+    if (wantsPublish && authorIds.length > 0) {
+      await emitDirectToPeople({
+        personIds: authorIds,
+        excludeUid: user.uid,
+        type: "paper.published",
+        category: "paper",
+        title: "Paper published",
+        body: `You are listed as an author on "${paper.title}" (${paper.year}).`,
+        href: `/papers/${paper.id}`,
+        actorName: user.displayName,
+        dedupeKey: `paper:publish:${paper.id}`,
+      });
+    }
     invalidatePapers(paper.id, authorSlugs);
     return { id: paper.id };
   });

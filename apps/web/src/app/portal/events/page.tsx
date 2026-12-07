@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from "@eee/schemas";
 import type { Metadata } from "next";
 
 import { PortalPageHeader } from "@/components/shared/portal-page";
@@ -9,7 +10,11 @@ export const metadata: Metadata = { title: "Events" };
 
 export default async function PortalEventsPage() {
   const user = await requireMember();
-  const initialPage = await listEvents({ scope: "upcoming", limit: 12, includeMembersOnly: true });
+  const initialPage = await listEvents({
+    scope: "upcoming",
+    limit: DEFAULT_PAGE_SIZE,
+    includeMembersOnly: true,
+  });
   const registered = await listMyRegistrations(
     user.uid,
     initialPage.items.map((e) => e.id),

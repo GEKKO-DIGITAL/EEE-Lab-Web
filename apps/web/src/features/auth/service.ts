@@ -1,12 +1,18 @@
 import "server-only";
 
 import { homeFor, isRole } from "@eee/rbac";
-import { signUpInput, type SignUpInput, type User } from "@eee/schemas";
+import {
+  deriveGraduationYearFromSignUp,
+  signUpInput,
+  type SignUpInput,
+  type User,
+} from "@eee/schemas";
 
 import { env, isDemoAuth } from "@/env";
 import { AppError } from "@/lib/errors/app-error";
 import { getDb } from "@/lib/db";
 import { clearSessionCookie, getSessionClaims, issueSessionCookie } from "@/lib/auth/session";
+import { getRealtimeBus } from "@/lib/realtime/hub";
 import { writeAudit } from "@/features/audit/audit.repo";
 
 import { bumpSessionVersion, getUserByUid, touchLogin, upsertUser } from "./users.repo";
@@ -71,9 +77,11 @@ export async function signInWithIdToken(
       personId: null,
       providers: [identity.provider],
       requestedRole: parsed?.requestedRole ?? null,
-      requestedStudentId: parsed?.requestedStudentId ?? null,
-      requestedBatch: parsed?.requestedBatch ?? null,
+      requestedStudentId: parsed?.requestedStudentId || null,
+      requestedBatch: parsed?.requestedBatch || null,
+      requestedGraduationYear: parsed ? deriveGraduationYearFromSignUp(parsed) : null,
       note: parsed?.note ?? null,
+      proof: null,
       sessionVersion: 0,
       lastLoginAt: now,
       approvedAt: null,
@@ -139,8 +147,9 @@ export async function completeSignUp(uid: string, input: SignUpInput) {
     ...user,
     displayName: input.displayName,
     requestedRole: input.requestedRole,
-    requestedStudentId: input.requestedStudentId,
-    requestedBatch: input.requestedBatch,
+    requestedStudentId: input.requestedStudentId || null,
+    requestedBatch: input.requestedBatch || null,
+    requestedGraduationYear: deriveGraduationYearFromSignUp(input),
     note: input.note ?? null,
     updatedAt: db.now(),
   };
@@ -165,6 +174,9 @@ export async function refreshSession(): Promise<{ ok: boolean; redirectTo?: stri
 export async function signOut() {
   const claims = await getSessionClaims();
   await clearSessionCookie();
+  if (claims) {
+    getRealtimeBus().revokeUserSockets(claims.uid, "logout");
+  }
   if (claims && env.AUTH_MODE === "firebase") {
     try {
       const { adminAuth } = await import("@/lib/firebase/admin");
@@ -176,8 +188,11 @@ export async function signOut() {
 }
 
 /** Sign everyone out of this account (role change, suspension, compromise). */
-export async function revokeAllSessions(uid: string) {
+export async function revokeAllSessions(uid: string, opts: { skipSocketRevoke?: boolean } = {}) {
   await bumpSessionVersion(uid);
+  if (!opts.skipSocketRevoke) {
+    getRealtimeBus().revokeUserSockets(uid, "revoked");
+  }
   if (env.AUTH_MODE === "firebase") {
     try {
       const { adminAuth } = await import("@/lib/firebase/admin");

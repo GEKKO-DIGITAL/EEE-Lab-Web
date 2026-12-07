@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from "@eee/schemas";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -19,7 +20,7 @@ export default async function OpportunitiesPage() {
   const user = await requirePermission("opportunities:apply");
   const canPost = can(user.role, "opportunities:post");
   const [initialPage, mine] = await Promise.all([
-    listOpportunities({ limit: 12 }),
+    listOpportunities({ limit: DEFAULT_PAGE_SIZE }),
     canPost ? listOpportunities({ postedByUid: user.uid, status: "all", limit: 20 }) : null,
   ]);
 

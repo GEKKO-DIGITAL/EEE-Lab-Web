@@ -138,8 +138,15 @@ class MemoryCollection<T extends WithId> implements Collection<T> {
 
   async query(spec: QuerySpec = {}) {
     const where = spec.where ?? [];
-    const orderBy: OrderBy[] = [...(spec.orderBy ?? []), ["id", "asc"]];
-    let rows = [...this.table().entries()].map(([id, row]) => ({ ...row, id }) as Record<string, unknown>);
+    // Same id tie-break as Firestore: the direction of the last sort field.
+    const last = spec.orderBy?.at(-1);
+    const orderBy: OrderBy[] = [
+      ...(spec.orderBy ?? []),
+      ["id", last?.[1] === "desc" ? "desc" : "asc"],
+    ];
+    let rows = [...this.table().entries()].map(
+      ([id, row]) => ({ ...row, id }) as Record<string, unknown>,
+    );
     rows = rows.filter((r) => where.every((w) => matches(r, w)));
     rows.sort((a, b) => {
       for (const [field, dir] of orderBy) {
@@ -218,17 +225,28 @@ export class MemoryDb implements Db {
   batch(): Batch {
     return new MemoryBatch();
   }
+  /**
+   * Transactions run one at a time so concurrent read-then-write flows (double approve,
+   * double submit) behave like Firestore's optimistic retry instead of racing.
+   */
+  private txQueue: Promise<unknown> = Promise.resolve();
+
   async transaction<R>(fn: (tx: Tx) => Promise<R>): Promise<R> {
-    const batch = this.batch();
-    const tx: Tx = {
-      get: (col, id) => col.get(id),
-      set: (col, id, data) => void batch.set(col, id, data),
-      update: (col, id, data) => void batch.update(col, id, data),
-      delete: (col, id) => void batch.delete(col, id),
+    const run = async () => {
+      const batch = this.batch();
+      const tx: Tx = {
+        get: (col, id) => col.get(id),
+        set: (col, id, data) => void batch.set(col, id, data),
+        update: (col, id, data) => void batch.update(col, id, data),
+        delete: (col, id) => void batch.delete(col, id),
+      };
+      const result = await fn(tx);
+      await batch.commit();
+      return result;
     };
-    const result = await fn(tx);
-    await batch.commit();
-    return result;
+    const next = this.txQueue.then(run, run);
+    this.txQueue = next.catch(() => undefined);
+    return next;
   }
   now() {
     return new Date().toISOString();

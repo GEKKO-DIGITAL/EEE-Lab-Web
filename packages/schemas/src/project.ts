@@ -12,6 +12,7 @@ import {
   url,
   yearSchema,
 } from "./common";
+import { mediaIdSchema } from "./media";
 
 export const projectType = z.enum(["project", "thesis", "capstone"]);
 export type ProjectType = z.infer<typeof projectType>;
@@ -89,6 +90,7 @@ export const projectInput = z.object({
   tags: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
   repoUrl: url.optional().or(z.literal("")),
   demoUrl: url.optional().or(z.literal("")),
+  coverMediaId: mediaIdSchema.nullable().optional(),
 });
 export type ProjectInput = z.infer<typeof projectInput>;
 

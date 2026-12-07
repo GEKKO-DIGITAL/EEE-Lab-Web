@@ -8,7 +8,10 @@ export function encodeCursor(values: unknown[]): string {
   return Buffer.from(JSON.stringify(values), "utf8").toString("base64url");
 }
 
-export function decodeCursor(cursor: string | null | undefined, expectedLength: number): unknown[] | undefined {
+export function decodeCursor(
+  cursor: string | null | undefined,
+  expectedLength: number,
+): unknown[] | undefined {
   if (!cursor) return undefined;
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));

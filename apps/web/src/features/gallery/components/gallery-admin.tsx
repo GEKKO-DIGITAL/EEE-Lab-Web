@@ -49,7 +49,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export function GalleryAdmin() {
-  const params = useMemo(() => ({ limit: 30 }), []);
+  const params = useMemo(() => ({}), []);
   const [creating, setCreating] = useState(false);
   const columns = useMemo<ColumnDef<AlbumAdminRow, unknown>[]>(
     () => [

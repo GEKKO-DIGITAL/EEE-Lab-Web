@@ -3,10 +3,9 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import type { z } from "zod";
 
-import { toFailure } from "@/lib/errors/action-result";
-import { AppError } from "@/lib/errors/app-error";
 import type { SessionUser } from "@eee/schemas";
 
+import { errorResponse } from "@/lib/api/error-response";
 import { getViewer } from "@/lib/auth/session";
 
 /**
@@ -27,15 +26,16 @@ export function createListHandler<S extends z.ZodTypeAny, T>(
       const res = NextResponse.json({ ok: true, data });
       const cache = opts.cache ?? (viewer ? "private" : "public");
       if (cache === "public") {
-        res.headers.set("cache-control", `public, s-maxage=${opts.maxAge ?? 60}, stale-while-revalidate=300`);
+        res.headers.set(
+          "cache-control",
+          `public, s-maxage=${opts.maxAge ?? 60}, stale-while-revalidate=300`,
+        );
       } else if (cache === "private") {
         res.headers.set("cache-control", "private, no-store");
       }
       return res;
     } catch (e) {
-      const failure = toFailure("list", e);
-      const status = failure.ok ? 200 : AppError.is(e) ? e.status : failure.error.code === "validation" ? 400 : 500;
-      return NextResponse.json(failure, { status });
+      return errorResponse("list", e, { validationStatus: 400 });
     }
   };
 }

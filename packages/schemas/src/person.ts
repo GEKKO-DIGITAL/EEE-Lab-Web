@@ -19,6 +19,87 @@ export type PersonType = z.infer<typeof personType>;
 export const personVisibility = z.enum(["public", "members", "hidden"]);
 export type PersonVisibility = z.infer<typeof personVisibility>;
 
+/** Where a person appears on the public Leadership page. */
+export const leadershipGroup = z.enum(["advisory", "joint-director"]);
+export type LeadershipGroup = z.infer<typeof leadershipGroup>;
+export const LEADERSHIP_GROUP_LABEL: Record<LeadershipGroup, string> = {
+  advisory: "Advisory Board",
+  "joint-director": "Executive Leadership (Joint Director)",
+};
+
+/**
+ * MRSL positions below the Executive Leadership, from the lab's organisational structure:
+ * C. Research Management and Coordination, D. Research Personnel. The Joint Directors assign
+ * them from the member list; the Leadership page lists every position, filled or not.
+ */
+export const labRole = z.enum([
+  // C. Research Management and Coordination
+  "chief-research-coordinator",
+  "research-coordinator",
+  "publication-coordinator",
+  "international-collaboration-coordinator",
+  "computational-research-coordinator",
+  "training-coordinator",
+  "research-group-leader",
+  // D. Research Personnel
+  "faculty-research-member",
+  "senior-research-associate",
+  "research-associate",
+  "junior-research-associate",
+  "research-assistant",
+  "student-group-leader",
+  "student-researcher",
+]);
+export type LabRole = z.infer<typeof labRole>;
+
+export const LAB_ROLE_LABEL: Record<LabRole, string> = {
+  "chief-research-coordinator": "Chief Research Coordinator",
+  "research-coordinator": "Research Coordinator",
+  "publication-coordinator": "Publication and Documentation Coordinator",
+  "international-collaboration-coordinator": "International Collaboration Coordinator",
+  "computational-research-coordinator": "Computational Research Coordinator",
+  "training-coordinator": "Training and Student Development Coordinator",
+  "research-group-leader": "Research Group Leader",
+  "faculty-research-member": "Faculty Research Member",
+  "senior-research-associate": "Senior Research Associate",
+  "research-associate": "Research Associate",
+  "junior-research-associate": "Junior Research Associate",
+  "research-assistant": "Research Assistant (RA) and Technical Personnel",
+  "student-group-leader": "Student Research Group Leader",
+  "student-researcher": "Student Researcher",
+};
+
+/** Plural headings for the Leadership page, where several people can hold one position. */
+export const LAB_ROLE_PLURAL: Record<LabRole, string> = {
+  "chief-research-coordinator": "Chief Research Coordinator",
+  "research-coordinator": "Research Coordinators",
+  "publication-coordinator": "Publication and Documentation Coordinator",
+  "international-collaboration-coordinator": "International Collaboration Coordinator",
+  "computational-research-coordinator": "Computational Research Coordinator",
+  "training-coordinator": "Training and Student Development Coordinator",
+  "research-group-leader": "Research Group Leaders",
+  "faculty-research-member": "Faculty Research Members",
+  "senior-research-associate": "Senior Research Associates",
+  "research-associate": "Research Associates",
+  "junior-research-associate": "Junior Research Associates",
+  "research-assistant": "Research Assistants (RA) and Technical Personnel",
+  "student-group-leader": "Student Research Group Leaders",
+  "student-researcher": "Student Researchers",
+};
+
+export const LAB_ROLE_TIERS: ReadonlyArray<{
+  key: "coordination" | "personnel";
+  title: string;
+  roles: readonly LabRole[];
+}> = [
+  {
+    key: "coordination",
+    title: "Research Management and Coordination",
+    roles: labRole.options.slice(0, 7),
+  },
+  { key: "personnel", title: "Research Personnel", roles: labRole.options.slice(7) },
+];
+
 export const teacherDesignations = [
   "Professor",
   "Associate Professor",
@@ -26,6 +107,7 @@ export const teacherDesignations = [
   "Lecturer",
   "Adjunct Faculty",
   "Professor Emeritus",
+  "Joint Director, MRSL",
 ] as const;
 
 /** `people/{personId}` — unified directory for students, alumni, teachers, staff. */
@@ -56,6 +138,8 @@ export const personSchema = baseDoc.extend({
   interests: z.array(z.string().trim().max(60)).max(20).default([]),
   headline: mediumText.nullable().default(null),
   bio: longText.nullable().default(null),
+  /** Leadership: a short message to visitors, shown on the home page. Entered by an admin. */
+  message: z.string().trim().max(1500).nullable().default(null),
   photoPath: storagePath.nullable().default(null),
   links: linksSchema.default({}),
   /** Institutional email shown publicly for teachers only. */
@@ -67,6 +151,23 @@ export const personSchema = baseDoc.extend({
   userUid: z.string().nullable().default(null),
   /** Display priority for teachers (lower first). */
   rank: z.number().int().default(100),
+  /** Set for Advisory Board members and Joint Directors; drives the Leadership page. */
+  leadershipGroup: leadershipGroup.nullable().default(null),
+  /** MRSL position in coordination or research personnel (see `labRole`). */
+  labRole: labRole.nullable().default(null),
+  /** University employee id, shown for the Executive Leadership (e.g. "2487"). */
+  staffId: z.string().trim().max(20).nullable().default(null),
+  /** Lab supervisor key (`mrz`, `dmzh`); lets pages group students by supervisor. */
+  supervisorKey: z.string().trim().max(20).nullable().default(null),
+  /** Thesis team number from the lab roster; members of one team share it. */
+  thesisTeam: z.number().int().min(1).nullable().default(null),
+  /** Alumni: country of current institution or workplace. */
+  country: z.string().trim().max(60).nullable().default(null),
+  /**
+   * Lower-cased emails allowed to claim this profile at sign-up. Server-only:
+   * never part of a public or member DTO.
+   */
+  claimEmails: z.array(z.string()).max(5).default([]),
   searchTokens: z.array(z.string()).default([]),
 });
 export type Person = z.infer<typeof personSchema>;
@@ -109,9 +210,14 @@ export const personAdminInput = z.object({
   interests: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   headline: mediumText.optional().or(z.literal("")),
   bio: longText.optional().or(z.literal("")),
+  message: z.string().trim().max(1500).optional().or(z.literal("")),
   publicEmail: email.optional().or(z.literal("")),
   visibility: personVisibility.default("public"),
   rank: z.coerce.number().int().min(0).max(999).default(100),
+  leadershipGroup: leadershipGroup.nullable().default(null),
+  labRole: labRole.nullable().default(null),
+  staffId: z.string().trim().max(20).optional().or(z.literal("")),
+  links: linksSchema.optional(),
 });
 export type PersonAdminInput = z.infer<typeof personAdminInput>;
 
@@ -134,11 +240,19 @@ export const personPublicSchema = personSchema.pick({
   interests: true,
   headline: true,
   bio: true,
+  message: true,
   links: true,
   publicEmail: true,
   paperCount: true,
   projectCount: true,
   rank: true,
+  supervisorKey: true,
+  thesisTeam: true,
+  country: true,
+  leadershipGroup: true,
+  labRole: true,
+  staffId: true,
+  photoPath: true,
 });
 export type PersonPublic = z.infer<typeof personPublicSchema>;
 

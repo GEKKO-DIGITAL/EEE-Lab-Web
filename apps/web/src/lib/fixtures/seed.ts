@@ -12,7 +12,7 @@ import { COLLECTIONS, type SearchDoc } from "@eee/schemas";
 
 import type { Db, WithId } from "@/lib/db/types";
 
-import { generateDataset, type Dataset } from "./generate";
+import { buildLabDataset, type Dataset } from "./lab-dataset";
 
 const BATCH_SIZE = 400;
 
@@ -26,12 +26,12 @@ async function writeAll<T extends WithId>(db: Db, path: string, rows: T[]) {
 }
 
 /**
- * Seed any Db (memory or Firestore) with the deterministic dataset.
+ * Seed any Db (memory or Firestore) with the lab's starting data.
  * Idempotent: same ids every run, so re-seeding overwrites in place.
  */
 export async function seedDatabase(db: Db, opts: { log?: boolean; dataset?: Dataset } = {}) {
   const log = opts.log ? (m: string) => console.info(`[seed] ${m}`) : () => {};
-  const d = opts.dataset ?? generateDataset();
+  const d = opts.dataset ?? buildLabDataset();
   const now = db.now();
 
   await writeAll(db, COLLECTIONS.researchAreas, d.researchAreas);

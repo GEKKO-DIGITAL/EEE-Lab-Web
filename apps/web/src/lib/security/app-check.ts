@@ -11,10 +11,16 @@ export const APP_CHECK_HEADER = "x-firebase-appcheck";
  * `APP_CHECK_ENFORCE=true`; when off, tokens are still verified if present so
  * mis-configuration shows up in logs before it is switched on.
  */
-export async function verifyAppCheck(token: string | null | undefined, context: string): Promise<void> {
+export async function verifyAppCheck(
+  token: string | null | undefined,
+  context: string,
+): Promise<void> {
   const enforce = env.APP_CHECK_ENFORCE && !isDemoAuth;
   if (!token) {
-    if (enforce) throw new AppError("forbidden", `App Check token missing (${context})`, { userMessage: "This request could not be verified. Please reload the page and try again." });
+    if (enforce)
+      throw new AppError("forbidden", `App Check token missing (${context})`, {
+        userMessage: "This request could not be verified. Please reload the page and try again.",
+      });
     return;
   }
   try {
@@ -23,6 +29,9 @@ export async function verifyAppCheck(token: string | null | undefined, context: 
     await getAppCheck(adminApp).verifyToken(token);
   } catch (e) {
     console.warn(`[app-check] verification failed (${context})`, (e as Error).message);
-    if (enforce) throw new AppError("forbidden", `App Check token invalid (${context})`, { userMessage: "This request could not be verified. Please reload the page and try again." });
+    if (enforce)
+      throw new AppError("forbidden", `App Check token invalid (${context})`, {
+        userMessage: "This request could not be verified. Please reload the page and try again.",
+      });
   }
 }

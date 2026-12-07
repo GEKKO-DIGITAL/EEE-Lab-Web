@@ -35,9 +35,18 @@ export const SEARCH_SOURCES = {
   [COLLECTIONS.events]: { type: "event", project: eventToSearchDoc as Projector<Event> },
   [COLLECTIONS.news]: { type: "news", project: newsToSearchDoc as Projector<News> },
   [COLLECTIONS.projects]: { type: "project", project: projectToSearchDoc as Projector<Project> },
-  [COLLECTIONS.researchAreas]: { type: "research", project: researchAreaToSearchDoc as Projector<ResearchArea> },
-  [COLLECTIONS.opportunities]: { type: "opportunity", project: opportunityToSearchDoc as Projector<Opportunity> },
-  [COLLECTIONS.achievements]: { type: "achievement", project: achievementToSearchDoc as Projector<Achievement> },
+  [COLLECTIONS.researchAreas]: {
+    type: "research",
+    project: researchAreaToSearchDoc as Projector<ResearchArea>,
+  },
+  [COLLECTIONS.opportunities]: {
+    type: "opportunity",
+    project: opportunityToSearchDoc as Projector<Opportunity>,
+  },
+  [COLLECTIONS.achievements]: {
+    type: "achievement",
+    project: achievementToSearchDoc as Projector<Achievement>,
+  },
 } as const satisfies Record<string, { type: SearchDocType; project: Projector<never> }>;
 
 export type SearchSource = keyof typeof SEARCH_SOURCES;
@@ -46,7 +55,11 @@ export type SearchSource = keyof typeof SEARCH_SOURCES;
  * Idempotent: writes the projection when the entity is searchable, otherwise
  * removes any stale entry. Safe to run on every write and on retries.
  */
-export async function syncSearchDoc<T extends { id: string }>(source: SearchSource, after: T | null, id: string) {
+export async function syncSearchDoc<T extends { id: string }>(
+  source: SearchSource,
+  after: T | null,
+  id: string,
+) {
   const { type, project } = SEARCH_SOURCES[source];
   const ref = db().collection(COLLECTIONS.searchDocs).doc(searchDocId(type, id));
   const doc = after ? (project as unknown as Projector<T>)(after, nowIso()) : null;

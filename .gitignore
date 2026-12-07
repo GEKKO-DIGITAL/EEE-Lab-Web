@@ -5,6 +5,7 @@ node_modules/
 
 # build
 .next/
+.next-e2e/
 out/
 dist/
 # Compiled Cloud Functions only — never source folders named lib/
@@ -34,6 +35,7 @@ pubsub-debug.log
 # testing
 coverage/
 playwright-report/
+demo-output/
 test-results/
 blob-report/
 
@@ -47,3 +49,13 @@ pnpm-debug.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# local info for this portal
+/info/
+
+# local secrets (keep them in secrets/; only its README is tracked)
+/secrets/*
+!/secrets/README.md
+/credentials.txt
+/service_account.json
+*firebase-adminsdk*.json
