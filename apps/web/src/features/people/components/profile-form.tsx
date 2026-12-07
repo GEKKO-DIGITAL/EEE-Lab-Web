@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import type { PersonPrivateContact, PersonPublic } from "@eee/schemas";
 
+import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -44,6 +45,9 @@ const schema = z.object({
   linkedin: optionalUrl,
   github: optionalUrl,
   orcid: optionalUrl,
+  researchgate: optionalUrl,
+  scopus: optionalUrl,
+  webofscience: optionalUrl,
   phone: z.string().trim().max(32),
   personalEmail: z.string().trim().email("Enter a valid email").max(254).or(z.literal("")),
 });
@@ -71,6 +75,9 @@ export function ProfileForm({
       scholar: person.links.scholar ?? "",
       linkedin: person.links.linkedin ?? "",
       github: person.links.github ?? "",
+      researchgate: person.links.researchgate ?? "",
+      scopus: person.links.scopus ?? "",
+      webofscience: person.links.webofscience ?? "",
       orcid: person.links.orcid ?? "",
       phone: contact?.phone ?? "",
       personalEmail: contact?.personalEmail ?? "",
@@ -95,6 +102,9 @@ export function ProfileForm({
           linkedin: v.linkedin || undefined,
           github: v.github || undefined,
           orcid: v.orcid || undefined,
+          researchgate: v.researchgate || undefined,
+          scopus: v.scopus || undefined,
+          webofscience: v.webofscience || undefined,
         },
         phone: v.phone,
         personalEmail: v.personalEmail,
@@ -202,24 +212,18 @@ export function ProfileForm({
 
         <Fieldset title="Links" description="Public. Leave blank to hide.">
           <div className="grid gap-5 sm:grid-cols-2">
-            {(
-              [
-                ["website", "Website"],
-                ["scholar", "Google Scholar"],
-                ["linkedin", "LinkedIn"],
-                ["github", "GitHub"],
-                ["orcid", "ORCID"],
-              ] as const
-            ).map(([name, label]) => (
+            {PROFILE_LINKS.map(({ key: name, label, Icon, placeholder }) => (
               <FormField
                 key={name}
                 control={form.control}
                 name={name}
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{label}</FormLabel>
+                    <FormLabel className="flex items-center gap-2">
+                      <Icon /> {label}
+                    </FormLabel>
                     <FormControl>
-                      <Input type="url" inputMode="url" placeholder="https://" {...field} />
+                      <Input type="url" inputMode="url" placeholder={placeholder} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

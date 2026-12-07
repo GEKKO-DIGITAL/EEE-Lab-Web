@@ -19,6 +19,14 @@ export type PersonType = z.infer<typeof personType>;
 export const personVisibility = z.enum(["public", "members", "hidden"]);
 export type PersonVisibility = z.infer<typeof personVisibility>;
 
+/** Where a person appears on the public Leadership page. */
+export const leadershipGroup = z.enum(["advisory", "joint-director"]);
+export type LeadershipGroup = z.infer<typeof leadershipGroup>;
+export const LEADERSHIP_GROUP_LABEL: Record<LeadershipGroup, string> = {
+  advisory: "Advisory Board",
+  "joint-director": "Joint Director",
+};
+
 export const teacherDesignations = [
   "Professor",
   "Associate Professor",
@@ -26,6 +34,7 @@ export const teacherDesignations = [
   "Lecturer",
   "Adjunct Faculty",
   "Professor Emeritus",
+  "Joint Director, MRSL",
 ] as const;
 
 /** `people/{personId}` — unified directory for students, alumni, teachers, staff. */
@@ -56,6 +65,8 @@ export const personSchema = baseDoc.extend({
   interests: z.array(z.string().trim().max(60)).max(20).default([]),
   headline: mediumText.nullable().default(null),
   bio: longText.nullable().default(null),
+  /** Leadership: a short message to visitors, shown on the home page. Entered by an admin. */
+  message: z.string().trim().max(1500).nullable().default(null),
   photoPath: storagePath.nullable().default(null),
   links: linksSchema.default({}),
   /** Institutional email shown publicly for teachers only. */
@@ -67,6 +78,19 @@ export const personSchema = baseDoc.extend({
   userUid: z.string().nullable().default(null),
   /** Display priority for teachers (lower first). */
   rank: z.number().int().default(100),
+  /** Set for Advisory Board members and Joint Directors; drives the Leadership page. */
+  leadershipGroup: leadershipGroup.nullable().default(null),
+  /** Lab supervisor key (`mrz`, `dmzh`); lets pages group students by supervisor. */
+  supervisorKey: z.string().trim().max(20).nullable().default(null),
+  /** Thesis team number from the lab roster; members of one team share it. */
+  thesisTeam: z.number().int().min(1).nullable().default(null),
+  /** Alumni: country of current institution or workplace. */
+  country: z.string().trim().max(60).nullable().default(null),
+  /**
+   * Lower-cased emails allowed to claim this profile at sign-up. Server-only:
+   * never part of a public or member DTO.
+   */
+  claimEmails: z.array(z.string()).max(5).default([]),
   searchTokens: z.array(z.string()).default([]),
 });
 export type Person = z.infer<typeof personSchema>;
@@ -109,9 +133,12 @@ export const personAdminInput = z.object({
   interests: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   headline: mediumText.optional().or(z.literal("")),
   bio: longText.optional().or(z.literal("")),
+  message: z.string().trim().max(1500).optional().or(z.literal("")),
   publicEmail: email.optional().or(z.literal("")),
   visibility: personVisibility.default("public"),
   rank: z.coerce.number().int().min(0).max(999).default(100),
+  leadershipGroup: leadershipGroup.nullable().default(null),
+  links: linksSchema.optional(),
 });
 export type PersonAdminInput = z.infer<typeof personAdminInput>;
 
@@ -134,11 +161,17 @@ export const personPublicSchema = personSchema.pick({
   interests: true,
   headline: true,
   bio: true,
+  message: true,
   links: true,
   publicEmail: true,
   paperCount: true,
   projectCount: true,
   rank: true,
+  supervisorKey: true,
+  thesisTeam: true,
+  country: true,
+  leadershipGroup: true,
+  photoPath: true,
 });
 export type PersonPublic = z.infer<typeof personPublicSchema>;
 

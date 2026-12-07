@@ -13,7 +13,7 @@ export function PaperRow({ paper, className }: { paper: PaperPublic; className?:
     <Link
       href={`/papers/${paper.id}`}
       className={cn(
-        "hover:bg-accent/40 group grid grid-cols-[64px_minmax(0,1fr)] gap-4 border-b py-4 transition-colors last:border-b-0 sm:grid-cols-[72px_minmax(0,1fr)_40px]",
+        "reveal hover:bg-accent/40 group grid grid-cols-[64px_minmax(0,1fr)] gap-4 border-b py-4 transition-colors last:border-b-0 sm:grid-cols-[72px_minmax(0,1fr)_40px]",
         className,
       )}
     >

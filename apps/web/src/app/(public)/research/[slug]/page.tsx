@@ -1,3 +1,5 @@
+import { isPublicRouteDisabled } from "@eee/rbac";
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +18,9 @@ import {
   getResearchAreaBySlug,
   toResearchPublicWithCover,
 } from "@/features/research/research.repo";
+
+// Switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
+const showProjects = !isPublicRouteDisabled("/projects");
 
 export const revalidate = 600;
 
@@ -100,8 +105,8 @@ export default async function ResearchAreaPage({ params }: Props) {
       {teachers.items.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader
-            eyebrow="Faculty"
-            title="Faculty in this area"
+            eyebrow="Supervisors"
+            title="Supervisors in this area"
             action={
               <Link
                 href={`/people/teachers?area=${area.id}`}
@@ -141,7 +146,7 @@ export default async function ResearchAreaPage({ params }: Props) {
         </section>
       ) : null}
 
-      {projects.items.length > 0 ? (
+      {showProjects && projects.items.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader
             eyebrow="Student work"

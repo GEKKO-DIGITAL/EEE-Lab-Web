@@ -144,7 +144,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
               name="requestedStudentId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Student ID</FormLabel>
+                  <FormLabel>Student ID (optional)</FormLabel>
                   <FormControl>
                     <Input className="num" {...field} />
                   </FormControl>

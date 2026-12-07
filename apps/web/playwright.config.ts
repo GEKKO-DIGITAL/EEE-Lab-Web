@@ -30,6 +30,8 @@ export default defineConfig({
       NEXT_PUBLIC_AUTH_MODE: "demo",
       SESSION_SECRET: process.env.SESSION_SECRET ?? "e2e-secret-e2e-secret-e2e-secret-e2e-secret",
       NEXT_PUBLIC_SITE_URL: baseURL,
+      SESSION_COOKIE_NAME: "eee_session",
+      SESSION_MAX_AGE_DAYS: "5",
     },
   },
 });

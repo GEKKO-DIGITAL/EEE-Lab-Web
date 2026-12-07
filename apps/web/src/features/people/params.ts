@@ -22,21 +22,20 @@ export const PEOPLE_COPY: Record<
   { title: string; description: string; eyebrow: string }
 > = {
   teachers: {
-    eyebrow: "People · Faculty",
-    title: "Faculty",
+    eyebrow: "People · Supervisors",
+    title: "Supervisors",
     description:
-      "Professors, lecturers and adjunct faculty, ordered by seniority. Each profile lists research areas, publications and supervised projects.",
+      "The faculty who direct and supervise work in the lab. Each profile lists research areas, publications and supervised theses.",
   },
   students: {
     eyebrow: "People · Students",
     title: "Students",
-    description:
-      "Current undergraduate and graduate students by batch. Search by name; members can also search by student ID.",
+    description: "Running lab students, grouped by supervisor, with their batch and thesis team.",
   },
   alumni: {
     eyebrow: "People · Alumni",
     title: "Alumni",
     description:
-      "Graduates of the department and where they are now, across industry, research and public service.",
+      "Lab alumni and where they went next: universities and countries around the world.",
   },
 };

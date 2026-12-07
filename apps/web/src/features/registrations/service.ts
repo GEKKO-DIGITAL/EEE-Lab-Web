@@ -4,7 +4,7 @@ import { normalizeId } from "@eee/search";
 import type { RegistrationProof, User } from "@eee/schemas";
 
 import { listPendingUsers, toAccountRow, type AccountRow } from "@/features/auth/users.repo";
-import { getPersonByStudentId } from "@/features/people/people.repo";
+import { getPersonByClaimEmail, getPersonByStudentId } from "@/features/people/people.repo";
 import type { PickedPerson } from "@/components/shared/person-picker";
 
 /** What the reviewer may see about an uploaded proof (never the storage path). */
@@ -22,10 +22,15 @@ export type RegistrationRow = AccountRow & {
 
 /** Exact student-ID match in the directory, if any (unlinked profiles only). */
 async function suggestFor(
-  user: Pick<User, "requestedStudentId">,
+  user: Pick<User, "requestedStudentId" | "email" | "emailVerified">,
 ): Promise<{ suggested: PickedPerson | null; idTaken: boolean }> {
-  if (!user.requestedStudentId) return { suggested: null, idTaken: false };
-  const p = await getPersonByStudentId(normalizeId(user.requestedStudentId));
+  // A verified email that a profile lists for claiming is the strongest signal (lab roster).
+  const byEmail = user.emailVerified ? await getPersonByClaimEmail(user.email) : null;
+  const p =
+    byEmail ??
+    (user.requestedStudentId
+      ? await getPersonByStudentId(normalizeId(user.requestedStudentId))
+      : null);
   if (!p) return { suggested: null, idTaken: false };
   if (p.userUid) return { suggested: null, idTaken: true };
   return {

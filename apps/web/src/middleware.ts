@@ -36,6 +36,16 @@ export async function middleware(req: NextRequest) {
 
   const decision = decideRoute(pathname, role);
 
+  if (decision === "disabled") {
+    if (pathname.startsWith("/api/")) return NextResponse.json(fail("not-found"), { status: 404 });
+    const res = NextResponse.rewrite(new URL("/__disabled", req.url), {
+      status: 404,
+      request: { headers: requestHeaders },
+    });
+    res.headers.set("content-security-policy", csp);
+    return res;
+  }
+
   // API callers get a JSON envelope (same shape as server actions), never an HTML page.
   if (
     pathname.startsWith("/api/") &&

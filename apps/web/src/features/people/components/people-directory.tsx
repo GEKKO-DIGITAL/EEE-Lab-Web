@@ -9,10 +9,10 @@ import type { Page, PersonPublic, PersonType, ResearchAreaPublic } from "@eee/sc
 
 import type { ColumnDef } from "@/components/admin/data-table";
 import { PersonCard } from "@/components/cards/person-card";
-import { ProfileIcon, profileKindOf } from "@/components/eee/profile-icon";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterChips } from "@/components/shared/filter-chips";
 import { PagedList } from "@/components/shared/paged-list";
+import { PersonPhoto } from "@/components/shared/person-photo";
 import { SearchInput } from "@/components/shared/search-input";
 import { PeopleGridSkeleton } from "@/components/shared/skeletons";
 import { keys } from "@/lib/query/keys";
@@ -20,7 +20,7 @@ import { keys } from "@/lib/query/keys";
 const hrefFor = (p: PersonPublic) => `/people/${p.slug}`;
 
 function detailOf(p: PersonPublic): string {
-  if (p.type === "teacher") return p.designation ?? "Faculty";
+  if (p.type === "teacher") return p.designation ?? "Supervisor";
   if (p.type === "alumni")
     return [p.currentPosition, p.currentOrganization].filter(Boolean).join(" \u00b7 ");
   return p.headline ?? "";
@@ -33,7 +33,9 @@ function peopleColumns(type: PersonType): ColumnDef<PersonPublic, unknown>[] {
       header: "Name",
       cell: ({ row }) => (
         <Link href={hrefFor(row.original)} className="group flex min-w-0 items-center gap-3">
-          <ProfileIcon kind={profileKindOf(row.original.type)} size="sm" />
+          <span className="relative block aspect-[4/5] w-8 shrink-0">
+            <PersonPhoto person={row.original} fill rounded="rounded-md" sizes="32px" />
+          </span>
           <span className="group-hover:text-primary truncate font-medium">
             {row.original.fullName}
           </span>

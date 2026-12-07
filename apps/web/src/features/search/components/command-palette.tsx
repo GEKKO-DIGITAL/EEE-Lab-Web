@@ -24,9 +24,8 @@ import { SearchHitIcon } from "./search-hit-icon";
 import { useSearch } from "../use-search";
 
 const QUICK_LINKS: { label: string; href: string; type: SearchDocType }[] = [
-  { label: "Faculty directory", href: "/people/teachers", type: "person" },
+  { label: "Supervisors", href: "/people/teachers", type: "person" },
   { label: "Publications", href: "/papers", type: "paper" },
-  { label: "Upcoming events", href: "/events", type: "event" },
   { label: "News & notices", href: "/news", type: "news" },
   { label: "Research areas", href: "/research", type: "research" },
 ];

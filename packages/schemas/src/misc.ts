@@ -110,6 +110,25 @@ export const siteSettingsSchema = z.object({
       twitter: z.string().url().optional().or(z.literal("")),
     })
     .default({}),
+  /** "About the lab" block on the home page; hidden while `body` is empty. */
+  about: z
+    .object({
+      title: z.string().trim().max(160).default(""),
+      body: z.string().trim().max(2000).default(""),
+      established: z.string().trim().max(20).default(""),
+      tools: z.array(z.string().trim().min(1).max(40)).max(24).default([]),
+    })
+    .default({}),
+  /** Partner and collaborator institutions, shown as a strip on the home page. */
+  partners: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(120),
+        url: z.string().url().optional().or(z.literal("")),
+      }),
+    )
+    .max(24)
+    .default([]),
   features: z
     .object({
       publicSignUp: z.boolean().default(true),

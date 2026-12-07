@@ -14,7 +14,7 @@ const DEFAULTS: SiteSettings = {
   name: siteConfig.name,
   shortName: siteConfig.shortName,
   tagline: siteConfig.tagline,
-  heroTitle: "Engineering the systems that power, connect and sense the world.",
+  heroTitle: "Materials Research and Simulation Lab",
   heroSubtitle: siteConfig.description,
   contactEmail: siteConfig.contact.email,
   contactPhone: siteConfig.contact.phone,
@@ -26,6 +26,8 @@ const DEFAULTS: SiteSettings = {
     twitter: "",
   },
   features: { publicSignUp: true, opportunities: true, gallery: true, projectsShowcase: true },
+  about: { title: "", body: "", established: "", tools: [] },
+  partners: [],
 };
 
 export default async function SettingsPage() {
