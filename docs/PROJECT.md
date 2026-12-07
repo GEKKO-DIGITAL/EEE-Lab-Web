@@ -60,6 +60,19 @@ Everything sensitive lives in `secrets/` at the repo root. The folder is gitigno
 from Vercel uploads; see `secrets/README.md` for the file list. Never commit keys, and never paste
 them into chat or issues.
 
+## Local setup against dev (for teammates)
+
+To run the app locally on the same data as the dev site:
+
+1. Get `secrets/env.dev.local` from a maintainer, privately. It contains the dev server key, so
+   it never goes in git, chat, email bodies or issues.
+2. Copy it to `apps/web/.env.local`.
+3. Run `pnpm install`, then `pnpm dev`, and open http://localhost:3000.
+4. Sign in with the dev test accounts below.
+
+Local changes write to the real dev database that the dev site also uses. That is fine for testing,
+but don't delete shared content. The file only reaches `eee-lab-web-dev`, never production.
+
 ## Dev test accounts
 
 There are three shared accounts on the **dev** site only: Admin (full access), Student and Alumni.
