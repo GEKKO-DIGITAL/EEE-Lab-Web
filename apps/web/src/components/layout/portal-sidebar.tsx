@@ -34,7 +34,7 @@ export function PortalSidebar({
       className={cn("flex h-full flex-col gap-6 overflow-y-auto px-3 py-4", className)}
     >
       <div className="px-2">
-        <Logo />
+        <Logo withCrest />
       </div>
       {groups.map((g) => (
         <div key={g.heading} className="flex flex-col gap-1">

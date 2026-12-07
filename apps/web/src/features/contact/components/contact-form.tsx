@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Send } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -51,6 +51,14 @@ export function ContactForm() {
     resolver: zodResolver(formSchema),
     defaultValues: { name: "", email: "", subject: "", body: "", topic: "general", website: "" },
   });
+
+  // "?topic=research" (e.g. from the home page's collaboration section) preselects the topic.
+  // Read on the client so the page itself stays static.
+  useEffect(() => {
+    const topic = new URLSearchParams(window.location.search).get("topic");
+    const match = TOPICS.find((t) => t.value === topic);
+    if (match) form.setValue("topic", match.value);
+  }, [form]);
 
   function onSubmit(values: ContactInput) {
     start(async () => {

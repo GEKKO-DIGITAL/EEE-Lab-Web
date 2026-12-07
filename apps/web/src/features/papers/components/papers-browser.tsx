@@ -105,10 +105,13 @@ export function PapersBrowser({
   initialPage,
   years,
   areas,
+  authorName = null,
 }: {
   initialPage: Page<PaperPublic>;
   years: number[];
   areas: ResearchAreaPublic[];
+  /** Name for the `?author=` filter, resolved on the server. */
+  authorName?: string | null;
 }) {
   const [f, setF] = useQueryStates(
     {
@@ -116,6 +119,7 @@ export function PapersBrowser({
       year: parseAsInteger,
       type: parseAsString.withDefault(""),
       area: parseAsString.withDefault(""),
+      author: parseAsString.withDefault(""),
     },
     { history: "replace", shallow: true },
   );
@@ -125,10 +129,11 @@ export function PapersBrowser({
       year: f.year ?? null,
       type: f.type || null,
       area: f.area || null,
+      author: f.author || null,
     }),
     [f],
   );
-  const pristine = !f.q && !f.year && !f.type && !f.area;
+  const pristine = !f.q && !f.year && !f.type && !f.area && !f.author;
 
   return (
     <div className="flex flex-col gap-5">
@@ -174,6 +179,22 @@ export function PapersBrowser({
           </Select>
         </div>
       </div>
+      {f.author ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Showing publications by</span>
+          <span className="bg-accent text-accent-foreground inline-flex items-center gap-1.5 rounded-full py-0.5 pl-3 pr-1 font-medium">
+            {authorName ?? "this author"}
+            <button
+              type="button"
+              onClick={() => void setF({ author: "" })}
+              className="hover:bg-background/60 rounded-full px-1.5 text-xs"
+              aria-label="Clear author filter"
+            >
+              ✕
+            </button>
+          </span>
+        </div>
+      ) : null}
       <FilterChips
         ariaLabel="Publication type"
         value={f.type}

@@ -11,7 +11,7 @@ import { safeAction } from "@/lib/errors/action-result";
 import {
   CACHE_TAGS,
   computePublicStats,
-  getSiteSettings,
+  getSiteSettingsFresh,
   saveSettings,
   saveStats,
 } from "./site.repo";
@@ -20,7 +20,7 @@ export async function saveSettingsAction(raw: unknown) {
   return safeAction("settings.save", async () => {
     const actor = await requirePermission("settings:edit");
     const input = siteSettingsSchema.omit({ updatedAt: true, updatedBy: true }).parse(raw);
-    const before = await getSiteSettings();
+    const before = await getSiteSettingsFresh();
     await saveSettings({ ...input, updatedAt: new Date().toISOString(), updatedBy: actor.uid });
     const changed = Object.keys(input).filter(
       (k) =>

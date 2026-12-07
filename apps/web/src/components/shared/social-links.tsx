@@ -87,7 +87,7 @@ export function SocialLinks({
             aria-label={i.label}
             title={i.label}
             className={cn(
-              "focus-visible:ring-ring inline-flex size-9 items-center justify-center rounded-full border transition-[background-color,color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-transparent hover:text-white focus-visible:outline-none focus-visible:ring-2 motion-reduce:hover:translate-y-0",
+              "focus-visible:ring-ring inline-flex size-9 items-center justify-center rounded-full border transition-[background-color,color,border-color,translate,scale] duration-200 hover:-translate-y-0.5 hover:scale-110 hover:border-transparent hover:text-white focus-visible:outline-none focus-visible:ring-2 motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100",
               tone === "inverse"
                 ? "border-white/25 bg-white/5 text-white/85"
                 : "bg-card text-muted-foreground",

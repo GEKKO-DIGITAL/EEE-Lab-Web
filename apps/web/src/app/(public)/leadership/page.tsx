@@ -1,119 +1,107 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import type { PersonPublic } from "@eee/schemas";
+import { LAB_ROLE_TIERS } from "@eee/schemas";
 
-import { PersonPhoto } from "@/components/shared/person-photo";
+import { LabRoleTier } from "@/components/cards/lab-role-tier";
+import { LeaderCard, LeadershipTiers } from "@/components/cards/leader-card";
 import { Container, PageHeader } from "@/components/shared/page-header";
-import { listLeadership } from "@/features/people/people.repo";
+import { listLabRoleHolders, listLeadership } from "@/features/people/people.repo";
 
 export const metadata: Metadata = {
   title: "Leadership",
   description:
-    "The Advisory Board and Joint Directors of the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC.",
+    "How the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC is organised: Advisory Board, Executive Leadership, Research Management and Coordination, and Research Personnel.",
 };
 export const revalidate = 600;
 
-function LeaderCard({ person, size }: { person: PersonPublic; size: "lg" | "md" }) {
-  return (
-    <Link
-      href={`/people/${person.slug}`}
-      className="bg-card hover:border-foreground/20 focus-visible:ring-ring group flex items-center gap-4 rounded-xl border p-4 transition-[box-shadow,border-color] duration-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 sm:p-5"
-    >
-      <div
-        className={
-          size === "lg" ? "relative size-20 shrink-0 sm:size-24" : "relative size-16 shrink-0"
-        }
-      >
-        <PersonPhoto person={person} fill sizes="96px" />
-      </div>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="font-display text-[17px] font-semibold leading-snug">
-          {person.fullName}
-        </span>
-        <span className="text-primary text-sm font-medium">{person.designation}</span>
-        {person.headline ? (
-          <span className="text-muted-foreground mt-1 text-[13px] leading-snug">
-            {person.headline}
-          </span>
-        ) : null}
-      </div>
-    </Link>
-  );
-}
-
-function Group({
+function GroupHeader({
   id,
   eyebrow,
   title,
   note,
-  people,
-  size,
 }: {
   id: string;
   eyebrow: string;
   title: string;
   note: string;
-  people: PersonPublic[];
-  size: "lg" | "md";
 }) {
-  if (people.length === 0) return null;
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <span className="num text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-          {eyebrow}
-        </span>
-        <h2 id={id} className="font-display text-2xl font-semibold tracking-tight">
-          {title}
-        </h2>
-        <p className="text-muted-foreground max-w-2xl text-sm">{note}</p>
-      </div>
-      <div
-        className={
-          size === "lg" ? "grid gap-4 md:grid-cols-2" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-        }
-      >
-        {people.map((p) => (
-          <LeaderCard key={p.id} person={p} size={size} />
-        ))}
-      </div>
-    </section>
+    <div className="flex flex-col items-center gap-1 text-center">
+      <span className="num text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+        {eyebrow}
+      </span>
+      <h2 id={id} className="font-display text-2xl font-semibold tracking-tight">
+        {title}
+      </h2>
+      <p className="text-muted-foreground max-w-2xl text-sm">{note}</p>
+    </div>
   );
 }
 
+const TIER_NOTE: Record<(typeof LAB_ROLE_TIERS)[number]["key"], string> = {
+  coordination:
+    "Coordinators who run the lab's research programme, publications, partnerships, computing and training.",
+  personnel:
+    "Faculty, research associates and students carrying out the lab's research. Positions are assigned by the Joint Directors.",
+};
+
 export default async function LeadershipPage() {
-  const [directors, board] = await Promise.all([
+  const [directors, board, holders] = await Promise.all([
     listLeadership("joint-director"),
     listLeadership("advisory"),
+    listLabRoleHolders(),
   ]);
 
   return (
-    <Container className="flex flex-col gap-14 py-10 sm:py-14">
+    <Container className="flex flex-col gap-16 py-10 sm:py-14">
       <PageHeader
         eyebrow="Materials Research and Simulation Lab"
-        title="Leadership"
-        description="The lab is guided by its Joint Directors and supported by an Advisory Board of university leadership."
+        title="Organisational structure"
+        description="MRSL works under an Advisory Board of university leadership, is directed by two Joint Directors, and runs its research through coordinators and research personnel."
       />
-      <Group
-        id="directors"
-        eyebrow="Lab direction"
-        title="Joint Directors"
-        note="Day-to-day direction of the lab, thesis supervision and research planning."
-        people={directors}
-        size="lg"
-      />
-      <Group
-        id="advisory"
-        eyebrow="Governance"
-        title="Advisory Board"
-        note="University leadership advising the lab on strategy, resources and partnerships."
-        people={board}
-        size="md"
-      />
-      {directors.length === 0 && board.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Leadership profiles will appear here soon.</p>
-      ) : null}
+      <section aria-labelledby="advisory" className="flex flex-col gap-6">
+        <GroupHeader
+          id="advisory"
+          eyebrow="A · Governance"
+          title="Advisory Board"
+          note="The Honourable Vice-Chancellor chairs the board; the Pro-Vice-Chancellor, Treasurer, CRP Director, Dean of FSE and Chairman of the Department of EEE are members."
+        />
+        {board.length > 0 ? (
+          <LeadershipTiers board={board} />
+        ) : (
+          <p className="text-muted-foreground text-center text-sm">
+            Board profiles will appear here soon.
+          </p>
+        )}
+      </section>
+      <section aria-labelledby="executive" className="flex flex-col gap-6">
+        <GroupHeader
+          id="executive"
+          eyebrow="B · Lab direction"
+          title="Executive Leadership"
+          note="Two Joint Directors lead the lab: research planning, thesis supervision and day-to-day direction."
+        />
+        {directors.length > 0 ? (
+          <ul className="grid w-full gap-4 md:grid-cols-2">
+            {directors.map((p) => (
+              <li key={p.id}>
+                <LeaderCard person={p} size="lg" />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+      {LAB_ROLE_TIERS.map((tier, i) => (
+        <section key={tier.key} aria-labelledby={tier.key} className="flex flex-col gap-6">
+          <GroupHeader
+            id={tier.key}
+            eyebrow={`${String.fromCharCode(67 + i)} · ${i === 0 ? "Coordination" : "Research team"}`}
+            title={tier.title}
+            note={TIER_NOTE[tier.key]}
+          />
+          <LabRoleTier roles={tier.roles} holders={holders} />
+        </section>
+      ))}
     </Container>
   );
 }

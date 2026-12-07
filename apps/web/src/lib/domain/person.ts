@@ -70,6 +70,7 @@ export function buildPersonDoc(
     interests: input.interests,
     headline: blank(input.headline),
     bio: blank(input.bio),
+    message: blank(input.message),
     photoPath: ctx.existing?.photoPath ?? null,
     links: input.links
       ? (Object.fromEntries(
@@ -83,6 +84,8 @@ export function buildPersonDoc(
     userUid: ctx.existing?.userUid ?? null,
     rank: input.rank,
     leadershipGroup: input.leadershipGroup ?? null,
+    labRole: input.labRole ?? null,
+    staffId: blank(input.staffId),
     supervisorKey: ctx.existing?.supervisorKey ?? null,
     thesisTeam: ctx.existing?.thesisTeam ?? null,
     country: ctx.existing?.country ?? null,

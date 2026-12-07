@@ -1,3 +1,4 @@
+import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { cn } from "@/lib/utils";
 
 export function PageHeader({
@@ -15,8 +16,12 @@ export function PageHeader({
 }) {
   return (
     <div
-      className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}
+      className={cn(
+        "relative isolate flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between",
+        className,
+      )}
     >
+      <MaterialsWatermark className="-top-10 right-0 hidden h-[calc(100%+5rem)] max-h-64 w-auto md:block" />
       <div className="flex max-w-3xl flex-col gap-2">
         {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}
         <h1 className="animate-rise text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -46,7 +51,10 @@ export function SectionHeader({
 }) {
   return (
     <div
-      className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}
+      className={cn(
+        "reveal flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between",
+        className,
+      )}
     >
       <div className="flex max-w-2xl flex-col gap-1.5">
         {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}

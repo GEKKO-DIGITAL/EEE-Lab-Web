@@ -9,7 +9,10 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
+  LAB_ROLE_LABEL,
+  LAB_ROLE_TIERS,
   LEADERSHIP_GROUP_LABEL,
+  labRole,
   leadershipGroup,
   personType,
   personVisibility,
@@ -36,7 +39,9 @@ import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -69,10 +74,13 @@ const schema = z.object({
   interests: z.string().trim().max(1200),
   headline: z.string().trim().max(600),
   bio: z.string().trim().max(20_000),
+  message: z.string().trim().max(1500),
   publicEmail: z.string().trim().email("Enter a valid email").or(z.literal("")),
   visibility: personVisibility,
   rank: z.coerce.number().int().min(0).max(999),
   leadershipGroup: z.enum(["none", ...leadershipGroup.options]),
+  labRole: z.enum(["none", ...labRole.options]),
+  staffId: z.string().trim().max(20),
   links: z.object(Object.fromEntries(LINK_KEYS.map((k) => [k, optionalUrl]))),
 });
 type Values = z.infer<typeof schema>;
@@ -114,16 +122,20 @@ export function PersonForm({
       interests: person?.interests.join(", ") ?? "",
       headline: person?.headline ?? "",
       bio: person?.bio ?? "",
+      message: person?.message ?? "",
       publicEmail: person?.publicEmail ?? "",
       visibility: person?.visibility ?? "public",
       rank: person?.rank ?? 100,
       leadershipGroup: person?.leadershipGroup ?? "none",
+      labRole: person?.labRole ?? "none",
+      staffId: person?.staffId ?? "",
       links: Object.fromEntries(
         LINK_KEYS.map((k) => [k, person?.links?.[k] ?? ""]),
       ) as Values["links"],
     },
   });
   const type = form.watch("type");
+  const leadership = form.watch("leadershipGroup");
   const academic = type === "student" || type === "alumni";
   const faculty = type === "teacher" || type === "staff";
 
@@ -135,6 +147,7 @@ export function PersonForm({
           ...v,
           graduationYear: v.graduationYear ? Number(v.graduationYear) : null,
           leadershipGroup: v.leadershipGroup === "none" ? null : v.leadershipGroup,
+          labRole: v.labRole === "none" ? null : v.labRole,
           researchAreaIds: areaIds,
           links: Object.fromEntries(
             Object.entries(v.links).filter(([, u]) => u),
@@ -274,6 +287,57 @@ export function PersonForm({
               />
             </div>
           ) : null}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="labRole"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>MRSL position</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="none">No position</SelectItem>
+                      {LAB_ROLE_TIERS.map((tier) => (
+                        <SelectGroup key={tier.key}>
+                          <SelectLabel>{tier.title}</SelectLabel>
+                          {tier.roles.map((r) => (
+                            <SelectItem key={r} value={r}>
+                              {LAB_ROLE_LABEL[r]}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    Coordination or research personnel role, listed on /leadership.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {faculty ? (
+              <FormField
+                control={form.control}
+                name="staffId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Staff ID</FormLabel>
+                    <FormControl>
+                      <Input className="num" placeholder="2487" {...field} />
+                    </FormControl>
+                    <FormDescription>University employee ID, shown on /leadership.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : null}
+          </div>
           {faculty ? (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               <FormField
@@ -421,6 +485,25 @@ export function PersonForm({
               </FormItem>
             )}
           />
+          {leadership !== "none" ? (
+            <FormField
+              control={form.control}
+              name="message"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Message for the home page</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      rows={4}
+                      placeholder="A short message from this leader to visitors (a few sentences)."
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : null}
           <FormField
             control={form.control}
             name="interests"

@@ -1,3 +1,4 @@
+import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { cn } from "@/lib/utils";
 
 /** Compact header used across portal screens. */
@@ -14,8 +15,12 @@ export function PortalPageHeader({
 }) {
   return (
     <div
-      className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}
+      className={cn(
+        "relative isolate flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between",
+        className,
+      )}
     >
+      <MaterialsWatermark className="-top-8 right-0 hidden h-[calc(100%+4rem)] max-h-44 w-auto md:block" />
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description ? (

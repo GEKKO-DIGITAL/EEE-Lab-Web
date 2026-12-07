@@ -105,8 +105,8 @@ export default async function ResearchAreaPage({ params }: Props) {
       {teachers.items.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader
-            eyebrow="Faculty"
-            title="Faculty in this area"
+            eyebrow="Supervisors"
+            title="Supervisors in this area"
             action={
               <Link
                 href={`/people/teachers?area=${area.id}`}
