@@ -171,9 +171,20 @@ export default async function PersonPage({ params }: Props) {
               </Link>
             }
           />
-          <div className="bg-card rounded-xl border px-4">
-            {papers.map((p) => (
-              <PaperRow key={p.id} paper={p} />
+          <div className="flex flex-col gap-6">
+            {[...new Set(papers.map((p) => p.year))].map((year) => (
+              <div key={year} className="grid gap-3 md:grid-cols-[80px_1fr] md:gap-6">
+                <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
+                  {year}
+                </h3>
+                <div className="bg-card rounded-xl border px-4">
+                  {papers
+                    .filter((p) => p.year === year)
+                    .map((p) => (
+                      <PaperRow key={p.id} paper={p} />
+                    ))}
+                </div>
+              </div>
             ))}
           </div>
         </section>

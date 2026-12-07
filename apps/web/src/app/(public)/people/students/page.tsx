@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 export default async function StudentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; batch?: string }>;
 }) {
-  const { view } = await searchParams;
-  return <PeoplePage segment="students" view={view} />;
+  const { view, batch } = await searchParams;
+  return <PeoplePage segment="students" view={view} batch={batch} />;
 }
