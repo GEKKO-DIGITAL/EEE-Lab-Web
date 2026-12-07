@@ -44,6 +44,7 @@ These run in `apps/web` and need `.env.local` or env vars pointing at the right 
 pnpm seed           # seed demo content
 pnpm import:mrsl    # import the lab's member list
 pnpm test-accounts --out ../../secrets/dev-test-accounts.md --yes   # dev only, see below
+pnpm seed:dev-content --yes   # dev only: real papers (ORCID), research areas, news, About text
 ```
 
 Deploy Firestore rules and indexes:
@@ -82,7 +83,7 @@ filled with real content from the dashboard to test it end to end.
 | Leadership and messages    | Admin → People → edit a person: leadership group, rank, home message  |
 | Research areas             | Admin → Research                                                      |
 | Highlights                 | Admin → Papers → mark a paper "featured"                              |
-| Upcoming events            | Admin → Events (published, public, future start date)                 |
+| Upcoming events            | Hidden while the events section is switched off in `@eee/rbac`        |
 | Students and alumni        | Admin → People (supervisor, batch, country, current position)         |
 | Recent papers, latest news | Admin → Papers / News                                                 |
 | Partners                   | Admin → Site settings → Partners (one per line, optional link)        |
@@ -106,3 +107,46 @@ filled with real content from the dashboard to test it end to end.
 - **Labels.** `personRole()` in `components/cards/person-card.tsx` is the single place that names a
   person's role (Advisory Board, Joint Director, Supervisor, Student, Alumni).
 - **Theme.** Colours are tokens in `styles/tokens.css`, for light and dark.
+
+## Status (2026-12-07)
+
+**Dev data.** Dev (`eee-lab-web-dev`) now holds real content:
+
+- 97 publications from the two Joint Directors' public ORCID records. Crossref supplied the
+  authors, venue and abstract, lab co-authors are linked, and three papers are featured.
+- 4 research areas derived from those papers.
+- 4 factual news items (one pinned "this is the test site" notice).
+- The About text in Site settings.
+
+All 79 Firestore indexes are deployed to dev. Firestore rules were not redeployed this session.
+
+**Checked with the three test accounts** (locally, against the dev database):
+
+- Admin: dashboard and site settings.
+- Student: dashboard, profile edit and save. Admin pages return 403.
+- Alumni: dashboard, profile edit including position and organisation.
+
+**Open: PR #25** ("fixes found while filling dev") into `dev` is **not merged**. Playwright
+failed:
+
+- `admin CMS › superadmin edits site settings` found no "saved" toast. This may come from the
+  uncached settings read added in this PR, so check it first.
+- Two other tests timed out, which looks like CI flakiness: notifications on mobile, and contact.
+- Fix the failure, re-run, and merge only when every check passes.
+
+What PR #25 contains:
+
+- The missing ascending `broadcastNotifications` index (`targetRooms` + `createdAt`). Without it,
+  member portal pages crash on a fresh database. Check that production has it before release.
+- An uncached admin settings read.
+- A one-time Firestore `settings()` call.
+- The home "Upcoming" section hidden while events are off.
+- `seed:dev-content`.
+
+**Still to do before release:**
+
+- Replace or approve the draft leader messages. The Dean's message is the official text; the
+  others are drafts.
+- Firebase Storage is not enabled on dev, so image uploads (photos, news covers) can't be tested
+  yet.
+- Decide whether local `.env.local` should point at dev instead of prod.
