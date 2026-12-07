@@ -35,6 +35,7 @@ function invalidate(slug?: string) {
   revalidateTag(CACHE_TAGS.people);
   revalidateTag(CACHE_TAGS.stats);
   revalidatePath("/portal/admin/people");
+  revalidatePath("/leadership");
   if (slug) revalidatePath(`/people/${slug}`);
 }
 
@@ -184,6 +185,8 @@ function diffOf<T extends Record<string, unknown>>(a: T, b: T) {
     "visibility",
     "rank",
     "graduationYear",
+    "leadershipGroup",
+    "labRole",
   ] as const;
   const out: Record<string, unknown> = {};
   for (const k of keys) if (a[k] !== b[k]) out[k] = { from: a[k] ?? null, to: b[k] ?? null };
