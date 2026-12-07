@@ -81,7 +81,7 @@ test.describe("public site", () => {
   test("unknown routes show the friendly 404", async ({ page }) => {
     const res = await page.goto("/this/does/not/exist");
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole("heading", { name: /couldn't find that page/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /missing from the lattice/i })).toBeVisible();
   });
 });
 
