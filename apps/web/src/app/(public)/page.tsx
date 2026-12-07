@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { PAPER_TYPE_LABEL } from "@eee/schemas";
 import Link from "next/link";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronRight, Globe2, Landmark } from "lucide-react";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
@@ -36,7 +36,7 @@ export const revalidate = 300;
 
 export default function HomePage() {
   return (
-    <>
+    <div className="stream-in">
       <Hero />
       <Suspense fallback={null}>
         <NewsTicker />
@@ -68,12 +68,12 @@ export default function HomePage() {
             <NewsSection />
           </Suspense>
         </div>
-        <Suspense fallback={null}>
-          <PartnersSection />
+        <Suspense fallback={<CardGridSkeleton count={2} cols="lg:grid-cols-2" />}>
+          <CollaborationSection />
         </Suspense>
         <JoinBand />
       </Container>
-    </>
+    </div>
   );
 }
 
@@ -90,7 +90,10 @@ async function Hero() {
     ["Countries reached", countries],
   ];
   return (
-    <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white dark:bg-[linear-gradient(135deg,#050b22,#0a1a4f_55%,#11367a)]">
+    <section
+      data-hero
+      className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white dark:bg-[linear-gradient(135deg,#050b22,#0a1a4f_55%,#11367a)]"
+    >
       <LatticeCanvas />
       <Container className="relative grid items-end gap-12 py-20 sm:py-28 lg:grid-cols-[1.4fr_1fr] lg:py-32 2xl:py-40">
         <div className="flex max-w-3xl flex-col gap-6 2xl:max-w-4xl">
@@ -256,36 +259,91 @@ async function UpcomingSection() {
   );
 }
 
-/** Partner institutions from Site settings, as a quiet strip of names. */
-async function PartnersSection() {
+/**
+ * Research collaboration, in two parts: national and international. The lab's charter commits it
+ * to both, so the section always shows; each side lists the collaborators an admin has entered
+ * in Site settings, or invites new ones while it is empty.
+ */
+async function CollaborationSection() {
   const settings = await getSiteSettings();
   const partners = settings?.partners ?? [];
-  if (partners.length === 0) return null;
+  const sides = [
+    {
+      scope: "national" as const,
+      icon: Landmark,
+      title: "National collaboration",
+      note: "Universities, research institutes and laboratories in Bangladesh.",
+    },
+    {
+      scope: "international" as const,
+      icon: Globe2,
+      title: "International collaboration",
+      note: "Universities, laboratories and researchers abroad, many of them hosts of our alumni.",
+    },
+  ].map((side) => ({
+    ...side,
+    items: partners.filter((p) => (p.scope ?? "international") === side.scope),
+  }));
   return (
-    <section className="reveal flex flex-col items-center gap-5 text-center">
-      <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-        Partners and collaborators
-      </span>
-      <ul className="flex flex-wrap justify-center gap-x-8 gap-y-3">
-        {partners.map((p) =>
-          p.url ? (
-            <li key={p.name}>
-              <a
-                href={p.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-display text-foreground/70 hover:text-primary text-lg font-semibold transition-colors"
-              >
-                {p.name}
-              </a>
-            </li>
-          ) : (
-            <li key={p.name} className="font-display text-foreground/70 text-lg font-semibold">
-              {p.name}
-            </li>
-          ),
-        )}
-      </ul>
+    <section className="flex flex-col gap-8">
+      <Reveal>
+        <SectionHeader
+          eyebrow="Collaboration"
+          title="Research partners at home and abroad"
+          description="MRSL encourages national and international research collaborations with universities, research institutions, laboratories and individual researchers."
+          action={<MoreLink href="/contact?topic=research">Propose a collaboration</MoreLink>}
+        />
+      </Reveal>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {sides.map((side, i) => (
+          <Reveal
+            key={side.scope}
+            delay={i * 0.08}
+            className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6"
+          >
+            <div className="flex items-start gap-4">
+              <span className="bg-primary/10 text-primary grid size-10 shrink-0 place-items-center rounded-lg">
+                <side.icon className="size-5" aria-hidden="true" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <h3 className="font-display text-xl font-semibold">{side.title}</h3>
+                <p className="text-muted-foreground text-sm">{side.note}</p>
+              </div>
+              {side.items.length ? (
+                <span className="font-display text-primary text-3xl font-semibold leading-none">
+                  {side.items.length}
+                </span>
+              ) : null}
+            </div>
+            {side.items.length ? (
+              <ul className="flex flex-col divide-y text-sm">
+                {side.items.map((p) => (
+                  <li key={p.name} className="py-2">
+                    {p.url ? (
+                      <a
+                        href={p.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-primary group inline-flex items-center gap-1.5 font-medium"
+                      >
+                        {p.name}
+                        <ArrowUpRight className="text-muted-foreground group-hover:text-primary size-3.5" />
+                      </a>
+                    ) : (
+                      <span className="font-medium">{p.name}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground bg-surface rounded-lg border border-dashed px-4 py-3 text-sm">
+                Open to new partners. Write to the lab to start a joint project, student exchange or
+                shared computing work.
+              </p>
+            )}
+          </Reveal>
+        ))}
+      </div>
     </section>
   );
 }
@@ -302,7 +360,7 @@ async function LeadershipSection() {
         <SectionHeader
           eyebrow="Leadership"
           title="Guided by university leadership, directed by two Joint Directors"
-          action={<MoreLink href="/leadership">Leadership</MoreLink>}
+          action={<MoreLink href="/leadership">Full structure</MoreLink>}
         />
       </Reveal>
       {board.length > 0 ? (
@@ -316,7 +374,7 @@ async function LeadershipSection() {
       {directors.length > 0 ? (
         <div className="flex flex-col gap-4">
           <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
-            Joint Directors
+            Executive Leadership · Joint Directors
           </h3>
           <ul className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((d) => (

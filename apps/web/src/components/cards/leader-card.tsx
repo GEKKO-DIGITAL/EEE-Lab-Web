@@ -16,10 +16,13 @@ type Size = "xl" | "lg" | "md";
 export function LeaderCard({
   person,
   size = "md",
+  seat,
   className,
 }: {
   person: PersonPublic;
   size?: Size;
+  /** Role on the body the card sits in, e.g. "Chairman" or "Member" of the Advisory Board. */
+  seat?: string;
   className?: string;
 }) {
   const vertical = size === "xl";
@@ -54,6 +57,11 @@ export function LeaderCard({
           vertical ? "items-center sm:items-start" : "items-start",
         )}
       >
+        {seat ? (
+          <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+            {seat}
+          </span>
+        ) : null}
         {person.designation ? (
           <span
             className={cn(
@@ -74,6 +82,9 @@ export function LeaderCard({
         </span>
         {person.headline && size !== "md" ? (
           <span className="text-muted-foreground text-[13px] leading-snug">{person.headline}</span>
+        ) : null}
+        {person.staffId && size !== "md" ? (
+          <span className="num text-muted-foreground text-xs">ID-{person.staffId}</span>
         ) : null}
         {person.message?.trim() ? (
           <blockquote
@@ -97,7 +108,8 @@ export function LeaderCard({
 /**
  * Advisory Board laid out by precedence (the list arrives ordered by `rank`): the first seat
  * (Vice-Chancellor) alone on top, the next two (Pro-Vice-Chancellor, Treasurer) below, the rest
- * after them. Reads as a hierarchy on every screen size without any numbering.
+ * after them. Reads as a hierarchy on every screen size without any numbering. The first seat
+ * chairs the board; every other seat is a member.
  */
 export function LeadershipTiers({ board }: { board: PersonPublic[] }) {
   if (board.length === 0) return null;
@@ -107,13 +119,13 @@ export function LeadershipTiers({ board }: { board: PersonPublic[] }) {
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="w-full max-w-3xl">
-        <LeaderCard person={head!} size="xl" />
+        <LeaderCard person={head!} size="xl" seat="Chairman" />
       </div>
       {second.length ? (
         <ul className="grid w-full gap-4 md:grid-cols-2">
           {second.map((p) => (
             <li key={p.id}>
-              <LeaderCard person={p} size="lg" />
+              <LeaderCard person={p} size="lg" seat="Member" />
             </li>
           ))}
         </ul>
@@ -122,7 +134,7 @@ export function LeadershipTiers({ board }: { board: PersonPublic[] }) {
         <ul className="flex w-full flex-wrap justify-center gap-4">
           {third.map((p) => (
             <li key={p.id} className="w-full md:w-[calc(50%-0.5rem)]">
-              <LeaderCard person={p} size="lg" />
+              <LeaderCard person={p} size="lg" seat="Member" />
             </li>
           ))}
         </ul>
