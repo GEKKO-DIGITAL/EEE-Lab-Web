@@ -99,7 +99,7 @@ filled with real content from the dashboard to test it end to end.
 | Upcoming events            | Hidden while the events section is switched off in `@eee/rbac`        |
 | Students and alumni        | Admin → People (supervisor, batch, country, current position)         |
 | Recent papers, latest news | Admin → Papers / News                                                 |
-| Partners                   | Admin → Site settings → Partners (one per line, optional link)        |
+| Collaborations             | Admin → Site settings → Research collaborations (national / intl.)    |
 
 ## UI notes
 
@@ -107,13 +107,24 @@ filled with real content from the dashboard to test it end to end.
   and then it flies into the header logo. It plays once per browser session and never for
   reduced-motion visitors. Code: `components/brand/intro-splash.tsx` plus the intro block in
   `styles/globals.css`.
-- **Hero lattice.** `components/eee/lattice-canvas.tsx` draws a watermark-faint crystal. The
-  pointer gently indents it, and a click sends a phonon wave.
+- **Hero lattice.** `components/eee/lattice-canvas.tsx` draws a watermark-faint crystal whose
+  atoms twinkle softly. Atoms near the pointer are nudged aside and spring back on their bonds
+  inside a small gold patch, and a click sends a phonon wave.
+- **Intro handover.** While the intro plays, the page (or the home skeleton, if it is still
+  streaming) waits just below its place and settles in as the mark docks. The home fallback is
+  `HomeSkeleton` in `components/shared/skeletons.tsx`, the same blue hero band and section sizes.
 - **Motion.**
   - Cards and section headings reveal one after another on scroll
     (`components/shared/scroll-reveal.tsx`, Web Animations API, hydration-safe).
   - The hero stats count up.
   - Cards get a cursor spotlight (`.glow-card`).
+- **Organisational structure** (`/leadership`): A. Advisory Board (VC chairs, the rest are
+  members), B. Executive Leadership (the two Joint Directors, with staff IDs), C. Research
+  Management and Coordination and D. Research Personnel. C and D list every position from
+  `LAB_ROLE_TIERS` in `@eee/schemas`; an admin assigns one per person (Admin → People → "MRSL
+  position"), and empty positions read "To be announced".
+- **Collaboration.** The home page shows national and international collaborators side by side
+  (Admin → Site settings → Research collaborations) and always invites new partners.
 - **Leadership.** The Advisory Board is shown by precedence (`rank`): the Vice-Chancellor on top,
   then the Pro-VC and Treasurer, then the rest, with no numbering. Each message sits inside its
   leader's card (`components/cards/leader-card.tsx`).

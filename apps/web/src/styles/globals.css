@@ -718,8 +718,68 @@ html.intro-docking .intro-mark {
  * who prefer reduced motion, simply see the content.
  * ------------------------------------------------------------------------------------------- */
 /* Hero entrance waits under the intro and plays as the intro hands over to the page. */
-html.intro-play:not(.intro-docking) .animate-rise {
+html.intro-play:not(.intro-docking) :is(.animate-rise, .stream-in) {
   animation-play-state: paused;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Intro → page handover. While the intro plays, the page (or its skeleton, if it is still
+ * streaming) waits just below its resting place; when the mark starts docking it settles into
+ * place as the splash fades, so the page arrives instead of being uncovered. Content that streams
+ * in later replaces the skeleton with a short fade (`.stream-in`).
+ * ------------------------------------------------------------------------------------------- */
+html.intro-play main,
+html.intro-play footer {
+  opacity: 0;
+  transform: translateY(18px) scale(0.992);
+  transform-origin: 50% 0;
+}
+
+html.intro-docking main,
+html.intro-docking footer {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity calc(var(--dock-ms, 760ms) * 0.8) var(--ease-out-quart)
+      calc(var(--dock-ms, 760ms) * 0.15),
+    transform var(--dock-ms, 760ms) var(--ease-out-quart);
+}
+
+/* The hero band opens outward from the screen centre, where the mark starts its flight, while
+   the lattice inside it assembles from the same point (components/eee/lattice-canvas.tsx). */
+html.intro-play [data-hero] {
+  clip-path: circle(0% at 50% 42vh);
+}
+
+html.intro-docking [data-hero] {
+  clip-path: circle(150% at 50% 42vh);
+  transition: clip-path var(--dock-ms, 760ms) var(--ease-out-quart);
+}
+
+.stream-in {
+  animation: page-in 0.45s var(--ease-out-quart) both;
+}
+
+/* Skeleton bars on the dark hero band: a slow light sweep. */
+.hero-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: -100% 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.14), transparent);
+  animation: hero-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes hero-sweep {
+  to {
+    translate: 100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stream-in {
+    animation: none;
+  }
 }
 
 /* ---------------------------------------------------------------------------------------------
