@@ -15,6 +15,8 @@ export const SUPERVISORS: Record<
     firstName: string;
     lastName: string;
     rank: number;
+    /** IIUC employee id, shown on the Leadership page. */
+    staffId: string;
     headline: string;
     photo: string;
     bio: string;
@@ -26,6 +28,7 @@ export const SUPERVISORS: Record<
     firstName: "Dr. Md. Zahid",
     lastName: "Hasan",
     rank: 1,
+    staffId: "2487",
     headline: "Associate Professor, Dept. of EEE, IIUC",
     photo: "/people/zahid-hasan.jpg",
     bio: "Qualifications: B.Sc. (Hons) Physics, RU; M.Sc. Physics, RU; M.Phil, CUET; Ph.D., University of Yamanashi, Kofu, Japan.",
@@ -42,6 +45,7 @@ export const SUPERVISORS: Record<
     firstName: "Md.",
     lastName: "Rasheduzzaman",
     rank: 2,
+    staffId: "2486",
     headline: "Associate Professor, Dept. of EEE, IIUC",
     photo: "/people/rasheduzzaman.jpg",
     bio: "Qualifications: B.Sc. (Hons) Applied Physics & Electronic Engineering, Rajshahi University; M.Sc. Applied Physics & Electronic Engineering, Rajshahi University.",
@@ -113,6 +117,7 @@ const EMPTY = {
   interests: [],
   headline: null,
   bio: null,
+  message: null,
   photoPath: null,
   links: {},
   publicEmail: null,
@@ -122,6 +127,8 @@ const EMPTY = {
   userUid: null,
   rank: 100,
   leadershipGroup: null,
+  labRole: null,
+  staffId: null,
   supervisorKey: null,
   thesisTeam: null,
   country: null,
@@ -138,7 +145,14 @@ export const ADVISORY_SEATS: ReadonlyArray<{
   id: string;
   designation: string;
   /** Set once the holder is confirmed; a seat without a name stays hidden. */
-  holder?: { firstName: string; lastName: string; title?: string; photo?: string };
+  holder?: {
+    firstName: string;
+    lastName: string;
+    title?: string;
+    photo?: string;
+    headline?: string;
+    website?: string;
+  };
 }> = [
   {
     id: "mrsl-board-vc",
@@ -174,7 +188,14 @@ export const ADVISORY_SEATS: ReadonlyArray<{
   {
     id: "mrsl-board-dean",
     designation: "Dean, Faculty of Science and Engineering",
-    holder: { title: "Prof. Engr.", firstName: "Md. Razu", lastName: "Ahmed" },
+    holder: {
+      title: "Prof. Engr.",
+      firstName: "Md. Razu",
+      lastName: "Ahmed",
+      photo: "/people/dean-fse.jpg",
+      headline: "Chairman, Dept. of Computer and Communication Engineering, IIUC",
+      website: "https://www.iiuc.ac.bd/web/fse",
+    },
   },
   {
     id: "mrsl-board-chairman",
@@ -206,6 +227,7 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
       designation: "Joint Director, MRSL",
       leadershipGroup: "joint-director",
       rank: s.rank,
+      staffId: s.staffId,
       supervisorKey: s.key,
       headline: s.headline,
       photoPath: s.photo,
@@ -233,6 +255,8 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
         : {}),
       designation: seat.designation,
       photoPath: h?.photo ?? null,
+      headline: h?.headline ?? null,
+      links: h?.website ? { website: h.website } : {},
       leadershipGroup: "advisory",
       visibility: h ? "public" : "hidden",
       rank: i + 1,

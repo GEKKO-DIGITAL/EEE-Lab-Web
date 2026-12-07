@@ -59,6 +59,9 @@ async function readSettings(): Promise<SiteSettings | null> {
   return parsed.success ? parsed.data : null;
 }
 
+/** Uncached read for the admin form, so saving never writes back a stale cached copy. */
+export const getSiteSettingsFresh = readSettings;
+
 export const getSiteSettings = unstable_cache(readSettings, ["site-settings"], {
   tags: [CACHE_TAGS.settings],
   revalidate: 600,

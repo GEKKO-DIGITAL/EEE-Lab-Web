@@ -1,15 +1,20 @@
 import { Suspense } from "react";
+import { PAPER_TYPE_LABEL } from "@eee/schemas";
 import Link from "next/link";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronRight, Globe2, Landmark } from "lucide-react";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
-import { MemberTile } from "@/components/cards/member-tile";
+import { LeaderCard, LeadershipTiers } from "@/components/cards/leader-card";
+import { EventCard } from "@/components/cards/event-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { MoleculeField } from "@/components/eee/molecule-field";
+import { CountUp } from "@/components/shared/count-up";
+import { NewsTicker } from "@/components/shared/news-ticker";
+import { PersonPhoto } from "@/components/shared/person-photo";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import {
   CardGridSkeleton,
@@ -19,7 +24,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
-import { listRecentPapers } from "@/features/papers/papers.repo";
+import { listFeaturedPapers, listRecentPapers } from "@/features/papers/papers.repo";
+import { isPublicRouteDisabled } from "@eee/rbac";
+
+import { listEvents } from "@/features/events/events.repo";
 import { listAllAlumni, listLabStudents, listLeadership } from "@/features/people/people.repo";
 import { listResearchAreas } from "@/features/research/research.repo";
 import { getSiteSettings } from "@/features/site/site.repo";
@@ -28,14 +36,26 @@ export const revalidate = 300;
 
 export default function HomePage() {
   return (
-    <>
+    <div className="stream-in">
       <Hero />
+      <Suspense fallback={null}>
+        <NewsTicker />
+      </Suspense>
       <Container className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-20 2xl:gap-28 2xl:py-24">
+        <Suspense fallback={null}>
+          <AboutSection />
+        </Suspense>
         <Suspense fallback={<PeopleGridSkeleton count={2} />}>
           <LeadershipSection />
         </Suspense>
         <Suspense fallback={<CardGridSkeleton count={4} />}>
           <ResearchSection />
+        </Suspense>
+        <Suspense fallback={<CardGridSkeleton count={3} />}>
+          <HighlightsSection />
+        </Suspense>
+        <Suspense fallback={<CardGridSkeleton count={3} />}>
+          <UpcomingSection />
         </Suspense>
         <Suspense fallback={<PeopleGridSkeleton count={4} />}>
           <CommunitySection />
@@ -48,9 +68,12 @@ export default function HomePage() {
             <NewsSection />
           </Suspense>
         </div>
+        <Suspense fallback={<CardGridSkeleton count={2} cols="lg:grid-cols-2" />}>
+          <CollaborationSection />
+        </Suspense>
         <JoinBand />
       </Container>
-    </>
+    </div>
   );
 }
 
@@ -67,7 +90,10 @@ async function Hero() {
     ["Countries reached", countries],
   ];
   return (
-    <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white">
+    <section
+      data-hero
+      className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#0a1f6b,#12308f_55%,#1d5fc0)] text-white dark:bg-[linear-gradient(135deg,#050b22,#0a1a4f_55%,#11367a)]"
+    >
       <LatticeCanvas />
       <Container className="relative grid items-end gap-12 py-20 sm:py-28 lg:grid-cols-[1.4fr_1fr] lg:py-32 2xl:py-40">
         <div className="flex max-w-3xl flex-col gap-6 2xl:max-w-4xl">
@@ -100,12 +126,224 @@ async function Hero() {
         <dl className="animate-rise grid grid-cols-3 gap-px self-end overflow-hidden rounded-xl border border-white/20 bg-white/20 [animation-delay:340ms]">
           {stats.map(([label, n]) => (
             <div key={label} className="bg-[#0a1f6b]/70 p-4 backdrop-blur sm:p-5">
-              <dd className="font-display text-3xl font-semibold leading-none sm:text-4xl">{n}</dd>
+              <dd className="font-display text-3xl font-semibold leading-none sm:text-4xl">
+                <CountUp value={n} />
+              </dd>
               <dt className="mt-2 text-[11px] uppercase tracking-wider text-sky-200">{label}</dt>
             </div>
           ))}
         </dl>
       </Container>
+    </section>
+  );
+}
+
+/** "About the lab": text, year and tools from Site settings. Hidden until an admin writes it. */
+async function AboutSection() {
+  const settings = await getSiteSettings();
+  const about = settings?.about;
+  if (!about?.body?.trim()) return null;
+  return (
+    <section className="grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
+      <div className="reveal flex flex-col gap-5">
+        <span className="eyebrow">About the lab</span>
+        <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+          {about.title || "Materials Research and Simulation Lab"}
+        </h2>
+        <div className="text-muted-foreground flex max-w-2xl flex-col gap-4 text-pretty text-[15.5px] leading-relaxed">
+          {about.body.split(/\n{2,}/).map((para, i) => (
+            <p key={i}>{para}</p>
+          ))}
+        </div>
+      </div>
+      <div className="reveal glow-card bg-card flex flex-col gap-6 self-start rounded-xl border p-6">
+        {about.established ? (
+          <div className="flex items-baseline gap-3">
+            <span className="font-display text-primary text-4xl font-semibold">
+              {about.established}
+            </span>
+            <span className="text-muted-foreground text-sm">Established</span>
+          </div>
+        ) : null}
+        {about.tools.length ? (
+          <div className="flex flex-col gap-3">
+            <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+              Methods and tools
+            </span>
+            <ul className="flex flex-wrap gap-2">
+              {about.tools.map((t) => (
+                <li
+                  key={t}
+                  className="num bg-accent text-accent-foreground rounded-md px-2.5 py-1 text-xs font-medium"
+                >
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <MoreLink href="/research">Research areas</MoreLink>
+          <MoreLink href="/contact">Contact the lab</MoreLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Papers an admin marked "featured". Hidden when there are none. */
+async function HighlightsSection() {
+  const papers = await listFeaturedPapers(3);
+  if (papers.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-8">
+      <SectionHeader
+        eyebrow="Highlights"
+        title="Selected work from the lab"
+        action={<MoreLink href="/papers">All publications</MoreLink>}
+      />
+      <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {papers.map((p) => (
+          <li key={p.id}>
+            <Link
+              href={`/papers/${p.id}`}
+              className="reveal glow-card bg-card hover:border-foreground/20 ease-out-quart group flex h-full flex-col gap-3 rounded-xl border p-5 transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <span className="flex items-center gap-2 text-xs">
+                <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 font-semibold">
+                  {PAPER_TYPE_LABEL[p.type]}
+                </span>
+                <span className="num text-muted-foreground">{p.year}</span>
+              </span>
+              <span className="font-display group-hover:text-primary text-[17px] font-semibold leading-snug">
+                {p.title}
+              </span>
+              {p.venue ? (
+                <span className="text-muted-foreground text-sm italic">{p.venue}</span>
+              ) : null}
+              <span className="text-muted-foreground mt-auto line-clamp-2 pt-2 text-xs">
+                {p.authorNames.slice(0, 4).join(", ")}
+                {p.authorNames.length > 4 ? " et al." : ""}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Next public events (seminars, defences, workshops). Hidden when nothing is scheduled, and while
+ * the events section is switched off in `@eee/rbac` (its pages would 404).
+ */
+async function UpcomingSection() {
+  if (isPublicRouteDisabled("/events")) return null;
+  const { items } = await listEvents({ scope: "upcoming", limit: 3 });
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-8">
+      <SectionHeader
+        eyebrow="Upcoming"
+        title="Seminars, defences and events"
+        action={<MoreLink href="/events">All events</MoreLink>}
+      />
+      <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {items.map((e) => (
+          <li key={e.id}>
+            <EventCard event={e} className="h-full" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Research collaboration, in two parts: national and international. The lab's charter commits it
+ * to both, so the section always shows; each side lists the collaborators an admin has entered
+ * in Site settings, or invites new ones while it is empty.
+ */
+async function CollaborationSection() {
+  const settings = await getSiteSettings();
+  const partners = settings?.partners ?? [];
+  const sides = [
+    {
+      scope: "national" as const,
+      icon: Landmark,
+      title: "National collaboration",
+      note: "Universities, research institutes and laboratories in Bangladesh.",
+    },
+    {
+      scope: "international" as const,
+      icon: Globe2,
+      title: "International collaboration",
+      note: "Universities, laboratories and researchers abroad, many of them hosts of our alumni.",
+    },
+  ].map((side) => ({
+    ...side,
+    items: partners.filter((p) => (p.scope ?? "international") === side.scope),
+  }));
+  return (
+    <section className="flex flex-col gap-8">
+      <Reveal>
+        <SectionHeader
+          eyebrow="Collaboration"
+          title="Research partners at home and abroad"
+          description="MRSL encourages national and international research collaborations with universities, research institutions, laboratories and individual researchers."
+          action={<MoreLink href="/contact?topic=research">Propose a collaboration</MoreLink>}
+        />
+      </Reveal>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {sides.map((side, i) => (
+          <Reveal
+            key={side.scope}
+            delay={i * 0.08}
+            className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6"
+          >
+            <div className="flex items-start gap-4">
+              <span className="bg-primary/10 text-primary grid size-10 shrink-0 place-items-center rounded-lg">
+                <side.icon className="size-5" aria-hidden="true" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <h3 className="font-display text-xl font-semibold">{side.title}</h3>
+                <p className="text-muted-foreground text-sm">{side.note}</p>
+              </div>
+              {side.items.length ? (
+                <span className="font-display text-primary text-3xl font-semibold leading-none">
+                  {side.items.length}
+                </span>
+              ) : null}
+            </div>
+            {side.items.length ? (
+              <ul className="flex flex-col divide-y text-sm">
+                {side.items.map((p) => (
+                  <li key={p.name} className="py-2">
+                    {p.url ? (
+                      <a
+                        href={p.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-primary group inline-flex items-center gap-1.5 font-medium"
+                      >
+                        {p.name}
+                        <ArrowUpRight className="text-muted-foreground group-hover:text-primary size-3.5" />
+                      </a>
+                    ) : (
+                      <span className="font-medium">{p.name}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground bg-surface rounded-lg border border-dashed px-4 py-3 text-sm">
+                Open to new partners. Write to the lab to start a joint project, student exchange or
+                shared computing work.
+              </p>
+            )}
+          </Reveal>
+        ))}
+      </div>
     </section>
   );
 }
@@ -121,27 +359,31 @@ async function LeadershipSection() {
       <Reveal>
         <SectionHeader
           eyebrow="Leadership"
-          title="Directed by two Joint Directors, guided by an Advisory Board"
-          action={<MoreLink href="/leadership">Leadership</MoreLink>}
+          title="Guided by university leadership, directed by two Joint Directors"
+          action={<MoreLink href="/leadership">Full structure</MoreLink>}
         />
       </Reveal>
-      <RevealGroup className="grid gap-4 md:grid-cols-2" stagger={0.06}>
-        {directors.map((d) => (
-          <RevealItem key={d.id}>
-            <MemberTile
-              person={d}
-              meta={d.designation}
-              className="p-5 [&_span:first-of-type]:text-base"
-            />
-          </RevealItem>
-        ))}
-      </RevealGroup>
       {board.length > 0 ? (
-        <Reveal>
-          <p className="text-muted-foreground text-sm">
-            Advisory Board: {board.map((b) => `${b.fullName} (${b.designation})`).join(" · ")}
-          </p>
-        </Reveal>
+        <div className="flex flex-col gap-4">
+          <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
+            Advisory Board
+          </h3>
+          <LeadershipTiers board={board} />
+        </div>
+      ) : null}
+      {directors.length > 0 ? (
+        <div className="flex flex-col gap-4">
+          <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
+            Executive Leadership · Joint Directors
+          </h3>
+          <ul className="grid w-full gap-4 md:grid-cols-2">
+            {directors.map((d) => (
+              <li key={d.id}>
+                <LeaderCard person={d} size="lg" />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
     </section>
   );
@@ -174,14 +416,29 @@ async function ResearchSection() {
 }
 
 async function CommunitySection() {
-  const [students, alumni] = await Promise.all([listLabStudents(), listAllAlumni()]);
+  const [students, alumni, directors] = await Promise.all([
+    listLabStudents(),
+    listAllAlumni(),
+    listLeadership("joint-director"),
+  ]);
   const latestBatches = [...new Set(students.map((s) => s.batch).filter(Boolean))]
     .sort((a, b) => Number(b) - Number(a))
     .slice(0, 4);
   const byCountry = new Map<string, number>();
   for (const a of alumni)
     byCountry.set(a.country ?? "Elsewhere", (byCountry.get(a.country ?? "Elsewhere") ?? 0) + 1);
-  const top = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const top = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  // Supervisors are the Joint Directors themselves, so reuse their profiles (and photos).
+  const bySupervisor = directors
+    .map((d) => ({
+      person: d,
+      count: students.filter((s) => s.supervisorKey && s.supervisorKey === d.supervisorKey).length,
+    }))
+    .filter((g) => g.count > 0);
+  const recentAlumni = [...alumni]
+    .filter((a) => a.currentPosition || a.country)
+    .sort((a, b) => (b.graduationYear ?? 0) - (a.graduationYear ?? 0))
+    .slice(0, 3);
 
   return (
     <section className="flex flex-col gap-8">
@@ -193,17 +450,77 @@ async function CommunitySection() {
         />
       </Reveal>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Reveal className="bg-card flex flex-col gap-4 rounded-xl border p-6">
-          <h3 className="font-display text-xl font-semibold">Running students</h3>
-          <p className="text-muted-foreground text-sm">
-            {students.length} students across batches{" "}
-            {latestBatches.length ? latestBatches.map((b) => b).join(", ") : "—"} and earlier,
-            grouped by supervisor.
-          </p>
-          <MoreLink href="/people/students">See all students</MoreLink>
+        <Reveal className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-display text-xl font-semibold">Running students</h3>
+              <p className="text-muted-foreground text-sm">
+                Thesis teams grouped by supervisor, newest batches first.
+              </p>
+            </div>
+            <span className="font-display text-primary text-4xl font-semibold leading-none">
+              {students.length}
+            </span>
+          </div>
+          {bySupervisor.length ? (
+            <ul className="flex flex-col gap-2.5">
+              {bySupervisor.map(({ person, count }) => (
+                <li key={person.id} className="flex items-center gap-3">
+                  <span className="relative block aspect-[4/5] w-10 shrink-0">
+                    <PersonPhoto person={person} fill rounded="rounded-md" sizes="40px" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex justify-between gap-2 text-sm">
+                      <Link
+                        href={`/people/${person.slug}`}
+                        className="truncate font-medium hover:underline"
+                      >
+                        {person.fullName}
+                      </Link>
+                      <span className="num text-muted-foreground shrink-0">{count} students</span>
+                    </span>
+                    <span className="bg-surface-2 h-1.5 overflow-hidden rounded-full">
+                      <span
+                        className="bar-grow bg-primary block h-full rounded-full"
+                        style={{ width: `${(count / Math.max(1, students.length)) * 100}%` }}
+                      />
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {latestBatches.length ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground text-xs uppercase tracking-wider">
+                Batches
+              </span>
+              {latestBatches.map((b) => (
+                <span key={b} className="num rounded-full border px-2.5 py-0.5 text-xs font-medium">
+                  {b}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <div className="mt-auto">
+            <MoreLink href="/people/students">See all students</MoreLink>
+          </div>
         </Reveal>
-        <Reveal delay={0.08} className="bg-card flex flex-col gap-4 rounded-xl border p-6">
-          <h3 className="font-display text-xl font-semibold">Alumni abroad</h3>
+        <Reveal
+          delay={0.08}
+          className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-display text-xl font-semibold">Alumni abroad</h3>
+              <p className="text-muted-foreground text-sm">
+                Graduates continuing in {byCountry.size} countries, mostly in graduate programmes.
+              </p>
+            </div>
+            <span className="font-display text-primary text-4xl font-semibold leading-none">
+              {alumni.length}
+            </span>
+          </div>
           {top.length ? (
             <ul className="flex flex-wrap gap-2">
               {top.map(([c, n]) => (
@@ -211,12 +528,29 @@ async function CommunitySection() {
                   key={c}
                   className="bg-accent text-accent-foreground rounded-full px-3 py-1 text-sm font-medium"
                 >
-                  {c} <span className="num opacity-70">{n}</span>
+                  <span aria-hidden="true">{flagOf(c)}</span> {c}{" "}
+                  <span className="num opacity-70">{n}</span>
                 </li>
               ))}
             </ul>
           ) : null}
-          <MoreLink href="/people/alumni">Where alumni went</MoreLink>
+          {recentAlumni.length ? (
+            <ul className="flex flex-col divide-y text-sm">
+              {recentAlumni.map((a) => (
+                <li key={a.id} className="flex items-baseline justify-between gap-3 py-2">
+                  <Link href={`/people/${a.slug}`} className="truncate font-medium hover:underline">
+                    {a.fullName}
+                  </Link>
+                  <span className="text-muted-foreground truncate text-xs">
+                    {a.currentPosition ?? a.country}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="mt-auto">
+            <MoreLink href="/people/alumni">Where alumni went</MoreLink>
+          </div>
         </Reveal>
       </div>
     </section>
@@ -296,6 +630,42 @@ function JoinBand() {
       </section>
     </Reveal>
   );
+}
+
+const COUNTRY_CODES: Record<string, string> = {
+  Japan: "JP",
+  Australia: "AU",
+  Italy: "IT",
+  USA: "US",
+  "United States": "US",
+  Canada: "CA",
+  China: "CN",
+  Germany: "DE",
+  "South Korea": "KR",
+  Korea: "KR",
+  Malaysia: "MY",
+  UK: "GB",
+  "United Kingdom": "GB",
+  Sweden: "SE",
+  Finland: "FI",
+  Taiwan: "TW",
+  Singapore: "SG",
+  Saudi: "SA",
+  "Saudi Arabia": "SA",
+  Turkey: "TR",
+  France: "FR",
+  Netherlands: "NL",
+  Bangladesh: "BD",
+  India: "IN",
+  "New Zealand": "NZ",
+  Belgium: "BE",
+  Spain: "ES",
+};
+
+/** Flag emoji for a country name we know; empty otherwise. */
+function flagOf(country: string): string {
+  const code = COUNTRY_CODES[country];
+  return code ? String.fromCodePoint(...[...code].map((ch) => 0x1f1a5 + ch.charCodeAt(0))) : "";
 }
 
 function MoreLink({ href, children }: { href: string; children: React.ReactNode }) {

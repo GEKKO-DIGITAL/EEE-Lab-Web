@@ -46,7 +46,7 @@ export function PersonPhoto({
         alt={person.fullName}
         fill
         sizes={sizes}
-        className="object-cover object-top"
+        className="ease-out-quart object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
       />
     </span>
   );

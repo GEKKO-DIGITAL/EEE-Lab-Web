@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { PeoplePage } from "@/features/people/components/people-page";
 
 export const metadata: Metadata = {
-  title: "Faculty",
-  description: "Professors, lecturers and adjunct faculty of the department.",
+  title: "Supervisors",
+  description: "The faculty who direct and supervise work in the lab.",
 };
 
 export default function TeachersPage() {

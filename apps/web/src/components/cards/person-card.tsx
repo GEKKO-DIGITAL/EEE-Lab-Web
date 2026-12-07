@@ -1,19 +1,49 @@
 import Link from "next/link";
 
-import type { PersonPublic } from "@eee/schemas";
+import { LAB_ROLE_LABEL, type PersonPublic } from "@eee/schemas";
 
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { ProfileIcon, type ProfileKind } from "@/components/eee/profile-icon";
 import { cn } from "@/lib/utils";
 
+/**
+ * How a person is labelled and where "back" goes, the same on every page. Leadership (Advisory
+ * Board, Joint Directors) is labelled by its group, never by the record type.
+ */
+export function personRole(p: Pick<PersonPublic, "type" | "leadershipGroup">): {
+  label: string;
+  backHref: string;
+  backLabel: string;
+} {
+  if (p.leadershipGroup === "advisory")
+    return { label: "Advisory Board", backHref: "/leadership", backLabel: "Leadership" };
+  if (p.leadershipGroup === "joint-director")
+    return { label: "Joint Director", backHref: "/leadership", backLabel: "Leadership" };
+  if (p.type === "teacher")
+    return { label: "Supervisor", backHref: "/people/teachers", backLabel: "Supervisors" };
+  if (p.type === "staff") return { label: "Staff", backHref: "/people", backLabel: "People" };
+  if (p.type === "alumni")
+    return { label: "Alumni", backHref: "/people/alumni", backLabel: "Alumni" };
+  return { label: "Student", backHref: "/people/students", backLabel: "Students" };
+}
+
 export function personSubtitle(p: PersonPublic) {
-  if (p.type === "teacher") return p.designation ?? "Faculty";
+  if (p.leadershipGroup || p.type === "teacher" || p.type === "staff")
+    return p.designation ?? personRole(p).label;
   if (p.type === "alumni")
     return (
       [p.currentPosition, p.currentOrganization].filter(Boolean).join(" · ") ||
       (p.batch ? `Batch ${p.batch}` : "Alumni")
     );
-  return [p.batch ? `Batch ${p.batch}` : null, p.headline].filter(Boolean).join(" · ") || "Student";
+  return (
+    [
+      p.labRole ? LAB_ROLE_LABEL[p.labRole] : null,
+      p.batch ? `Batch ${p.batch}` : null,
+      p.labRole ? null : p.headline,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Student"
+  );
 }
 
 export function PersonCard({ person, className }: { person: PersonPublic; className?: string }) {
@@ -21,7 +51,7 @@ export function PersonCard({ person, className }: { person: PersonPublic; classN
     <Link
       href={`/people/${person.slug}`}
       className={cn(
-        "bg-card ease-out-quart hover:border-foreground/20 focus-visible:ring-ring group flex flex-col gap-3 rounded-xl border p-3 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 sm:p-4",
+        "reveal glow-card bg-card ease-out-quart hover:border-foreground/20 focus-visible:ring-ring group flex flex-col gap-3 rounded-xl border p-3 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 sm:p-4",
         className,
       )}
     >

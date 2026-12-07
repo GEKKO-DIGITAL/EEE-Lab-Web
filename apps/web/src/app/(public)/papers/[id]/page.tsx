@@ -2,7 +2,7 @@ import { profileKindOf } from "@/components/eee/profile-icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileText, Quote } from "lucide-react";
+import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
 
 import { PAPER_TYPE_LABEL } from "@eee/schemas";
 
@@ -10,6 +10,7 @@ import { PersonChip } from "@/components/cards/person-card";
 import { Container } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CiteBox } from "@/features/papers/components/cite-box";
 import { getPaper, toPaperPublic } from "@/features/papers/papers.repo";
 import { getPeopleByIds, toPublic } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
@@ -132,16 +133,17 @@ export default async function PaperPage({ params }: Props) {
               <p className="max-w-3xl text-pretty text-[15px] leading-relaxed">{paper.abstract}</p>
             </section>
           ) : null}
-          <section className="bg-surface flex flex-col gap-3 rounded-xl border p-5">
-            <h2 className="text-muted-foreground flex items-center gap-2 text-sm font-semibold uppercase tracking-wide">
-              <Quote className="size-4" /> Cite
-            </h2>
-            <p className="num text-muted-foreground select-all break-words text-sm leading-relaxed">
-              {paper.authorNames.join(", ")} ({paper.year}). {paper.title}.{" "}
-              {paper.venue ? <em>{paper.venue}.</em> : null}
-              {paper.doi ? ` https://doi.org/${paper.doi}` : ""}
-            </p>
-          </section>
+          <CiteBox
+            paper={{
+              id: paper.id,
+              title: paper.title,
+              year: paper.year,
+              venue: paper.venue,
+              doi: paper.doi,
+              type: paper.type,
+              authorNames: paper.authorNames,
+            }}
+          />
         </article>
         <aside className="flex flex-col gap-6">
           {areas.length > 0 ? (
