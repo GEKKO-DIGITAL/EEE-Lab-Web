@@ -39,8 +39,14 @@ export const adminAuth = getAuth(app);
 export const adminFirestore = getFirestore(app);
 export const adminStorage = getStorage(app);
 
-const globalState = globalThis as typeof globalThis & { __eeeFirestoreConfigured?: boolean };
-if (!globalState.__eeeFirestoreConfigured) {
-  adminFirestore.settings({ ignoreUndefinedProperties: true });
-  globalState.__eeeFirestoreConfigured = true;
+// settings() may run only once per Firestore instance, but this module can be evaluated more than
+// once (dev hot reload, or separate server bundles sharing one firebase-admin app).
+const g = globalThis as { __mrslFirestoreSettings?: boolean };
+if (!g.__mrslFirestoreSettings) {
+  try {
+    adminFirestore.settings({ ignoreUndefinedProperties: true });
+  } catch {
+    // Already configured by an earlier evaluation; nothing to do.
+  }
+  g.__mrslFirestoreSettings = true;
 }

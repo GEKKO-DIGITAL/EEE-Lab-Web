@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import type { PersonPublic } from "@eee/schemas";
+import { LAB_ROLE_LABEL, type PersonPublic } from "@eee/schemas";
 
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { ProfileIcon, type ProfileKind } from "@/components/eee/profile-icon";
@@ -35,7 +35,15 @@ export function personSubtitle(p: PersonPublic) {
       [p.currentPosition, p.currentOrganization].filter(Boolean).join(" · ") ||
       (p.batch ? `Batch ${p.batch}` : "Alumni")
     );
-  return [p.batch ? `Batch ${p.batch}` : null, p.headline].filter(Boolean).join(" · ") || "Student";
+  return (
+    [
+      p.labRole ? LAB_ROLE_LABEL[p.labRole] : null,
+      p.batch ? `Batch ${p.batch}` : null,
+      p.labRole ? null : p.headline,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Student"
+  );
 }
 
 export function PersonCard({ person, className }: { person: PersonPublic; className?: string }) {

@@ -92,6 +92,9 @@ export const publicStatsSchema = z.object({
 });
 export type PublicStats = z.infer<typeof publicStatsSchema>;
 
+export const collaborationScope = z.enum(["national", "international"]);
+export type CollaborationScope = z.infer<typeof collaborationScope>;
+
 /** `settings/site` */
 export const siteSettingsSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -119,15 +122,20 @@ export const siteSettingsSchema = z.object({
       tools: z.array(z.string().trim().min(1).max(40)).max(24).default([]),
     })
     .default({}),
-  /** Partner and collaborator institutions, shown as a strip on the home page. */
+  /**
+   * Collaborating universities, institutes, laboratories and researchers, split into national
+   * and international on the home page. Entries saved before the split have no `scope` and
+   * count as international.
+   */
   partners: z
     .array(
       z.object({
         name: z.string().trim().min(1).max(120),
         url: z.string().url().optional().or(z.literal("")),
+        scope: collaborationScope.default("international"),
       }),
     )
-    .max(24)
+    .max(48)
     .default([]),
   features: z
     .object({

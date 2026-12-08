@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 
+import { LAB_ROLE_TIERS } from "@eee/schemas";
+
+import { LabRoleTier } from "@/components/cards/lab-role-tier";
 import { LeaderCard, LeadershipTiers } from "@/components/cards/leader-card";
 import { Container, PageHeader } from "@/components/shared/page-header";
-import { listLeadership } from "@/features/people/people.repo";
+import { listLabRoleHolders, listLeadership } from "@/features/people/people.repo";
 
 export const metadata: Metadata = {
   title: "Leadership",
   description:
-    "The Advisory Board and Joint Directors of the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC.",
+    "How the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC is organised: Advisory Board, Executive Leadership, Research Management and Coordination, and Research Personnel.",
 };
 export const revalidate = 600;
 
@@ -35,38 +38,50 @@ function GroupHeader({
   );
 }
 
+const TIER_NOTE: Record<(typeof LAB_ROLE_TIERS)[number]["key"], string> = {
+  coordination:
+    "Coordinators who run the lab's research programme, publications, partnerships, computing and training.",
+  personnel:
+    "Faculty, research associates and students carrying out the lab's research. Positions are assigned by the Joint Directors.",
+};
+
 export default async function LeadershipPage() {
-  const [directors, board] = await Promise.all([
+  const [directors, board, holders] = await Promise.all([
     listLeadership("joint-director"),
     listLeadership("advisory"),
+    listLabRoleHolders(),
   ]);
 
   return (
     <Container className="flex flex-col gap-16 py-10 sm:py-14">
       <PageHeader
         eyebrow="Materials Research and Simulation Lab"
-        title="Leadership"
-        description="The lab works under the guidance of an Advisory Board of university leadership and is run by two Joint Directors."
+        title="Organisational structure"
+        description="MRSL works under an Advisory Board of university leadership, is directed by two Joint Directors, and runs its research through coordinators and research personnel."
       />
-      {board.length > 0 ? (
-        <section aria-labelledby="advisory" className="flex flex-col gap-6">
-          <GroupHeader
-            id="advisory"
-            eyebrow="Governance"
-            title="Advisory Board"
-            note="University leadership advising the lab on strategy, resources and partnerships."
-          />
+      <section aria-labelledby="advisory" className="flex flex-col gap-6">
+        <GroupHeader
+          id="advisory"
+          eyebrow="Governance"
+          title="Advisory Board"
+          note="The Honourable Vice-Chancellor chairs the board; the Pro-Vice-Chancellor, Treasurer, CRP Director, Dean of FSE and Chairman of the Department of EEE are members."
+        />
+        {board.length > 0 ? (
           <LeadershipTiers board={board} />
-        </section>
-      ) : null}
-      {directors.length > 0 ? (
-        <section aria-labelledby="directors" className="flex flex-col gap-6">
-          <GroupHeader
-            id="directors"
-            eyebrow="Lab direction"
-            title="Joint Directors"
-            note="Day-to-day direction of the lab, thesis supervision and research planning."
-          />
+        ) : (
+          <p className="text-muted-foreground text-center text-sm">
+            Board profiles will appear here soon.
+          </p>
+        )}
+      </section>
+      <section aria-labelledby="executive" className="flex flex-col gap-6">
+        <GroupHeader
+          id="executive"
+          eyebrow="Lab direction"
+          title="Executive Leadership"
+          note="Two Joint Directors lead the lab: research planning, thesis supervision and day-to-day direction."
+        />
+        {directors.length > 0 ? (
           <ul className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((p) => (
               <li key={p.id}>
@@ -74,11 +89,19 @@ export default async function LeadershipPage() {
               </li>
             ))}
           </ul>
+        ) : null}
+      </section>
+      {LAB_ROLE_TIERS.map((tier, i) => (
+        <section key={tier.key} aria-labelledby={tier.key} className="flex flex-col gap-6">
+          <GroupHeader
+            id={tier.key}
+            eyebrow={i === 0 ? "Coordination" : "Research team"}
+            title={tier.title}
+            note={TIER_NOTE[tier.key]}
+          />
+          <LabRoleTier roles={tier.roles} holders={holders} />
         </section>
-      ) : null}
-      {directors.length === 0 && board.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Leadership profiles will appear here soon.</p>
-      ) : null}
+      ))}
     </Container>
   );
 }

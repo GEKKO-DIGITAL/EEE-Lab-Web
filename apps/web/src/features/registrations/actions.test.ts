@@ -99,6 +99,8 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     userUid: null,
     rank: 100,
     leadershipGroup: null,
+    labRole: null,
+    staffId: null,
     supervisorKey: null,
     thesisTeam: null,
     country: null,

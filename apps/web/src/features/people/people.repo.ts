@@ -3,6 +3,8 @@ import "server-only";
 import { queryTokens } from "@eee/search";
 import {
   COLLECTIONS,
+  labRole,
+  type LabRole,
   type LeadershipGroup,
   type Page,
   type Person,
@@ -63,6 +65,8 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     projectCount: p.projectCount,
     rank: p.rank,
     leadershipGroup: p.leadershipGroup,
+    labRole: p.labRole ?? null,
+    staffId: p.staffId ?? null,
     photoPath: p.photoPath,
     supervisorKey: p.supervisorKey,
     thesisTeam: p.thesisTeam,
@@ -162,6 +166,30 @@ export async function listLeadership(group: LeadershipGroup): Promise<PersonPubl
     limit: 50,
   });
   return Promise.all(rows.map(toPublic));
+}
+
+/**
+ * Public holders of MRSL coordination and personnel positions, grouped by position. Each list
+ * is ordered by display rank, then name. Equality-only filters, so no composite index.
+ */
+export async function listLabRoleHolders(): Promise<Map<LabRole, PersonPublic[]>> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [
+      ["labRole", "in", [...labRole.options]],
+      ["visibility", "==", "public"],
+    ],
+    limit: 300,
+  });
+  rows.sort((a, b) => a.rank - b.rank || a.sortName.localeCompare(b.sortName));
+  const out = new Map<LabRole, PersonPublic[]>();
+  for (const p of rows) {
+    if (!p.labRole) continue;
+    const list = out.get(p.labRole) ?? [];
+    list.push(await toPublic(p));
+    out.set(p.labRole, list);
+  }
+  return out;
 }
 
 export async function getPersonBySlug(slug: string): Promise<Person | null> {

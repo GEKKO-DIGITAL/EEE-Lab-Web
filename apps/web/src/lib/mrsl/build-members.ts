@@ -15,6 +15,8 @@ export const SUPERVISORS: Record<
     firstName: string;
     lastName: string;
     rank: number;
+    /** IIUC employee id, shown on the Leadership page. */
+    staffId: string;
     headline: string;
     photo: string;
     bio: string;
@@ -26,6 +28,7 @@ export const SUPERVISORS: Record<
     firstName: "Dr. Md. Zahid",
     lastName: "Hasan",
     rank: 1,
+    staffId: "2487",
     headline: "Associate Professor, Dept. of EEE, IIUC",
     photo: "/people/zahid-hasan.jpg",
     bio: "Qualifications: B.Sc. (Hons) Physics, RU; M.Sc. Physics, RU; M.Phil, CUET; Ph.D., University of Yamanashi, Kofu, Japan.",
@@ -42,6 +45,7 @@ export const SUPERVISORS: Record<
     firstName: "Md.",
     lastName: "Rasheduzzaman",
     rank: 2,
+    staffId: "2486",
     headline: "Associate Professor, Dept. of EEE, IIUC",
     photo: "/people/rasheduzzaman.jpg",
     bio: "Qualifications: B.Sc. (Hons) Applied Physics & Electronic Engineering, Rajshahi University; M.Sc. Applied Physics & Electronic Engineering, Rajshahi University.",
@@ -123,6 +127,8 @@ const EMPTY = {
   userUid: null,
   rank: 100,
   leadershipGroup: null,
+  labRole: null,
+  staffId: null,
   supervisorKey: null,
   thesisTeam: null,
   country: null,
@@ -221,6 +227,7 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
       designation: "Joint Director, MRSL",
       leadershipGroup: "joint-director",
       rank: s.rank,
+      staffId: s.staffId,
       supervisorKey: s.key,
       headline: s.headline,
       photoPath: s.photo,

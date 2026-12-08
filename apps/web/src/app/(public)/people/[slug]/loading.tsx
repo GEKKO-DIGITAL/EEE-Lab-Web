@@ -1,5 +1,5 @@
-import { PublicDetailSkeleton } from "@/components/shared/skeletons";
+import { ProfileSkeleton } from "@/components/shared/skeletons";
 
 export default function Loading() {
-  return <PublicDetailSkeleton />;
+  return <ProfileSkeleton />;
 }
