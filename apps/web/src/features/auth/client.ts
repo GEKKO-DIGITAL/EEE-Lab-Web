@@ -44,6 +44,32 @@ export async function signOutEverywhere() {
   await fetch("/api/auth/session", { method: "DELETE" });
 }
 
+async function postAuthJson<T>(url: string, payload: unknown): Promise<ActionResult<T>> {
+  const { getAppCheckToken, APP_CHECK_HEADER } = await import("@/lib/firebase/app-check.client");
+  const appCheck = await getAppCheckToken();
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(appCheck ? { [APP_CHECK_HEADER]: appCheck } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  return (await res.json()) as ActionResult<T>;
+}
+
+export function requestPasswordResetOtp(email: string) {
+  return postAuthJson<{ email: string }>("/api/auth/password-reset/request", { email });
+}
+
+export function verifyPasswordResetOtp(email: string, code: string) {
+  return postAuthJson<null>("/api/auth/password-reset/verify", { email, code });
+}
+
+export function confirmPasswordReset(password: string) {
+  return postAuthJson<null>("/api/auth/password-reset/confirm", { password });
+}
+
 /** Map Firebase Auth error codes to calm, user-facing copy. */
 export function friendlyAuthError(code: string | undefined): string {
   switch (code) {
