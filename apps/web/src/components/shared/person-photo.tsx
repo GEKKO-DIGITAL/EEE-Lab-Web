@@ -3,11 +3,19 @@ import Image from "next/image";
 import { ProfileIcon, profileKindOf, type ProfileKind } from "@/components/eee/profile-icon";
 import { cn } from "@/lib/utils";
 
-type Photo = { photoPath?: string | null; type: string; fullName: string };
+type Photo = { photoPath?: string | null; type?: string; fullName?: string };
 
 function isDisplayablePhotoSrc(src: string | null | undefined): src is string {
   if (!src) return false;
   return src.startsWith("/") || /^https?:\/\//i.test(src);
+}
+
+function needsUnoptimized(src: string): boolean {
+  return (
+    src.startsWith("/api/media/") ||
+    src.includes("supabase.co") ||
+    src.startsWith("https://storage.googleapis.com/")
+  );
 }
 
 /**
@@ -32,14 +40,12 @@ export function PersonPhoto({
   sizes?: string;
   className?: string;
 }) {
-  const k = kind ?? profileKindOf(person.type);
+  const k = kind ?? profileKindOf(person.type ?? "student");
   const src = person.photoPath;
   if (!isDisplayablePhotoSrc(src)) {
     return <ProfileIcon kind={k} size={size} fill={fill} rounded={rounded} className={className} />;
   }
   const box = { xs: "size-6", sm: "size-8", md: "size-10", lg: "size-14" }[size ?? "sm"];
-  const unoptimized =
-    src.startsWith("/api/media/") || src.startsWith("https://storage.googleapis.com/");
   return (
     <span
       className={cn(
@@ -51,10 +57,10 @@ export function PersonPhoto({
     >
       <Image
         src={src}
-        alt={person.fullName}
+        alt={person.fullName ?? "Profile photo"}
         fill
         sizes={sizes}
-        unoptimized={unoptimized}
+        unoptimized={needsUnoptimized(src)}
         className="ease-out-quart object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
       />
     </span>

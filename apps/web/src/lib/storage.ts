@@ -274,34 +274,71 @@ export async function readObject(
   return { bytes: buf, contentType: data.type || "application/octet-stream" };
 }
 
-async function listObjectEntry(
-  bucketName: string,
-  key: string,
-): Promise<{
+type StorageObjectInfo = {
   contentType: string;
   size: number;
   metadata: Record<string, string>;
   updatedAt?: string;
-} | null> {
+};
+
+async function listObjectEntry(bucketName: string, key: string): Promise<StorageObjectInfo | null> {
   const { adminSupabase } = await import("@/lib/supabase/admin");
+  const bucket = adminSupabase().storage.from(bucketName);
   const slash = key.lastIndexOf("/");
   const folder = slash >= 0 ? key.slice(0, slash) : "";
   const name = slash >= 0 ? key.slice(slash + 1) : key;
-  const { data, error } = await adminSupabase()
-    .storage.from(bucketName)
-    .list(folder, { limit: 100, search: name });
+
+  // Prefer exact `info` — list+search often omits custom upload metadata (kind/committed/uploadedBy).
+  const infoFn = (bucket as { info?: (path: string) => Promise<{ data: unknown; error: unknown }> })
+    .info;
+  if (typeof infoFn === "function") {
+    const { data, error } = await infoFn.call(bucket, key);
+    const errMsg =
+      error && typeof error === "object" && "message" in error
+        ? String((error as { message: unknown }).message)
+        : "";
+    if (!error && data && typeof data === "object") {
+      const info = data as {
+        metadata?: Record<string, unknown> | null;
+        contentType?: string | null;
+        size?: number | null;
+        lastModified?: string | null;
+        updatedAt?: string | null;
+      };
+      const rawMeta = (info.metadata ?? {}) as Record<string, unknown>;
+      return {
+        contentType: String(info.contentType ?? rawMeta.mimetype ?? "application/octet-stream"),
+        size: Number(info.size ?? rawMeta.size ?? 0),
+        metadata: customMetaFromList(rawMeta),
+        updatedAt: info.updatedAt ?? info.lastModified ?? undefined,
+      };
+    }
+    if (errMsg && !/not found|Object not found/i.test(errMsg)) {
+      console.warn("[storage] object info failed, falling back to list", key, errMsg);
+    }
+  }
+
+  const { data, error } = await bucket.list(folder, { limit: 100, search: name });
   if (error) storageUnavailable(error);
   const file = data?.find((f) => f.name === name);
   if (!file) return null;
   const rawMeta = (file.metadata ?? {}) as Record<string, unknown>;
-  const contentType = String(rawMeta.mimetype ?? "application/octet-stream");
-  const size = Number(rawMeta.size ?? 0);
   return {
-    contentType,
-    size,
+    contentType: String(rawMeta.mimetype ?? "application/octet-stream"),
+    size: Number(rawMeta.size ?? 0),
     metadata: customMetaFromList(rawMeta),
     updatedAt: file.updated_at ?? file.created_at ?? undefined,
   };
+}
+
+/** Fill kind from the logical path when Storage returns the object without custom metadata. */
+function enrichMediaMeta(path: string, metadata: Record<string, string>): Record<string, string> {
+  const parsed = parseMediaPath(path);
+  const out = { ...metadata };
+  if (parsed && !out.kind) out.kind = parsed.kind;
+  // Fresh uploads sometimes omit `committed` on list/info; treat as still claimable.
+  if (parsed && out.committed === undefined) out.committed = "false";
+  return out;
 }
 
 export async function objectMeta(path: string): Promise<ObjectMeta | null> {
@@ -319,11 +356,21 @@ export async function objectMeta(path: string): Promise<ObjectMeta | null> {
   const { bucket, key } = resolveBucketKey(path);
   const bucketName = await supabaseBucketName(bucket);
   const entry = await listObjectEntry(bucketName, key);
-  if (!entry) return null;
+  if (!entry) {
+    // List can lag right after upload; existence via download confirms the object.
+    const file = await readObject(path);
+    if (!file) return null;
+    return {
+      contentType: file.contentType,
+      size: file.bytes.byteLength,
+      metadata: enrichMediaMeta(path, {}),
+      metageneration: undefined,
+    };
+  }
   return {
     contentType: entry.contentType,
     size: entry.size,
-    metadata: entry.metadata,
+    metadata: enrichMediaMeta(path, entry.metadata),
     // Supabase has no GCS metageneration; use updated_at as a weak concurrency hint.
     metageneration: entry.updatedAt,
   };

@@ -15,6 +15,14 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,6 +51,10 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
   const [caption, setCaption] = useState("");
+  const [captionEdit, setCaptionEdit] = useState<{
+    photo: GalleryPhotoPublic;
+    value: string;
+  } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [uploadState, setUploadState] = useState<{ current: number; total: number } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -133,12 +145,27 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
     } else toast.error(res.error.title, { description: res.error.description });
   }
 
-  async function editCaption(p: GalleryPhotoPublic) {
-    const next = window.prompt("Caption", p.caption ?? "");
-    if (next === null) return;
-    const res = await updatePhotoAction({ albumId: album.id, photoId: p.id, caption: next });
-    if (res.ok) router.refresh();
-    else toast.error(res.error.title, { description: res.error.description });
+  function openCaptionEdit(p: GalleryPhotoPublic) {
+    setCaptionEdit({ photo: p, value: p.caption ?? "" });
+  }
+
+  async function saveCaptionEdit() {
+    if (!captionEdit) return;
+    const { photo, value } = captionEdit;
+    setBusy(photo.id);
+    const res = await updatePhotoAction({
+      albumId: album.id,
+      photoId: photo.id,
+      caption: value.trim(),
+    });
+    setBusy(null);
+    if (res.ok) {
+      setCaptionEdit(null);
+      toast.success("Caption updated");
+      router.refresh();
+    } else {
+      toast.error(res.error.title, { description: res.error.description });
+    }
   }
 
   return (
@@ -209,7 +236,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                     <Button
                       size="icon-xs"
                       variant="secondary"
-                      onClick={() => void editCaption(p)}
+                      onClick={() => openCaptionEdit(p)}
                       aria-label="Edit caption"
                     >
                       <Pencil className="size-3" />
@@ -310,6 +337,59 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
         </Card>
       </aside>
       {editing ? <AlbumDialog album={album} onClose={() => setEditing(false)} /> : null}
+
+      <Dialog
+        open={captionEdit !== null}
+        onOpenChange={(open) => {
+          if (!open && busy !== captionEdit?.photo.id) setCaptionEdit(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit caption</DialogTitle>
+            <DialogDescription>
+              Optional short text shown with this photo. Leave blank to clear it.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="edit-photo-caption">Caption</Label>
+            <Input
+              id="edit-photo-caption"
+              value={captionEdit?.value ?? ""}
+              onChange={(e) =>
+                setCaptionEdit((prev) => (prev ? { ...prev, value: e.target.value } : prev))
+              }
+              maxLength={300}
+              placeholder="Lab demonstration"
+              disabled={busy === captionEdit?.photo.id}
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void saveCaptionEdit();
+                }
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setCaptionEdit(null)}
+              disabled={busy === captionEdit?.photo.id}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void saveCaptionEdit()}
+              disabled={busy === captionEdit?.photo.id}
+            >
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

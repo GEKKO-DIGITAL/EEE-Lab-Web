@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
@@ -11,7 +11,6 @@ import { z } from "zod";
 import { optionalPhoneSchema, type PersonPrivateContact, type PersonPublic } from "@eee/schemas";
 
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
-import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -64,10 +63,6 @@ export function ProfileForm({
   const router = useRouter();
   const [pending, start] = useTransition();
   const isAlumni = person.type === "alumni";
-  const [photo, setPhoto] = useState<CoverMediaValue>({
-    mediaId: undefined,
-    previewUrl: person.photoPath ?? null,
-  });
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -113,12 +108,10 @@ export function ProfileForm({
         },
         phone: v.phone,
         personalEmail: v.personalEmail,
-        photoMediaId: photo.mediaId,
       });
       if (res.ok) {
         toast.success("Profile saved", { description: "Your public page has been updated." });
         form.reset(v);
-        setPhoto((prev) => ({ mediaId: undefined, previewUrl: prev.previewUrl }));
         router.refresh();
       } else {
         applyFieldErrors(form, res.error.fieldErrors);
@@ -130,22 +123,6 @@ export function ProfileForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-8" noValidate>
-        <Fieldset
-          title="Profile photo"
-          description="Shown on your public profile and directory card. Google sign-in accounts use their Gmail picture by default until you upload a photo."
-        >
-          <ImageUploadField
-            kind="person-photo"
-            value={photo}
-            onChange={setPhoto}
-            label="Photo"
-            emptyTitle="Upload a profile photo"
-            description="JPG, PNG or WebP under 1 MB preferred. Larger photos are compressed automatically to 1 MB. Square crops work best. Replacing a photo removes the previous file."
-            alt={`${person.fullName} profile photo`}
-            aspectClassName="aspect-square max-w-[12rem]"
-            disabled={pending}
-          />
-        </Fieldset>
         <Fieldset title="About you" description="Shown on your public profile.">
           <FormField
             control={form.control}

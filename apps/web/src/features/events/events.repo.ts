@@ -94,19 +94,26 @@ export async function getEvent(id: string): Promise<Event | null> {
   return (await col()).get(id);
 }
 
-export async function listFeaturedEvents(limit = 3): Promise<EventPublic[]> {
-  const c = await col();
-  const now = new Date().toISOString();
-  const rows = await c.query({
-    where: [
-      ["status", "==", "published"],
-      ["audience", "==", "public"],
-      ["startAt", ">=", now],
-    ],
-    orderBy: UPCOMING,
-    limit,
-  });
-  return Promise.all(rows.map(toEventPublic));
+/**
+ * Landing carousel: featured public events first, then fill with upcoming.
+ * Falls back to recent past featured items when the upcoming list is thin.
+ */
+export async function listFeaturedEvents(limit = 6): Promise<EventPublic[]> {
+  const [{ items: upcoming }, { items: past }] = await Promise.all([
+    listEvents({ scope: "upcoming", limit: Math.max(limit * 2, 12) }),
+    listEvents({ scope: "past", limit: Math.max(limit, 8) }),
+  ]);
+  const seen = new Set<string>();
+  const out: EventPublic[] = [];
+  const push = (e: EventPublic) => {
+    if (seen.has(e.id) || out.length >= limit) return;
+    seen.add(e.id);
+    out.push(e);
+  };
+  upcoming.filter((e) => e.featured).forEach(push);
+  past.filter((e) => e.featured).forEach(push);
+  upcoming.filter((e) => !e.featured).forEach(push);
+  return out;
 }
 
 export async function getRegistration(

@@ -89,6 +89,7 @@ export default async function PortalDashboard() {
                     <PersonChip
                       name={publicPerson.fullName}
                       kind={profileKindOf(publicPerson.type)}
+                      photoPath={publicPerson.photoPath}
                       sub={personSubtitle(publicPerson)}
                     />
                   </Link>

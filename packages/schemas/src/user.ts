@@ -95,9 +95,17 @@ export const sessionUserSchema = z.object({
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
-/** What layout chrome (header, menus) needs to know about the viewer — no identifiers. */
-/** What the header needs to draw the account menu. No photo: users are shown as a role-coloured profile icon. */
-export type ViewerChip = Pick<SessionUser, "displayName" | "email" | "role">;
-export function toViewerChip(v: SessionUser): ViewerChip {
-  return { displayName: v.displayName, email: v.email, role: v.role };
+/**
+ * What the header needs to draw the account menu. Prefers the directory profile photo
+ * (resolved URL) when provided; otherwise falls back to the auth provider picture
+ * (e.g. Google) or a role-coloured glyph.
+ */
+export type ViewerChip = Pick<SessionUser, "displayName" | "email" | "role" | "photoURL">;
+export function toViewerChip(v: SessionUser, opts?: { photoUrl?: string | null }): ViewerChip {
+  return {
+    displayName: v.displayName,
+    email: v.email,
+    role: v.role,
+    photoURL: opts?.photoUrl ?? v.photoURL,
+  };
 }

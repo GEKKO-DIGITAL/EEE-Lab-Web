@@ -36,22 +36,33 @@ export async function claimUploadedMedia(opts: {
 }): Promise<CommittedMedia> {
   const path = mediaPathOf(opts.kind, opts.mediaId);
   const meta = await objectMeta(path);
+  const expiredMsg = "That uploaded image has expired. Please upload it again.";
+  const mismatchMsg = "That image cannot be used here. Please upload a new one.";
+  const inUseMsg = "That uploaded image is already in use. Please upload a new one.";
   if (!meta) {
     throw new AppError("validation", "Uploaded image not found", {
-      fieldErrors: { cover: "That uploaded image has expired. Please upload it again." },
+      fieldErrors: { cover: expiredMsg },
+      userMessage: expiredMsg,
     });
   }
   if (meta.metadata.kind !== opts.kind) {
     throw new AppError("validation", "Uploaded image kind mismatch", {
-      fieldErrors: { cover: "That image cannot be used here. Please upload a new one." },
+      fieldErrors: { cover: mismatchMsg },
+      userMessage: mismatchMsg,
     });
   }
   if (meta.metadata.committed !== "false") {
     throw new AppError("validation", "Uploaded image already committed", {
-      fieldErrors: { cover: "That uploaded image is already in use. Please upload a new one." },
+      fieldErrors: { cover: inUseMsg },
+      userMessage: inUseMsg,
     });
   }
-  if (!opts.canOverrideOwner && meta.metadata.uploadedBy !== opts.actor.uid) {
+  // Unguessable mediaId is the capability token; allow claim when Storage omitted uploadedBy.
+  if (
+    !opts.canOverrideOwner &&
+    meta.metadata.uploadedBy &&
+    meta.metadata.uploadedBy !== opts.actor.uid
+  ) {
     throw new AppError("forbidden", "Uploaded image belongs to another user");
   }
   const claimToken = randomBytes(12).toString("base64url");
@@ -62,14 +73,26 @@ export async function claimUploadedMedia(opts: {
   );
   if (!claimed) {
     throw new AppError("validation", "Uploaded image already committed", {
-      fieldErrors: { cover: "That uploaded image is already in use. Please upload a new one." },
+      fieldErrors: { cover: inUseMsg },
+      userMessage: inUseMsg,
     });
   }
   const after = await objectMeta(path);
-  if (!after || after.metadata.committed !== "true" || after.metadata.claimToken !== claimToken) {
+  // Supabase list/info sometimes omits custom metadata after upsert; trust a successful write
+  // unless another claimer's token is visible (lost the race).
+  if (after?.metadata.claimToken && after.metadata.claimToken !== claimToken) {
     throw new AppError("validation", "Uploaded image already committed", {
-      fieldErrors: { cover: "That uploaded image is already in use. Please upload a new one." },
+      fieldErrors: { cover: inUseMsg },
+      userMessage: inUseMsg,
     });
+  }
+  if (
+    after &&
+    after.metadata.committed &&
+    after.metadata.committed !== "true" &&
+    after.metadata.committed !== "false"
+  ) {
+    console.warn("[media] unexpected committed flag after claim", path, after.metadata.committed);
   }
   const width = Math.max(1, Number(meta.metadata.width) || 1600);
   const height = Math.max(1, Number(meta.metadata.height) || 1067);

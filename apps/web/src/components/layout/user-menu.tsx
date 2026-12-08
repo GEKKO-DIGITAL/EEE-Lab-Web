@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { homeFor, ROLE_LABEL } from "@eee/rbac";
 import type { ViewerChip } from "@eee/schemas";
 
-import { ProfileIcon } from "@/components/eee/profile-icon";
+import { PersonPhoto } from "@/components/shared/person-photo";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -64,7 +64,16 @@ export function UserMenu({ viewer }: { viewer: ViewerChip }) {
           aria-label="Account menu"
           disabled={signingOut}
         >
-          <ProfileIcon kind={viewer.role} size="sm" />
+          <PersonPhoto
+            person={{
+              photoPath: viewer.photoURL,
+              fullName: viewer.displayName,
+              type: viewer.role,
+            }}
+            kind={viewer.role}
+            size="sm"
+            sizes="32px"
+          />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
           <DropdownMenuLabel className="flex flex-col gap-0.5">

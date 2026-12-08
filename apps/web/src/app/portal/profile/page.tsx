@@ -1,4 +1,3 @@
-import { profileKindOf } from "@/components/eee/profile-icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ExternalLink, UserRound } from "lucide-react";
@@ -6,13 +5,14 @@ import { ExternalLink, UserRound } from "lucide-react";
 import { atLeast, isStaff } from "@eee/rbac";
 import { getDhakaYear, isInGraduationGraceWindow } from "@eee/schemas";
 
-import { PersonChip, personSubtitle } from "@/components/cards/person-card";
+import { personSubtitle } from "@/components/cards/person-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { Button } from "@/components/ui/button";
 import { GraduationBanner } from "@/features/graduation/components/graduation-banner";
 import { getGraduationRequest } from "@/features/graduation/graduation.repo";
 import { toGraduationRequestSummary } from "@/features/graduation/presenters";
+import { ProfileAvatarEditor } from "@/features/people/components/profile-avatar-editor";
 import { ProfileForm } from "@/features/people/components/profile-form";
 import { getPersonById, getPrivateContact, toMember } from "@/features/people/people.repo";
 import { SupervisorRequestCard } from "@/features/supervisor-requests/components/supervisor-request-card";
@@ -96,12 +96,8 @@ export default async function ProfilePage() {
       />
       <div className="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <PersonChip
-            name={me.fullName}
-            slug={me.slug}
-            kind={profileKindOf(me.type)}
-            sub={personSubtitle(me)}
-          />
+          <ProfileAvatarEditor person={me} />
+          <p className="text-muted-foreground mt-2 text-xs">{personSubtitle(me)}</p>
         </div>
         <dl className="num text-muted-foreground grid grid-cols-1 gap-x-6 gap-y-1 text-xs sm:flex sm:flex-wrap">
           {me.studentId ? (
@@ -139,8 +135,8 @@ export default async function ProfilePage() {
         </dl>
       </div>
       <p className="text-muted-foreground text-xs">
-        Name, student ID, batch and graduation year are maintained by the department office. You can
-        update your photo and the fields below yourself.
+        Name, student ID, batch and graduation year are maintained by the department office. Use the
+        pencil on your photo to change it; edit the fields below yourself.
       </p>
       {showGraduationBanner && person.graduationYear ? (
         <GraduationBanner

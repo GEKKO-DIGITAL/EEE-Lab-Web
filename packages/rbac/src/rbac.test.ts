@@ -154,14 +154,21 @@ describe("first-release feature switches", () => {
 });
 
 describe("switched-off public sections", () => {
-  it("answers disabled for events, projects, achievements and gallery, for everyone", () => {
+  it("answers disabled for projects and achievements for everyone", () => {
     for (const role of [null, "student", "admin", "masteradmin"] as const) {
-      expect(decideRoute("/events", role)).toBe("disabled");
-      expect(decideRoute("/events/some-event", role)).toBe("disabled");
-      expect(decideRoute("/gallery", role)).toBe("disabled");
       expect(decideRoute("/projects/x", role)).toBe("disabled");
       expect(decideRoute("/achievements", role)).toBe("disabled");
-      expect(decideRoute("/api/events", role)).toBe("disabled");
+      expect(decideRoute("/api/projects", role)).toBe("disabled");
+    }
+  });
+
+  it("leaves events and gallery public", () => {
+    for (const role of [null, "student", "admin", "masteradmin"] as const) {
+      expect(decideRoute("/events", role)).toBe("public");
+      expect(decideRoute("/events/some-event", role)).toBe("public");
+      expect(decideRoute("/gallery", role)).toBe("public");
+      expect(decideRoute("/gallery/some-album", role)).toBe("public");
+      expect(decideRoute("/api/events", role)).toBe("public");
     }
   });
 
@@ -174,6 +181,8 @@ describe("switched-off public sections", () => {
       "/papers",
       "/news",
       "/contact",
+      "/events",
+      "/gallery",
     ])
       expect(decideRoute(path, null)).toBe("public");
   });

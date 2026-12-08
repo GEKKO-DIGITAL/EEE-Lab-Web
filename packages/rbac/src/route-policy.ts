@@ -62,11 +62,8 @@ export const DISABLED_ROUTE_PREFIXES: readonly string[] = [
 ];
 
 export const DISABLED_PUBLIC_PREFIXES: readonly string[] = [
-  "/events",
   "/projects",
   "/achievements",
-  "/gallery",
-  "/api/events",
   "/api/projects",
   "/api/achievements",
   "/api/opportunities",

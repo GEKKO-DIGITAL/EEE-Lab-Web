@@ -10,8 +10,17 @@ import {
   getNotificationState,
 } from "@/features/notifications/notifications.repo";
 import { resolveUserBroadcastRooms } from "@/features/notifications/rooms";
+import { getPersonById, toPublic } from "@/features/people/people.repo";
 import { getPortalBadges } from "@/features/portal/badges";
 import { getCurrentUser, toSessionUser } from "@/lib/auth/session";
+
+async function viewerPhotoUrl(personId: string | null): Promise<string | null> {
+  if (!personId) return null;
+  const person = await getPersonById(personId);
+  if (!person) return null;
+  const pub = await toPublic(person);
+  return pub.photoPath;
+}
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const currentUser = await getCurrentUser();
@@ -21,18 +30,20 @@ export default async function PortalLayout({ children }: { children: React.React
     redirect("/api/auth/refresh?next=/portal");
   }
   const viewer = toSessionUser(currentUser);
+  const directoryPhotoUrl = await viewerPhotoUrl(viewer.personId);
 
   // Pending users get a minimal shell without the sidebar.
   if (viewer.role === "pending") {
     return (
       <div className="flex min-h-dvh flex-col">
-        <PortalTopbar viewer={toViewerChip(viewer)} badges={{}} />
+        <PortalTopbar viewer={toViewerChip(viewer, { photoUrl: directoryPhotoUrl })} badges={{}} />
         <main className="flex-1">{children}</main>
       </div>
     );
   }
 
   const badges: PortalBadges = await getPortalBadges(viewer);
+  const chip = toViewerChip(viewer, { photoUrl: directoryPhotoUrl });
 
   const shell = (
     <div className="flex min-h-dvh">
@@ -40,7 +51,7 @@ export default async function PortalLayout({ children }: { children: React.React
         <PortalSidebar role={viewer.role} badges={badges} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <PortalTopbar viewer={toViewerChip(viewer)} badges={badges} />
+        <PortalTopbar viewer={chip} badges={badges} />
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8 2xl:px-14">
           <div className="mx-auto w-full max-w-[1680px]">{children}</div>
         </main>
