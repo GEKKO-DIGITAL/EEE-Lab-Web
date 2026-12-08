@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
-import { Plus, Star, Trash2 } from "lucide-react";
+import { Check, Plus, Star, Trash2 } from "lucide-react";
 
 import { PAPER_TYPE_LABEL, publishStatus, type PublishStatus } from "@eee/schemas";
 
@@ -14,7 +14,7 @@ import { PublishStatusChips } from "@/components/admin/status-chips";
 import { SearchInput } from "@/components/shared/search-input";
 import { StatusPill } from "@/components/shared/status-pill";
 import { Button } from "@/components/ui/button";
-import { deletePaperAction } from "@/features/papers/actions";
+import { approvePaperAction, deletePaperAction } from "@/features/papers/actions";
 import { joinNames } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
 import type { PaperAdminRow } from "@/app/api/admin/papers/route";
@@ -81,18 +81,35 @@ export function PapersAdminTable() {
         enableSorting: false,
         meta: { align: "right" as const },
         cell: ({ row }) => (
-          <ConfirmAction
-            action={() => deletePaperAction(row.original.id)}
-            title="Delete this paper?"
-            description={`“${row.original.title}” will be removed from the site and from each author's profile.`}
-            confirmLabel="Delete"
-            successMessage="Paper deleted"
-            invalidate={[["admin", "table", "papers"]]}
-            variant="ghost"
-            size="icon-sm"
-          >
-            <Trash2 className="text-muted-foreground size-4" />
-          </ConfirmAction>
+          <div className="flex items-center justify-end gap-1">
+            {row.original.status === "review" ? (
+              <ConfirmAction
+                action={() => approvePaperAction(row.original.id)}
+                title="Approve & publish this paper?"
+                description={`“${row.original.title}” will be published to the public site and each author's profile.`}
+                confirmLabel="Approve & publish"
+                successMessage="Paper approved and published"
+                invalidate={[["admin", "table", "papers"], ["papers"], ["search"]]}
+                variant="outline"
+                size="sm"
+              >
+                <Check className="size-3.5" aria-hidden="true" /> Approve
+              </ConfirmAction>
+            ) : null}
+            <ConfirmAction
+              action={() => deletePaperAction(row.original.id)}
+              title="Delete this paper?"
+              description={`“${row.original.title}” will be removed from the site and from each author's profile.`}
+              confirmLabel="Delete"
+              successMessage="Paper deleted"
+              invalidate={[["admin", "table", "papers"], ["papers"], ["search"]]}
+              variant="ghost"
+              size="icon-sm"
+            >
+              <Trash2 className="text-muted-foreground size-4" aria-hidden="true" />
+              <span className="sr-only">Delete {row.original.title}</span>
+            </ConfirmAction>
+          </div>
         ),
       },
     ],

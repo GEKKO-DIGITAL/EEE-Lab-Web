@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -32,6 +33,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { savePaperAction } from "@/features/papers/actions";
 import { applyFieldErrors } from "@/lib/forms";
+import { keys } from "@/lib/query/keys";
 
 import { AuthorsEditor, newAuthor, type AuthorRow } from "./authors-editor";
 
@@ -65,6 +67,7 @@ export function PaperForm({
   backHref: string;
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const [pending, start] = useTransition();
   const [authors, setAuthors] = useState<AuthorRow[]>(
     paper
@@ -93,7 +96,7 @@ export function PaperForm({
     },
   });
 
-  function submit(status: "draft" | "published") {
+  function submit(status: "draft" | "review" | "published") {
     return form.handleSubmit((v) => {
       if (authors.length === 0) return setAuthorsError("Add at least one author.");
       setAuthorsError(null);
@@ -125,7 +128,18 @@ export function PaperForm({
           },
         });
         if (res.ok) {
-          toast.success(status === "published" ? "Paper published" : "Saved as draft");
+          toast.success(
+            status === "published"
+              ? "Paper published"
+              : status === "review"
+                ? "Submitted for admin review"
+                : "Saved as draft",
+          );
+          await Promise.all([
+            qc.invalidateQueries({ queryKey: ["admin", "table", "papers"] }),
+            qc.invalidateQueries({ queryKey: keys.papers.all }),
+            qc.invalidateQueries({ queryKey: ["search"] }),
+          ]);
           router.push(backHref);
           router.refresh();
         } else {
@@ -340,9 +354,25 @@ export function PaperForm({
               className="press"
             >
               {pending ? <Loader2 className="size-4 animate-spin" /> : null}{" "}
-              {paper?.status === "published" ? "Save & keep published" : "Publish"}
+              {paper?.status === "published"
+                ? "Save & keep published"
+                : paper?.status === "review"
+                  ? "Approve & publish"
+                  : "Publish"}
             </Button>
-          ) : null}
+          ) : (
+            <Button
+              type="button"
+              onClick={() => submit("review")}
+              disabled={pending}
+              className="press"
+            >
+              {pending ? <Loader2 className="size-4 animate-spin" /> : null}{" "}
+              {paper?.status === "review" || paper?.status === "published"
+                ? "Resubmit for review"
+                : "Submit for review"}
+            </Button>
+          )}
         </div>
       </form>
     </Form>
