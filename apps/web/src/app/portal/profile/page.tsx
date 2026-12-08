@@ -88,7 +88,8 @@ export default async function ProfilePage() {
         action={
           <Button variant="outline" size="sm" asChild>
             <Link href={`/people/${me.slug}`} target="_blank">
-              <ExternalLink className="size-4" /> View public page
+              <ExternalLink className="size-4" />{" "}
+              {person.visibility === "hidden" ? "Preview public page" : "View public page"}
             </Link>
           </Button>
         }

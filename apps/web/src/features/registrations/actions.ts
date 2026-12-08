@@ -153,6 +153,7 @@ export async function approveRegistrationAction(raw: unknown) {
       const patch: Partial<Person> = { userUid: user.uid };
       if (shouldSetGradYear) patch.graduationYear = resolvedGraduationYear;
       if (shouldSyncType) patch.type = input.role;
+      if (!person.photoPath && user.photoURL) patch.photoPath = user.photoURL;
       plan = { kind: "existing", personId: person.id, patch, person };
     } else if (input.link.mode === "create") {
       if (input.role === "student") {
@@ -173,6 +174,7 @@ export async function approveRegistrationAction(raw: unknown) {
           );
       }
       person.userUid = user.uid;
+      if (!person.photoPath && user.photoURL) person.photoPath = user.photoURL;
       plan = { kind: "create", person };
     }
 

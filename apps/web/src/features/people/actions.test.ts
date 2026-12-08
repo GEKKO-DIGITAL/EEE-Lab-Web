@@ -1,0 +1,401 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { optionalPhoneSchema, type Person, type User } from "@eee/schemas";
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+}));
+
+const sessionState: { user: User | null } = { user: null };
+
+vi.mock("@/lib/auth/session", () => ({
+  getCurrentUser: vi.fn(async () => sessionState.user),
+}));
+
+vi.mock("@/lib/auth/guards", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    requestMeta: vi.fn(async () => ({})),
+  };
+});
+
+import { upsertUser } from "@/features/auth/users.repo";
+import { updateMyProfileAction } from "@/features/people/actions";
+import {
+  deletePersonAction,
+  savePersonAction,
+  savePrivateContactAction,
+} from "@/features/people/admin-actions";
+import {
+  getPersonById,
+  getPrivateContact,
+  savePerson,
+  toPublic,
+} from "@/features/people/people.repo";
+import { canManageLinkedPerson } from "@/lib/auth/admin-profile-guard";
+import { mediaPathOf, putObject } from "@/lib/storage";
+
+const NOW = "2026-12-09T00:00:00.000Z";
+
+function resetMemoryDb() {
+  globalThis.__eeeMemoryDb = undefined;
+  globalThis.__eeeMemorySeeded = undefined;
+}
+
+function mkAlumniUser(overrides: Partial<User> = {}): User {
+  return {
+    uid: "alumni-uid-1",
+    tenantId: "eee",
+    email: "alumni@example.com",
+    emailVerified: true,
+    displayName: "Nadia Rahman",
+    photoURL: null,
+    role: "alumni",
+    status: "active",
+    personId: "person-alumni-1",
+    providers: ["password"],
+    requestedRole: null,
+    requestedStudentId: null,
+    requestedBatch: null,
+    requestedGraduationYear: null,
+    note: null,
+    proof: null,
+    sessionVersion: 0,
+    lastLoginAt: NOW,
+    approvedAt: NOW,
+    approvedBy: "admin-1",
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+function mkAlumniPerson(overrides: Partial<Person> = {}): Person {
+  return {
+    id: "person-alumni-1",
+    tenantId: "eee",
+    slug: "nadia-rahman",
+    type: "alumni",
+    firstName: "Nadia",
+    lastName: "Rahman",
+    fullName: "Nadia Rahman",
+    firstNameLower: "nadia",
+    lastNameLower: "rahman",
+    fullNameLower: "nadia rahman",
+    sortName: "rahman nadia",
+    studentId: "C181022",
+    studentIdNorm: "C181022",
+    batch: "2018",
+    session: null,
+    graduationYear: 2022,
+    designation: null,
+    currentPosition: null,
+    currentOrganization: null,
+    researchAreaIds: [],
+    researchAreaNames: [],
+    interests: [],
+    headline: null,
+    bio: null,
+    message: null,
+    photoPath: null,
+    links: {},
+    publicEmail: null,
+    paperCount: 0,
+    projectCount: 0,
+    visibility: "public",
+    userUid: "alumni-uid-1",
+    rank: 100,
+    leadershipGroup: null,
+    labRole: null,
+    staffId: null,
+    supervisorKey: null,
+    supervisorPersonId: null,
+    thesisTeam: null,
+    country: null,
+    claimEmails: [],
+    searchTokens: ["nadia", "rahman"],
+    createdAt: NOW,
+    updatedAt: NOW,
+    createdBy: null,
+    ...overrides,
+    supervisorPersonId: overrides.supervisorPersonId ?? null,
+  };
+}
+
+describe("optionalPhoneSchema", () => {
+  it("accepts empty and valid local/international phone formats", () => {
+    for (const valid of [
+      "",
+      "+8801632311601",
+      "+880 1712-345678",
+      "(031) 123-4567",
+      "01712345678",
+    ]) {
+      expect(optionalPhoneSchema.safeParse(valid).success, valid).toBe(true);
+    }
+  });
+
+  it("rejects non-phone strings, too-short, and too-long numbers", () => {
+    for (const bad of ["abc", "12345", "phone@test.com", "++8801234567", "1234567890123456"]) {
+      expect(optionalPhoneSchema.safeParse(bad).success, bad).toBe(false);
+    }
+  });
+});
+
+describe("updateMyProfileAction", () => {
+  beforeEach(() => {
+    resetMemoryDb();
+    sessionState.user = null;
+  });
+
+  afterEach(() => {
+    resetMemoryDb();
+  });
+
+  it("updates alumni position, organization, links, and valid private contact", async () => {
+    await savePerson(mkAlumniPerson());
+    sessionState.user = mkAlumniUser();
+
+    const res = await updateMyProfileAction({
+      headline: "Power Electronics Engineer",
+      bio: "Working on grid-forming inverters.",
+      interests: ["Power electronics", "Microgrids"],
+      currentPosition: "Senior Engineer",
+      currentOrganization: "DESCO",
+      links: { github: "https://github.com/nadia-eee" },
+      phone: "+8801712345678",
+      personalEmail: "nadia.personal@example.com",
+    });
+
+    expect(res.ok).toBe(true);
+    const saved = await getPersonById("person-alumni-1");
+    expect(saved?.currentPosition).toBe("Senior Engineer");
+    expect(saved?.currentOrganization).toBe("DESCO");
+    expect(saved?.links.github).toBe("https://github.com/nadia-eee");
+    const contact = await getPrivateContact("person-alumni-1");
+    expect(contact?.phone).toBe("+8801712345678");
+    expect(contact?.personalEmail).toBe("nadia.personal@example.com");
+  });
+
+  it("rejects invalid phone and email with fieldErrors without writing to DB", async () => {
+    await savePerson(mkAlumniPerson());
+    sessionState.user = mkAlumniUser();
+
+    const badPhone = await updateMyProfileAction({
+      headline: "Engineer",
+      phone: "not-a-phone",
+      personalEmail: "nadia@example.com",
+    });
+    expect(badPhone.ok).toBe(false);
+    if (!badPhone.ok) {
+      expect(badPhone.error.fieldErrors?.phone).toBeTruthy();
+    }
+    expect((await getPersonById("person-alumni-1"))?.headline).toBeNull();
+
+    const badEmail = await updateMyProfileAction({
+      headline: "Engineer",
+      phone: "+8801712345678",
+      personalEmail: "not-an-email",
+    });
+    expect(badEmail.ok).toBe(false);
+    if (!badEmail.ok) {
+      expect(badEmail.error.fieldErrors?.personalEmail).toBeTruthy();
+    }
+  });
+
+  it("blocks IDOR when user is not the linked owner and blocks unlinked accounts", async () => {
+    await savePerson(mkAlumniPerson({ userUid: "someone-else" }));
+    sessionState.user = mkAlumniUser();
+
+    const idor = await updateMyProfileAction({ headline: "Hijacked" });
+    expect(idor.ok).toBe(false);
+    if (!idor.ok) expect(idor.error.code).toBe("forbidden");
+
+    sessionState.user = mkAlumniUser({ personId: null });
+    const unlinked = await updateMyProfileAction({ headline: "No profile" });
+    expect(unlinked.ok).toBe(false);
+    if (!unlinked.ok) expect(unlinked.error.code).toBe("conflict");
+  });
+
+  it("commits an uploaded person-photo, blocks another user's mediaId, removes photo, and resolves URLs", async () => {
+    await savePerson(
+      mkAlumniPerson({ photoPath: "https://lh3.googleusercontent.com/a/initial-google-pic" }),
+    );
+    sessionState.user = mkAlumniUser();
+
+    // Seed an uncommitted uploaded photo belonging to this alumni user
+    const ownMediaId = "OwnPhotoId1234567890";
+    await putObject(
+      mediaPathOf("person-photo", ownMediaId),
+      new Uint8Array([1, 2, 3]),
+      "image/webp",
+      {
+        uploadedBy: "alumni-uid-1",
+        kind: "person-photo",
+        committed: "false",
+        width: "512",
+        height: "512",
+      },
+    );
+
+    const saved = await updateMyProfileAction({ photoMediaId: ownMediaId });
+    expect(saved.ok).toBe(true);
+    const updated = await getPersonById("person-alumni-1");
+    expect(updated?.photoPath).toBe(mediaPathOf("person-photo", ownMediaId));
+    const pub = await toPublic(updated!);
+    expect(pub.photoPath).toBe(`/api/media/person-photo/${ownMediaId}`);
+
+    // Another user's uncommitted upload cannot be claimed (IDOR)
+    const otherMediaId = "OtherPhoto1234567890";
+    await putObject(
+      mediaPathOf("person-photo", otherMediaId),
+      new Uint8Array([4, 5, 6]),
+      "image/webp",
+      {
+        uploadedBy: "someone-else",
+        kind: "person-photo",
+        committed: "false",
+        width: "512",
+        height: "512",
+      },
+    );
+    const idorPhoto = await updateMyProfileAction({ photoMediaId: otherMediaId });
+    expect(idorPhoto.ok).toBe(false);
+    if (!idorPhoto.ok) expect(idorPhoto.error.code).toBe("forbidden");
+
+    // Removing the photo clears photoPath
+    const removed = await updateMyProfileAction({ photoMediaId: null });
+    expect(removed.ok).toBe(true);
+    expect((await getPersonById("person-alumni-1"))?.photoPath).toBeNull();
+  });
+});
+
+describe("peer admin profile isolation (Admin A vs Admin B)", () => {
+  beforeEach(() => {
+    resetMemoryDb();
+    sessionState.user = null;
+  });
+
+  afterEach(() => {
+    resetMemoryDb();
+  });
+
+  it("blocks peer and higher-ranked admin profile edits while allowing own and non-admin profiles", () => {
+    expect(canManageLinkedPerson({ uid: "a", role: "admin" }, { uid: "b", role: "admin" })).toBe(
+      false,
+    );
+    expect(canManageLinkedPerson({ uid: "b", role: "admin" }, { uid: "a", role: "admin" })).toBe(
+      false,
+    );
+    expect(
+      canManageLinkedPerson({ uid: "a", role: "superadmin" }, { uid: "b", role: "superadmin" }),
+    ).toBe(false);
+    expect(
+      canManageLinkedPerson({ uid: "a", role: "masteradmin" }, { uid: "b", role: "masteradmin" }),
+    ).toBe(false);
+    expect(canManageLinkedPerson({ uid: "a", role: "admin" }, { uid: "a", role: "admin" })).toBe(
+      true,
+    );
+    expect(canManageLinkedPerson({ uid: "a", role: "admin" }, { uid: "s", role: "student" })).toBe(
+      true,
+    );
+    expect(canManageLinkedPerson({ uid: "a", role: "admin" }, null)).toBe(true);
+  });
+
+  it("prevents Admin A from editing, updating private contact, or deleting Admin B's profile", async () => {
+    const adminA = mkAlumniUser({
+      uid: "admin-a",
+      email: "a@eee.edu",
+      displayName: "Admin A",
+      role: "admin",
+      personId: "person-admin-a",
+    });
+    const adminB = mkAlumniUser({
+      uid: "admin-b",
+      email: "b@eee.edu",
+      displayName: "Admin B",
+      role: "admin",
+      personId: "person-admin-b",
+    });
+    await upsertUser(adminA);
+    await upsertUser(adminB);
+    await savePerson(
+      mkAlumniPerson({
+        id: "person-admin-a",
+        slug: "admin-a",
+        type: "teacher",
+        firstName: "Admin",
+        lastName: "A",
+        fullName: "Admin A",
+        userUid: "admin-a",
+      }),
+    );
+    await savePerson(
+      mkAlumniPerson({
+        id: "person-admin-b",
+        slug: "admin-b",
+        type: "teacher",
+        firstName: "Admin",
+        lastName: "B",
+        fullName: "Admin B",
+        userUid: "admin-b",
+      }),
+    );
+
+    sessionState.user = adminA;
+
+    const editB = await savePersonAction({
+      id: "person-admin-b",
+      data: {
+        type: "teacher",
+        firstName: "Hacked",
+        lastName: "B",
+        visibility: "public",
+        rank: 10,
+        researchAreaIds: [],
+        interests: [],
+        links: {},
+        claimEmails: [],
+      },
+    });
+    expect(editB.ok).toBe(false);
+    if (!editB.ok) expect(editB.error.code).toBe("forbidden");
+    expect((await getPersonById("person-admin-b"))?.firstName).toBe("Admin");
+
+    const contactB = await savePrivateContactAction({
+      id: "person-admin-b",
+      data: { phone: "+8801712345678", personalEmail: "hacked@example.com" },
+    });
+    expect(contactB.ok).toBe(false);
+    if (!contactB.ok) expect(contactB.error.code).toBe("forbidden");
+
+    const deleteB = await deletePersonAction({ id: "person-admin-b" });
+    expect(deleteB.ok).toBe(false);
+    if (!deleteB.ok) expect(deleteB.error.code).toBe("forbidden");
+    expect(await getPersonById("person-admin-b")).not.toBeNull();
+
+    // Admin A CAN still edit their own profile
+    const editOwn = await savePersonAction({
+      id: "person-admin-a",
+      data: {
+        type: "teacher",
+        firstName: "Admin",
+        lastName: "A",
+        headline: "Joint Director",
+        visibility: "public",
+        rank: 10,
+        researchAreaIds: [],
+        interests: [],
+        links: {},
+        claimEmails: [],
+      },
+    });
+    expect(editOwn.ok).toBe(true);
+    expect((await getPersonById("person-admin-a"))?.headline).toBe("Joint Director");
+  });
+});

@@ -22,7 +22,11 @@ async function col() {
 
 export async function toNewsPublic(n: News): Promise<NewsPublic> {
   const { searchTokens: _s, tenantId: _t, createdBy: _c, coverPath, ...rest } = n;
-  return { ...rest, coverUrl: await resolveUrl(coverPath) };
+  const coverUrl = await resolveUrl(coverPath).catch((err) => {
+    console.error("[news] failed to resolve cover url", { id: n.id, err });
+    return null;
+  });
+  return { ...rest, coverUrl };
 }
 
 /** Which audiences a role may read. */

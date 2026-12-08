@@ -52,6 +52,11 @@ export const env = createEnv({
       .string()
       .optional()
       .transform((v) => v === "true"),
+
+    /** Password-reset OTP microservice (https://github.com/notavishek/OTP-service). */
+    OTP_URL: z.string().url().default("https://otp-service-dun.vercel.app"),
+    SMTP_USER: z.string().email().optional(),
+    SMTP_PASS: z.string().min(1).optional(),
   },
   client: {
     NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
@@ -90,6 +95,9 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
     APP_CHECK_ENFORCE: process.env.APP_CHECK_ENFORCE,
+    OTP_URL: process.env.OTP_URL || "https://otp-service-dun.vercel.app",
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_AUTH_MODE: process.env.NEXT_PUBLIC_AUTH_MODE,
     NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,

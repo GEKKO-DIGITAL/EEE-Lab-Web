@@ -22,6 +22,7 @@ import type {
   ServerToClientEvents,
 } from "@eee/schemas";
 
+import { isSigningOutInThisTab } from "@/features/auth/client";
 import {
   markAllNotificationsReadAction,
   markNotificationReadAction,
@@ -115,9 +116,19 @@ export function NotificationsProvider({
     window.location.assign("/api/auth/refresh?next=/portal");
   }, []);
 
-  const handleSessionRevoked = useCallback(() => {
-    window.location.assign("/api/auth/refresh?next=/portal");
-  }, []);
+  const handleSessionRevoked = useCallback(
+    (reason?: "logout" | "suspended" | "revoked" | "expired") => {
+      if (reason === "logout") {
+        // The tab that initiated logout is waiting on `DELETE /api/auth/session` to clear
+        // the cookie before navigating to `/`; don't race or bounce it to `/portal`.
+        if (isSigningOutInThisTab()) return;
+        window.location.assign("/");
+        return;
+      }
+      window.location.assign("/api/auth/refresh?next=/portal");
+    },
+    [],
+  );
 
   // Multi-tab coordinator: elects strictly 1 leader tab to hold the Socket.IO connection.
   useEffect(() => {
@@ -152,7 +163,7 @@ export function NotificationsProvider({
             handleRoleChanged();
             break;
           case "session:revoked":
-            handleSessionRevoked();
+            handleSessionRevoked(msg.reason);
             break;
         }
       },
@@ -252,8 +263,9 @@ export function NotificationsProvider({
     };
 
     const onRevoked = ({ reason }: { reason: "logout" | "suspended" | "revoked" | "expired" }) => {
+      socket.disconnect();
       coordinatorRef.current?.post({ type: "session:revoked", reason });
-      handleSessionRevoked();
+      handleSessionRevoked(reason);
     };
 
     socket.on("connect", onConnect);

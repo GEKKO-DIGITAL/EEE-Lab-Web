@@ -54,9 +54,8 @@ pnpm-debug.log*
 # local info for this portal
 /info/
 
-# local secrets (keep them in secrets/; only its README is tracked)
-/secrets/*
-!/secrets/README.md
+# local secrets: the whole folder stays out of git (keys, configs, notes, its README)
+/secrets/
 /credentials.txt
 /service_account.json
 *firebase-adminsdk*.json

@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
+import type { Role } from "@eee/rbac";
 import { personToSearchDoc } from "@eee/search";
 import { getDhakaYear, personAdminInput, personPrivateContactSchema } from "@eee/schemas";
 
@@ -24,6 +25,7 @@ import {
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
+import { canManageLinkedPerson } from "@/lib/auth/admin-profile-guard";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildPersonDoc } from "@/lib/domain/person";
 import { AppError, blocked } from "@/lib/errors/app-error";
@@ -31,6 +33,19 @@ import { safeAction } from "@/lib/errors/action-result";
 import { dropMediaObject, withCoverUpdate } from "@/lib/media/commit";
 
 const saveInput = z.object({ id: z.string().min(1).optional(), data: personAdminInput });
+
+async function assertCanManagePerson(
+  actor: { uid: string; role: Role },
+  person: { userUid: string | null },
+) {
+  if (!person.userUid || person.userUid === actor.uid) return;
+  const owner = await getUserByUid(person.userUid);
+  if (!canManageLinkedPerson(actor, owner)) {
+    throw new AppError("forbidden", undefined, {
+      userMessage: "Another administrator's profile can only be changed by its owner.",
+    });
+  }
+}
 
 function invalidate(slug?: string) {
   revalidateTag(CACHE_TAGS.people);
@@ -46,6 +61,7 @@ export async function savePersonAction(raw: unknown) {
     const actor = await requirePermission(input.id ? "people:edit" : "people:create");
     const existing = input.id ? await getPersonById(input.id) : undefined;
     if (input.id && !existing) throw new AppError("not-found", "Profile");
+    if (existing) await assertCanManagePerson(actor, existing);
     const now = new Date().toISOString();
 
     const areas = await getResearchAreasByIds(input.data.researchAreaIds);
@@ -144,6 +160,7 @@ export async function savePrivateContactAction(raw: unknown) {
       .parse(raw);
     const person = await getPersonById(id);
     if (!person) throw new AppError("not-found", "Profile");
+    await assertCanManagePerson(actor, person);
     const clean = Object.fromEntries(
       Object.entries(data).map(([k, v]) => [
         k,
@@ -168,6 +185,7 @@ export async function deletePersonAction(raw: unknown) {
     const { id } = z.object({ id: z.string().min(1) }).parse(raw);
     const person = await getPersonById(id);
     if (!person) throw new AppError("not-found", "Profile");
+    await assertCanManagePerson(actor, person);
     if (person.paperCount > 0 || person.projectCount > 0)
       throw blocked(
         `${person.fullName} is credited on ${person.paperCount} paper(s) and ${person.projectCount} project(s). Set visibility to Hidden instead of deleting.`,
@@ -211,6 +229,9 @@ function diffOf<T extends Record<string, unknown>>(a: T, b: T) {
 }
 
 export async function getPrivateContactForAdmin(personId: string) {
-  await requirePermission("directory:view-private-contact");
+  const actor = await requirePermission("directory:view-private-contact");
+  const person = await getPersonById(personId);
+  if (!person) return null;
+  await assertCanManagePerson(actor, person);
   return getPrivateContact(personId);
 }

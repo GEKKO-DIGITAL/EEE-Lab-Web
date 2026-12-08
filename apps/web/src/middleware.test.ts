@@ -183,4 +183,64 @@ describe("middleware security & RBAC enforcement", () => {
     const rscRes = await middleware(rscReq);
     expect(rscRes.status).toBe(200);
   });
+
+  it("never leaks 0.0.0.0 or trusts spoofed/malformed host headers in redirects", async () => {
+    const prevSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SITE_URL = "https://mrsl.example.com";
+
+      const withHost = new NextRequest("http://0.0.0.0:3000/portal/admin", {
+        headers: { host: "localhost:3000" },
+      });
+      const resHost = await middleware(withHost);
+      expect(resHost.status).toBe(307);
+      expect(resHost.headers.get("location")).toBe(
+        "http://localhost:3000/sign-in?next=%2Fportal%2Fadmin",
+      );
+
+      const withAllowedForwarded = new NextRequest("http://0.0.0.0:3000/portal", {
+        headers: {
+          "x-forwarded-host": "mrsl.example.com",
+          "x-forwarded-proto": "https",
+        },
+      });
+      const resForwarded = await middleware(withAllowedForwarded);
+      expect(resForwarded.status).toBe(307);
+      expect(resForwarded.headers.get("location")).toBe(
+        "https://mrsl.example.com/sign-in?next=%2Fportal",
+      );
+
+      // Untrusted X-Forwarded-Host must NOT cause an open redirect.
+      const withSpoofed = new NextRequest("http://0.0.0.0:3000/portal", {
+        headers: {
+          "x-forwarded-host": "evil.example.net",
+          "x-forwarded-proto": "https",
+        },
+      });
+      const resSpoofed = await middleware(withSpoofed);
+      expect(resSpoofed.status).toBe(307);
+      expect(resSpoofed.headers.get("location")).toBe(
+        "https://mrsl.example.com/sign-in?next=%2Fportal",
+      );
+
+      // Malformed Host header must NOT throw TypeError: Invalid URL.
+      const withMalformed = new NextRequest("http://0.0.0.0:3000/portal", {
+        headers: { host: "bad host/evil@site" },
+      });
+      const resMalformed = await middleware(withMalformed);
+      expect(resMalformed.status).toBe(307);
+      expect(resMalformed.headers.get("location")).toBe(
+        "https://mrsl.example.com/sign-in?next=%2Fportal",
+      );
+
+      delete process.env.NEXT_PUBLIC_SITE_URL;
+      const bareWildcard = new NextRequest("http://0.0.0.0:3000/portal");
+      const resBare = await middleware(bareWildcard);
+      expect(resBare.status).toBe(307);
+      expect(resBare.headers.get("location")).toBe("http://localhost:3000/sign-in?next=%2Fportal");
+    } finally {
+      if (prevSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = prevSiteUrl;
+    }
+  });
 });

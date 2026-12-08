@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 
 const TONE: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
+  review: "bg-warning/12 text-warning",
   submitted: "bg-primary/10 text-primary",
   changes_requested: "bg-warning/12 text-warning",
   approved: "bg-success/12 text-success",

@@ -2,15 +2,16 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 
+import { personToSearchDoc } from "@eee/search";
 import { personSelfUpdateInput, type Person } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import {
   getPersonById,
   getPrivateContact,
-  setPrivateContact,
-  updatePerson,
+  updatePersonWithPrivateContact,
 } from "@/features/people/people.repo";
+import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
@@ -41,30 +42,43 @@ export async function updateMyProfileAction(input: unknown) {
       patch.currentPosition = clean(data.currentPosition);
       patch.currentOrganization = clean(data.currentOrganization);
     }
-
-    const { change: photoChange } = await withCoverUpdate(
-      {
-        kind: "person-photo",
-        mediaId: data.photoMediaId,
-        previousPath: person.photoPath,
-        actor: user,
-      },
-      async ({ coverPath }) => {
-        await updatePerson(person.id, { ...patch, photoPath: coverPath });
-      },
-    );
-
     const existing = (await getPrivateContact(person.id)) ?? {
       phone: null,
       personalEmail: null,
       address: null,
       emergencyContact: null,
     };
-    await setPrivateContact(person.id, {
-      ...existing,
-      phone: clean(data.phone),
-      personalEmail: clean(data.personalEmail),
-    });
+    const {
+      coverPath: nextPhotoPath,
+      change: photoChange,
+      result: now,
+    } = await withCoverUpdate(
+      {
+        kind: "person-photo",
+        mediaId: data.photoMediaId,
+        previousPath: person.photoPath,
+        actor: user,
+      },
+      async ({ coverPath }) =>
+        updatePersonWithPrivateContact(
+          person.id,
+          { ...patch, photoPath: coverPath },
+          {
+            ...existing,
+            phone: clean(data.phone),
+            personalEmail: clean(data.personalEmail),
+          },
+        ),
+    );
+
+    try {
+      await upsertSearchDoc(
+        personToSearchDoc({ ...person, ...patch, photoPath: nextPhotoPath, updatedAt: now }, now),
+        `person_${person.id}`,
+      );
+    } catch (err) {
+      console.error("[profile.update] failed to refresh search doc", err);
+    }
 
     await writeAudit({
       actor: user,

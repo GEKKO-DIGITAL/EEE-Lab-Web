@@ -40,14 +40,18 @@ async function peopleCol() {
   return db.collection<Person>(COLLECTIONS.people);
 }
 
-/** Public `/…` fixture paths pass through; storage paths become browser-loadable URLs. */
-async function resolvePhotoForDto(photoPath: string | null | undefined): Promise<string | null> {
+/** Public `/…` fixture paths and absolute URLs pass through; storage paths resolve for the browser. */
+async function resolvePhotoUrl(id: string, photoPath: string | null): Promise<string | null> {
   if (!photoPath) return null;
-  if (photoPath.startsWith("/")) return photoPath;
-  return resolveUrl(photoPath);
+  if (photoPath.startsWith("/") || /^https?:\/\//i.test(photoPath)) return photoPath;
+  return resolveUrl(photoPath).catch((err) => {
+    console.error("[people] failed to resolve photo url", { id, err });
+    return null;
+  });
 }
 
 export async function toPublic(p: Person): Promise<PersonPublic> {
+  const photoPath = await resolvePhotoUrl(p.id, p.photoPath);
   return {
     id: p.id,
     slug: p.slug,
@@ -75,7 +79,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     leadershipGroup: p.leadershipGroup,
     labRole: p.labRole ?? null,
     staffId: p.staffId ?? null,
-    photoPath: await resolvePhotoForDto(p.photoPath),
+    photoPath,
     supervisorKey: p.supervisorKey,
     supervisorPersonId: p.supervisorPersonId ?? null,
     thesisTeam: p.thesisTeam,
@@ -263,6 +267,23 @@ export async function updatePerson(id: string, data: Partial<Person>) {
   const col = await peopleCol();
   const db = await getDb();
   await col.update(id, { ...data, updatedAt: db.now() });
+}
+
+/** Atomically update both the public person doc and its private contact sub-doc. */
+export async function updatePersonWithPrivateContact(
+  id: string,
+  data: Partial<Person>,
+  contact: PersonPrivateContact,
+): Promise<string> {
+  const db = await getDb();
+  const col = db.collection<Person>(COLLECTIONS.people);
+  const now = db.now();
+  await db
+    .batch()
+    .update(col, id, { ...data, updatedAt: now })
+    .set(col.sub<PersonPrivateContact & { id: string }>(id, "private"), "contact", contact)
+    .commit();
+  return now;
 }
 
 export async function linkPersonToUser(personId: string, uid: string) {

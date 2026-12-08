@@ -4,6 +4,7 @@ import { decideRoute, homeFor } from "@eee/rbac";
 
 import { needsRevalidation, verifySession } from "@/lib/auth/token";
 import { fail } from "@/lib/errors/action-result";
+import { getRequestOrigin } from "@/lib/http/origin";
 
 const COOKIE = process.env.SESSION_COOKIE_NAME ?? "eee_session";
 const SECRET = process.env.SESSION_SECRET ?? "";
@@ -16,6 +17,7 @@ const IS_DEV = process.env.NODE_ENV !== "production";
  */
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+  const origin = getRequestOrigin(req);
 
   const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp(nonce);
@@ -31,7 +33,7 @@ export async function middleware(req: NextRequest) {
   const isSessionReset =
     pathname === "/sign-in" && req.nextUrl.searchParams.get("reason") === "session";
   if (claims && role && !isSessionReset && (pathname === "/sign-in" || pathname === "/sign-up")) {
-    return NextResponse.redirect(new URL(homeFor(role), req.url));
+    return NextResponse.redirect(new URL(homeFor(role), origin));
   }
 
   const decision = decideRoute(pathname, role);
@@ -63,14 +65,14 @@ export async function middleware(req: NextRequest) {
   }
 
   if (decision === "sign-in") {
-    const url = new URL("/sign-in", req.url);
+    const url = new URL("/sign-in", origin);
     url.searchParams.set("next", pathname + search);
     const res = NextResponse.redirect(url);
     if (token) res.cookies.delete(COOKIE); // stale or suspended
     return res;
   }
   if (decision === "pending") {
-    return NextResponse.redirect(new URL("/portal/pending", req.url));
+    return NextResponse.redirect(new URL("/portal/pending", origin));
   }
   if (decision === "forbidden") {
     const res = NextResponse.rewrite(new URL("/forbidden", req.url), {
@@ -96,7 +98,7 @@ export async function middleware(req: NextRequest) {
     !isServerAction &&
     !isRscFetch
   ) {
-    const url = new URL("/api/auth/refresh", req.url);
+    const url = new URL("/api/auth/refresh", origin);
     url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
   }

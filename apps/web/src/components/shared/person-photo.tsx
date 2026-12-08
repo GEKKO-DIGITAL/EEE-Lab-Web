@@ -33,10 +33,13 @@ export function PersonPhoto({
   className?: string;
 }) {
   const k = kind ?? profileKindOf(person.type);
-  if (!isDisplayablePhotoSrc(person.photoPath)) {
+  const src = person.photoPath;
+  if (!isDisplayablePhotoSrc(src)) {
     return <ProfileIcon kind={k} size={size} fill={fill} rounded={rounded} className={className} />;
   }
   const box = { xs: "size-6", sm: "size-8", md: "size-10", lg: "size-14" }[size ?? "sm"];
+  const unoptimized =
+    src.startsWith("/api/media/") || src.startsWith("https://storage.googleapis.com/");
   return (
     <span
       className={cn(
@@ -47,10 +50,11 @@ export function PersonPhoto({
       )}
     >
       <Image
-        src={person.photoPath}
+        src={src}
         alt={person.fullName}
         fill
         sizes={sizes}
+        unoptimized={unoptimized}
         className="ease-out-quart object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
       />
     </span>

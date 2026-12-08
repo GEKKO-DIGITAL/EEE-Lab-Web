@@ -91,9 +91,9 @@ const MIN_ROLE: Record<Permission, Role> = {
   // Was superadmin; admin covers ops with only three product roles.
   "people:import": "admin",
 
-  // teacher-min kept so dormant teacher accounts still work; admin inherits via ladder.
-  "papers:create": "teacher",
-  "papers:edit-own": "teacher",
+  // Student/alumni paper submissions; staff publish via papers:publish.
+  "papers:create": "student",
+  "papers:edit-own": "student",
   "papers:edit-any": "admin",
   "papers:publish": "teacher",
   "papers:delete": "admin",

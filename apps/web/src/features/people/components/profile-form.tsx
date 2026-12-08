@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import type { PersonPrivateContact, PersonPublic } from "@eee/schemas";
+import { optionalPhoneSchema, type PersonPrivateContact, type PersonPublic } from "@eee/schemas";
 
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
@@ -49,7 +49,7 @@ const schema = z.object({
   researchgate: optionalUrl,
   scopus: optionalUrl,
   webofscience: optionalUrl,
-  phone: z.string().trim().max(32),
+  phone: optionalPhoneSchema,
   personalEmail: z.string().trim().email("Enter a valid email").max(254).or(z.literal("")),
 });
 type Values = z.infer<typeof schema>;
@@ -118,7 +118,7 @@ export function ProfileForm({
       if (res.ok) {
         toast.success("Profile saved", { description: "Your public page has been updated." });
         form.reset(v);
-        setPhoto({ mediaId: undefined, previewUrl: photo.previewUrl });
+        setPhoto((prev) => ({ mediaId: undefined, previewUrl: prev.previewUrl }));
         router.refresh();
       } else {
         applyFieldErrors(form, res.error.fieldErrors);
@@ -132,7 +132,7 @@ export function ProfileForm({
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-8" noValidate>
         <Fieldset
           title="Profile photo"
-          description="Shown on your public page and in the directory."
+          description="Shown on your public profile and directory card. Google sign-in accounts use their Gmail picture by default until you upload a photo."
         >
           <ImageUploadField
             kind="person-photo"
@@ -146,7 +146,6 @@ export function ProfileForm({
             disabled={pending}
           />
         </Fieldset>
-
         <Fieldset title="About you" description="Shown on your public profile.">
           <FormField
             control={form.control}

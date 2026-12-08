@@ -62,7 +62,7 @@ Pushes to `dev` / `main` that touch `firebase/` also run
 ## Secrets
 
 Everything sensitive lives in `secrets/` at the repo root. The folder is gitignored and excluded
-from Vercel uploads; see `secrets/README.md` for the file list. Never commit keys, and never paste
+from Vercel uploads, so nothing in it is in the repo: ask a maintainer for the files you need. Never commit keys, and never paste
 them into chat or issues.
 
 ## Local setup against dev (for teammates)
