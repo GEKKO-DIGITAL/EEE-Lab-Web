@@ -256,6 +256,23 @@ export async function updatePerson(id: string, data: Partial<Person>) {
   await col.update(id, { ...data, updatedAt: db.now() });
 }
 
+/** Atomically update both the public person doc and its private contact sub-doc. */
+export async function updatePersonWithPrivateContact(
+  id: string,
+  data: Partial<Person>,
+  contact: PersonPrivateContact,
+): Promise<string> {
+  const db = await getDb();
+  const col = db.collection<Person>(COLLECTIONS.people);
+  const now = db.now();
+  await db
+    .batch()
+    .update(col, id, { ...data, updatedAt: now })
+    .set(col.sub<PersonPrivateContact & { id: string }>(id, "private"), "contact", contact)
+    .commit();
+  return now;
+}
+
 export async function linkPersonToUser(personId: string, uid: string) {
   await updatePerson(personId, { userUid: uid });
 }

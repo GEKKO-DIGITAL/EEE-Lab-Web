@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, Search, X } from "lucide-react";
 
 import type { SearchDocType } from "@eee/search";
 
@@ -33,6 +33,7 @@ const QUICK_LINKS: { label: string; href: string; type: SearchDocType }[] = [
 /** Header search button + ⌘K palette. Results come from `/api/search`. */
 export function CommandPalette({ className }: { className?: string }) {
   const router = useRouter();
+  const inputWrapRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const debounced = useDebounced(q, 150);
@@ -98,17 +99,38 @@ export function CommandPalette({ className }: { className?: string }) {
       </Button>
       <CommandDialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setQ("");
+        }}
         title="Search"
         description="Search people, papers, events and more"
         shouldFilter={false}
         className="top-[15%] translate-y-0 sm:max-w-xl"
       >
-        <CommandInput
-          placeholder="Type a name, student ID, paper title…"
-          value={q}
-          onValueChange={setQ}
-        />
+        <div ref={inputWrapRef} className="relative">
+          <CommandInput
+            placeholder="Type a name, student ID, paper title…"
+            value={q}
+            onValueChange={setQ}
+            className="pr-16"
+          />
+          {q ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQ("");
+                inputWrapRef.current
+                  ?.querySelector<HTMLInputElement>('[data-slot="command-input"]')
+                  ?.focus();
+              }}
+              className="text-muted-foreground hover:bg-accent hover:text-foreground absolute right-10 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full"
+              aria-label="Clear search"
+            >
+              <X className="size-3.5" />
+            </button>
+          ) : null}
+        </div>
         <CommandList className="max-h-[60vh]">
           {hasQuery && !isFetching && (data?.length ?? 0) === 0 ? (
             <CommandEmpty>Nothing found. Try a different spelling.</CommandEmpty>

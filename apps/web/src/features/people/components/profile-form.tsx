@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import type { PersonPrivateContact, PersonPublic } from "@eee/schemas";
+import { optionalPhoneSchema, type PersonPrivateContact, type PersonPublic } from "@eee/schemas";
 
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,7 @@ const schema = z.object({
   researchgate: optionalUrl,
   scopus: optionalUrl,
   webofscience: optionalUrl,
-  phone: z.string().trim().max(32),
+  phone: optionalPhoneSchema,
   personalEmail: z.string().trim().email("Enter a valid email").max(254).or(z.literal("")),
 });
 type Values = z.infer<typeof schema>;

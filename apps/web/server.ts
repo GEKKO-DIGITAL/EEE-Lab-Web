@@ -7,7 +7,10 @@ const REALTIME_SOCKET_PATH = "/api/realtime";
 
 async function main() {
   const { port, hostname, dev } = parseServerArgs(process.argv.slice(2));
-  const nextApp = next({ dev, hostname, port });
+  // Pass "localhost" (not wildcard "0.0.0.0") to Next so internal URL resolution and
+  // Server Component redirects never emit unroutable `http://0.0.0.0:3000` URLs.
+  const nextHostname = hostname === "0.0.0.0" ? "localhost" : hostname;
+  const nextApp = next({ dev, hostname: nextHostname, port });
   const handle = nextApp.getRequestHandler();
 
   // Next loads `.env*` files while preparing; the socket server reads `@/env` on import,

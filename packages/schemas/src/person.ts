@@ -181,6 +181,18 @@ export const personPrivateContactSchema = z.object({
 });
 export type PersonPrivateContact = z.infer<typeof personPrivateContactSchema>;
 
+/** Optional phone number: empty string allowed, otherwise 7–15 digits with optional +, spaces, hyphens, or parentheses. */
+export const optionalPhoneSchema = z
+  .string()
+  .trim()
+  .max(32, "Phone number is too long")
+  .refine((v) => {
+    if (!v) return true;
+    if (!/^\+?[\d\s()-]+$/.test(v)) return false;
+    const digits = v.replace(/\D/g, "").length;
+    return digits >= 7 && digits <= 15;
+  }, "Enter a valid phone number (7–15 digits, e.g. +880 1712-345678)");
+
 /** Fields editable by the person themself. */
 export const personSelfUpdateInput = z.object({
   headline: mediumText.optional(),
@@ -189,7 +201,7 @@ export const personSelfUpdateInput = z.object({
   links: linksSchema.optional(),
   currentPosition: z.string().trim().max(160).optional(),
   currentOrganization: z.string().trim().max(160).optional(),
-  phone: z.string().trim().max(32).optional(),
+  phone: optionalPhoneSchema.optional(),
   personalEmail: email.optional().or(z.literal("")),
 });
 export type PersonSelfUpdateInput = z.infer<typeof personSelfUpdateInput>;
