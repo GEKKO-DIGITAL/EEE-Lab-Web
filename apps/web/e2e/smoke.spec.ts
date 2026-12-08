@@ -165,24 +165,31 @@ test.describe("contact", () => {
 });
 
 test.describe("admin CMS", () => {
-  test("superadmin edits site settings and the public hero updates", async ({ page }) => {
-    await demoSignIn(page, "superadmin");
-    await page.goto("/portal/admin/settings");
-    const stamp = `Smoke ${Date.now()}`;
-    await page.getByLabel(/^headline/i).fill(stamp);
-    await page.getByRole("button", { name: /save settings/i }).click();
-    await expect(page.getByText(/saved/i).first()).toBeVisible();
-    await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(stamp);
-  });
+  // Superadmin / masteradmin product roles and their features are switched off for this release.
+  // test("superadmin edits site settings and the public hero updates", async ({ page }) => {
+  //   await demoSignIn(page, "superadmin");
+  //   await page.goto("/portal/admin/settings");
+  //   const stamp = `Smoke ${Date.now()}`;
+  //   await page.getByLabel(/^headline/i).fill(stamp);
+  //   await page.getByRole("button", { name: /save settings/i }).click();
+  //   await expect(page.getByText(/saved/i).first()).toBeVisible();
+  //   await page.goto("/");
+  //   await expect(page.getByRole("heading", { level: 1 })).toHaveText(stamp);
+  // });
+  //
+  // test("masteradmin export streams CSV with internal fields stripped", async ({ page }) => {
+  //   await demoSignIn(page, "masteradmin");
+  //   const res = await page.request.get("/api/admin/export?collection=accounts&format=csv");
+  //   expect(res.status()).toBe(200);
+  //   expect(res.headers()["content-type"]).toContain("text/csv");
+  //   const header = (await res.text()).split("\n")[0] ?? "";
+  //   expect(header).toContain("email");
+  //   expect(header).not.toMatch(/sessionVersion|providers|photoURL/);
+  // });
 
-  test("masteradmin export streams CSV with internal fields stripped", async ({ page }) => {
-    await demoSignIn(page, "masteradmin");
-    const res = await page.request.get("/api/admin/export?collection=accounts&format=csv");
-    expect(res.status()).toBe(200);
-    expect(res.headers()["content-type"]).toContain("text/csv");
-    const header = (await res.text()).split("\n")[0] ?? "";
-    expect(header).toContain("email");
-    expect(header).not.toMatch(/sessionVersion|providers|photoURL/);
+  test("admin can open accounts", async ({ page }) => {
+    await demoSignIn(page, "admin");
+    await page.goto("/portal/admin/accounts");
+    await expect(page.getByRole("heading", { name: /accounts/i })).toBeVisible();
   });
 });

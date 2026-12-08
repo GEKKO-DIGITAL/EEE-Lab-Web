@@ -19,9 +19,10 @@ describe("roles", () => {
   });
 
   it("limits who can assign what", () => {
-    expect(assignableRoles("admin")).toEqual(["student", "alumni"]);
+    expect(assignableRoles("admin")).toEqual(["student", "alumni", "admin"]);
+    // Dormant elevated roles keep the same assignable surface in this release.
     expect(assignableRoles("superadmin")).toEqual(["student", "alumni", "admin"]);
-    expect(assignableRoles("masteradmin")).toEqual(["student", "alumni", "admin", "superadmin"]);
+    expect(assignableRoles("masteradmin")).toEqual(["student", "alumni", "admin"]);
     expect(assignableRoles("teacher")).toEqual([]);
   });
 
@@ -46,6 +47,15 @@ describe("permissions", () => {
     expect(can("superadmin", "data:hard-delete")).toBe(false);
     expect(can("masteradmin", "data:hard-delete")).toBe(true);
     expect(can("superadmin", "accounts:grant-superadmin")).toBe(false);
+  });
+
+  it("lets admin suspend and grant admin in the three-role product", () => {
+    expect(can("admin", "accounts:suspend")).toBe(true);
+    expect(can("admin", "accounts:grant-admin")).toBe(true);
+    expect(can("admin", "accounts:view")).toBe(true);
+    expect(can("admin", "settings:edit")).toBe(true);
+    expect(can("admin", "data:export")).toBe(true);
+    expect(can("admin", "data:hard-delete")).toBe(false);
   });
 
   it("gives pending nothing", () => {
@@ -73,17 +83,13 @@ describe("route policy", () => {
     expect(decideRoute("/portal/admin/graduations", "student")).toBe("forbidden");
     expect(decideRoute("/portal/admin/graduations", "alumni")).toBe("forbidden");
     expect(decideRoute("/portal/admin/graduations", "teacher")).toBe("forbidden");
-    // graduation queue is switched off for the first release
-    expect(decideRoute("/portal/admin/graduations", "admin")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/graduations", "superadmin")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/graduations", "masteradmin")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/settings", "admin")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/settings/", "superadmin")).toBe("allow");
-    expect(decideRoute("/portal/admin/system", "admin")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/system", "superadmin")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/system", "masteradmin")).toBe("allow");
-    expect(decideRoute("/portal/admin/system/export", "superadmin")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/system/export", "masteradmin")).toBe("allow");
+    expect(decideRoute("/portal/admin/graduations", "admin")).toBe("allow");
+    expect(decideRoute("/portal/admin/settings", "admin")).toBe("allow");
+    expect(decideRoute("/portal/admin/settings/", "admin")).toBe("allow");
+    expect(decideRoute("/portal/admin/system", "student")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/system", "admin")).toBe("allow");
+    expect(decideRoute("/portal/admin/research-areas", "admin")).toBe("allow");
+    expect(decideRoute("/portal/admin/invites", "admin")).toBe("allow");
     // Notifications are strictly for Student, Alumni, and Teacher (not Admin/Staff).
     expect(decideRoute("/portal/notifications", null)).toBe("sign-in");
     expect(decideRoute("/portal/notifications", "pending")).toBe("pending");
@@ -115,8 +121,10 @@ describe("first-release feature switches", () => {
     for (const role of ["student", "alumni", "admin", "superadmin", "masteradmin"] as const) {
       expect(decideRoute("/portal/projects", role)).toBe("forbidden");
       expect(decideRoute("/portal/teach/papers", role)).toBe("forbidden");
-      expect(decideRoute("/portal/admin/graduations", role)).toBe("forbidden");
     }
+    expect(decideRoute("/portal/admin/graduations", "student")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/settings", "admin")).toBe("allow");
+    expect(decideRoute("/portal/admin/system", "admin")).toBe("allow");
   });
 
   it("still sends anonymous visitors to sign-in and keeps live sections open", () => {
@@ -158,8 +166,8 @@ describe("switched-off public sections", () => {
 
   it("hides the matching dashboard sections", () => {
     expect(decideRoute("/portal/events", "student")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/events", "admin")).toBe("forbidden");
-    expect(decideRoute("/portal/admin/gallery", "superadmin")).toBe("forbidden");
+    expect(decideRoute("/portal/admin/events", "admin")).toBe("allow");
+    expect(decideRoute("/portal/admin/gallery", "admin")).toBe("allow");
     expect(decideRoute("/portal/admin/news", "admin")).toBe("allow");
   });
 });

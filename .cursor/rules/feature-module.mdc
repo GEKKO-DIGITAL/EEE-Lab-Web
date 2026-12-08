@@ -58,9 +58,9 @@ A feature folder never imports from another feature's `components/`. Shared UI g
 - **Seed data**: extend `apps/web/src/lib/fixtures/generate.ts` and `seed.ts`. Keep existing random draws in the same order so the dataset stays stable. Original text only.
 - **Audience-restricted content** (members, students, alumni): copy the `audiencesFor` pattern from `features/news/news.repo.ts` and mirror it in the detail page guard.
 - **Counters on the dashboard**: extend `PublicStats` in `features/site` and the hourly self-heal function.
-- **Covers or files**: store a storage path in the schema (`storagePath`) and turn it into a signed URL on the server with `resolveUrl`.
+- **Covers or files**: store a storage path in the schema (`storagePath` / `coverPath`) and resolve it on the server with `resolveUrl` (Supabase public or signed URL; ADR 0009).
 
 ## Do not
 
-- Do not call Firestore or Storage from the browser, or add a client Firebase SDK import other than `firebase/auth`.
+- Do not call Firestore, Firebase Storage, or Supabase from the browser, or add a client Firebase SDK import other than `firebase/auth`.
 - Do not hand-edit the scaffold's registry insertions into a different shape; the generator relies on its anchors (`COLLECTIONS.searchDocs`, the `// Inbox` permission block, `CACHE_TAGS.gallery`, `keys.search`, the Inbox nav item and the `fieldOverrides` index section). If you restructure those files, update `scripts/scaffold-feature.mjs` in the same change.

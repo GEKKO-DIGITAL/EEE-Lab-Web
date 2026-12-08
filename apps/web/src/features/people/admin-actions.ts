@@ -28,6 +28,7 @@ import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildPersonDoc } from "@/lib/domain/person";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
+import { dropMediaObject, withCoverUpdate } from "@/lib/media/commit";
 
 const saveInput = z.object({ id: z.string().min(1).optional(), data: personAdminInput });
 
@@ -81,7 +82,19 @@ export async function savePersonAction(raw: unknown) {
         });
     }
 
-    await savePerson(person);
+    const { change: photoChange } = await withCoverUpdate(
+      {
+        kind: "person-photo",
+        mediaId: input.data.photoMediaId,
+        previousPath: existing?.photoPath,
+        actor,
+        canOverrideOwner: true,
+      },
+      async ({ coverPath }) => {
+        person.photoPath = coverPath;
+        await savePerson(person);
+      },
+    );
     await upsertSearchDoc(personToSearchDoc(person, now));
     if (existing && existing.fullName !== person.fullName) await fanOutPersonRename(person);
     if (existing && existing.type !== person.type) {
@@ -99,13 +112,16 @@ export async function savePersonAction(raw: unknown) {
       await recountPublicStatsIfMemory();
     }
 
+    const fieldDiff = existing ? diffOf(existing, person) : null;
+    const diff =
+      photoChange !== "unchanged" ? { ...(fieldDiff ?? {}), photo: photoChange } : fieldDiff;
     await writeAudit({
       actor,
       action: existing ? "person.update" : "person.create",
       targetType: "person",
       targetId: person.id,
       targetLabel: person.fullName,
-      diff: existing ? diffOf(existing, person) : null,
+      diff,
       ...(await requestMeta()),
     });
     invalidate(person.slug);
@@ -161,6 +177,7 @@ export async function deletePersonAction(raw: unknown) {
       if (user) await updateUser(user.uid, { personId: null });
     }
     await deletePerson(id);
+    await dropMediaObject(person.photoPath);
     await upsertSearchDoc(null, `person_${id}`);
     await writeAudit({
       actor,

@@ -116,6 +116,7 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     labRole: null,
     staffId: null,
     supervisorKey: null,
+    supervisorPersonId: null,
     thesisTeam: null,
     country: null,
     claimEmails: [],

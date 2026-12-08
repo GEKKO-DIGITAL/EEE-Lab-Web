@@ -33,20 +33,31 @@ export async function LabStudents({ batch }: { batch?: string }) {
   );
   const active = batch && batches.includes(batch) ? batch : null;
   const students = active ? all.filter((s) => s.batch === active) : all;
-  const groups = [
-    ...Object.entries(SUPERVISORS).map(([key, s]) => ({
+  const keyedGroups = Object.entries(SUPERVISORS).map(([key, s]) => {
+    const supervisor = directors.find((d) => d.supervisorKey === key) ?? null;
+    return {
       key,
-      supervisor: directors.find((d) => d.supervisorKey === key) ?? null,
+      supervisor,
       title: s.name,
       sub: `Supervised by ${s.name}, ${s.role}`,
-      people: students.filter((p) => p.supervisorKey === key).sort(byBatchThenName),
-    })),
+      people: students
+        .filter(
+          (p) =>
+            p.supervisorKey === key ||
+            (supervisor !== null && p.supervisorPersonId === supervisor.id),
+        )
+        .sort(byBatchThenName),
+    };
+  });
+  const groupedIds = new Set(keyedGroups.flatMap((g) => g.people.map((p) => p.id)));
+  const groups = [
+    ...keyedGroups,
     {
       key: "other",
       supervisor: null,
       title: "Other members",
       sub: "",
-      people: students.filter((p) => !p.supervisorKey || !(p.supervisorKey in SUPERVISORS)),
+      people: students.filter((p) => !groupedIds.has(p.id)).sort(byBatchThenName),
     },
   ].filter((g) => g.people.length > 0);
 

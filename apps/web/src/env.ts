@@ -31,6 +31,16 @@ export const env = createEnv({
     FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
     FIREBASE_STORAGE_EMULATOR_HOST: z.string().optional(),
 
+    /**
+     * Supabase Storage (server only). Required when DATA_SOURCE=firestore for
+     * covers, gallery photos and registration proofs. Never expose the service
+     * role key to the browser.
+     */
+    SUPABASE_URL: z.string().url().optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+    SUPABASE_MEDIA_BUCKET: z.string().min(1).default("media"),
+    SUPABASE_PROOFS_BUCKET: z.string().min(1).default("proofs"),
+
     /** Email that the bootstrap script promotes to masteradmin. */
     MASTERADMIN_EMAIL: z.string().email().optional(),
 
@@ -72,6 +82,10 @@ export const env = createEnv({
     FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST,
     FIREBASE_AUTH_EMULATOR_HOST: process.env.FIREBASE_AUTH_EMULATOR_HOST,
     FIREBASE_STORAGE_EMULATOR_HOST: process.env.FIREBASE_STORAGE_EMULATOR_HOST,
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    SUPABASE_MEDIA_BUCKET: process.env.SUPABASE_MEDIA_BUCKET || "media",
+    SUPABASE_PROOFS_BUCKET: process.env.SUPABASE_PROOFS_BUCKET || "proofs",
     MASTERADMIN_EMAIL: process.env.MASTERADMIN_EMAIL,
     UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,

@@ -88,8 +88,10 @@ const MIN_ROLE: Record<Permission, Role> = {
   "people:create": "admin",
   "people:edit": "admin",
   "people:delete": "admin",
-  "people:import": "superadmin",
+  // Was superadmin; admin covers ops with only three product roles.
+  "people:import": "admin",
 
+  // teacher-min kept so dormant teacher accounts still work; admin inherits via ladder.
   "papers:create": "teacher",
   "papers:edit-own": "teacher",
   "papers:edit-any": "admin",
@@ -112,7 +114,7 @@ const MIN_ROLE: Record<Permission, Role> = {
   "news:delete": "admin",
 
   "research:edit-own": "teacher",
-  "research:manage": "superadmin",
+  "research:manage": "admin",
 
   "projects:submit": "student",
   "projects:review": "teacher",
@@ -131,16 +133,17 @@ const MIN_ROLE: Record<Permission, Role> = {
 
   "registrations:review": "admin",
   "accounts:view": "admin",
-  "accounts:suspend": "superadmin",
+  "accounts:suspend": "admin",
   "accounts:assign-member-role": "admin",
-  "accounts:grant-admin": "superadmin",
+  "accounts:grant-admin": "admin",
+  // Dormant elevated capabilities (masteradmin-only features are route-disabled).
   "accounts:grant-superadmin": "masteradmin",
-  "accounts:revoke-sessions": "masteradmin",
-  "invites:create": "superadmin",
+  "accounts:revoke-sessions": "admin",
+  "invites:create": "admin",
 
-  "settings:edit": "superadmin",
+  "settings:edit": "admin",
   "audit:view": "admin",
-  "data:export": "masteradmin",
+  "data:export": "admin",
   "data:hard-delete": "masteradmin",
 };
 

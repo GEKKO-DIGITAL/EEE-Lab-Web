@@ -21,7 +21,7 @@ export function personRole(p: Pick<PersonPublic, "type" | "leadershipGroup">): {
     return { label: "Joint Director", backHref: "/leadership", backLabel: "Leadership" };
   if (p.type === "teacher")
     return { label: "Supervisor", backHref: "/people/teachers", backLabel: "Supervisors" };
-  if (p.type === "staff") return { label: "Staff", backHref: "/people", backLabel: "People" };
+  if (p.type === "staff") return { label: "Advisor", backHref: "/people", backLabel: "People" };
   if (p.type === "alumni")
     return { label: "Alumni", backHref: "/people/alumni", backLabel: "Alumni" };
   return { label: "Student", backHref: "/people/students", backLabel: "Students" };

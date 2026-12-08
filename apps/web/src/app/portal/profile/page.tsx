@@ -15,6 +15,8 @@ import { getGraduationRequest } from "@/features/graduation/graduation.repo";
 import { toGraduationRequestSummary } from "@/features/graduation/presenters";
 import { ProfileForm } from "@/features/people/components/profile-form";
 import { getPersonById, getPrivateContact, toMember } from "@/features/people/people.repo";
+import { SupervisorRequestCard } from "@/features/supervisor-requests/components/supervisor-request-card";
+import { getSupervisorRequest } from "@/features/supervisor-requests/supervisor-requests.repo";
 import { requireMember } from "@/lib/auth/guards";
 
 export const metadata: Metadata = { title: "My profile" };
@@ -67,11 +69,15 @@ export default async function ProfilePage() {
   }
 
   const showGraduationBanner = user.role === "student" && isInGraduationGraceWindow(person);
-  const [me, contact, graduationRequest] = await Promise.all([
-    toMember(person),
-    getPrivateContact(person.id),
-    showGraduationBanner ? getGraduationRequest(person.id) : Promise.resolve(null),
-  ]);
+  const showSupervisorCard = user.role === "student" && person.type === "student";
+  const [me, contact, graduationRequest, supervisorRequest, allocatedSupervisor] =
+    await Promise.all([
+      toMember(person),
+      getPrivateContact(person.id),
+      showGraduationBanner ? getGraduationRequest(person.id) : Promise.resolve(null),
+      showSupervisorCard ? getSupervisorRequest(person.id) : Promise.resolve(null),
+      person.supervisorPersonId ? getPersonById(person.supervisorPersonId) : Promise.resolve(null),
+    ]);
   const currentYear = getDhakaYear();
 
   return (
@@ -87,49 +93,65 @@ export default async function ProfilePage() {
           </Button>
         }
       />
-      <div className="bg-card flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
-        <PersonChip
-          name={me.fullName}
-          slug={me.slug}
-          kind={profileKindOf(me.type)}
-          sub={personSubtitle(me)}
-        />
-        <dl className="num text-muted-foreground flex flex-wrap gap-x-6 gap-y-1 text-xs">
+      <div className="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PersonChip
+            name={me.fullName}
+            slug={me.slug}
+            kind={profileKindOf(me.type)}
+            sub={personSubtitle(me)}
+          />
+        </div>
+        <dl className="num text-muted-foreground grid grid-cols-1 gap-x-6 gap-y-1 text-xs sm:flex sm:flex-wrap">
           {me.studentId ? (
-            <div>
+            <div className="min-w-0">
               <dt className="inline">Student ID </dt>
               <dd className="text-foreground inline font-medium">{me.studentId}</dd>
             </div>
           ) : null}
           {me.batch ? (
-            <div>
+            <div className="min-w-0">
               <dt className="inline">Batch </dt>
               <dd className="text-foreground inline font-medium">{me.batch}</dd>
             </div>
           ) : null}
           {me.graduationYear ? (
-            <div>
+            <div className="min-w-0">
               <dt className="inline">
                 {me.type === "alumni" ? "Graduated " : "Expected graduation "}
               </dt>
               <dd className="text-foreground inline font-medium">{me.graduationYear}</dd>
             </div>
           ) : null}
-          <div>
+          {allocatedSupervisor ? (
+            <div className="min-w-0">
+              <dt className="inline">Supervisor </dt>
+              <dd className="text-foreground inline break-words font-medium">
+                {allocatedSupervisor.fullName}
+              </dd>
+            </div>
+          ) : null}
+          <div className="min-w-0">
             <dt className="inline">Visibility </dt>
             <dd className="text-foreground inline font-medium capitalize">{person.visibility}</dd>
           </div>
         </dl>
       </div>
       <p className="text-muted-foreground text-xs">
-        Name, student ID, batch, graduation year and photo are maintained by the department office.
-        Ask them if something needs correcting.
+        Name, student ID, batch and graduation year are maintained by the department office. You can
+        update your photo and the fields below yourself.
       </p>
       {showGraduationBanner && person.graduationYear ? (
         <GraduationBanner
           graduationYear={person.graduationYear}
           currentYear={currentYear}
           request={toGraduationRequestSummary(graduationRequest)}
+        />
+      ) : null}
+      {showSupervisorCard ? (
+        <SupervisorRequestCard
+          request={supervisorRequest}
+          allocatedSupervisorName={allocatedSupervisor?.fullName ?? null}
         />
       ) : null}
       <ProfileForm person={me} contact={contact} />

@@ -130,6 +130,7 @@ const EMPTY = {
   labRole: null,
   staffId: null,
   supervisorKey: null,
+  supervisorPersonId: null,
   thesisTeam: null,
   country: null,
   studentId: null,

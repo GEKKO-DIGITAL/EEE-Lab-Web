@@ -16,6 +16,7 @@ import {
 } from "@eee/schemas";
 
 import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
+import { resolveUrl } from "@/lib/storage";
 
 export type PeopleListParams = {
   type: PersonType;
@@ -37,6 +38,13 @@ const ORDER_TEACHERS: OrderBy[] = [
 async function peopleCol() {
   const db = await getDb();
   return db.collection<Person>(COLLECTIONS.people);
+}
+
+/** Public `/…` fixture paths pass through; storage paths become browser-loadable URLs. */
+async function resolvePhotoForDto(photoPath: string | null | undefined): Promise<string | null> {
+  if (!photoPath) return null;
+  if (photoPath.startsWith("/")) return photoPath;
+  return resolveUrl(photoPath);
 }
 
 export async function toPublic(p: Person): Promise<PersonPublic> {
@@ -67,8 +75,9 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     leadershipGroup: p.leadershipGroup,
     labRole: p.labRole ?? null,
     staffId: p.staffId ?? null,
-    photoPath: p.photoPath,
+    photoPath: await resolvePhotoForDto(p.photoPath),
     supervisorKey: p.supervisorKey,
+    supervisorPersonId: p.supervisorPersonId ?? null,
     thesisTeam: p.thesisTeam,
     country: p.country,
   };

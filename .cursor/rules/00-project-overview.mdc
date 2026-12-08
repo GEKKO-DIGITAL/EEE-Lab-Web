@@ -19,7 +19,7 @@ Stack follows `GEKKO DIGITAL TECHSTACK.pdf`; what we actually use is listed in t
 
 - **Do not read from, copy from, import from, or imitate `samples/`.** It is out of scope. Write original dummy content.
 - **Do not edit `.cursor/plans/*`** (approved plans are read-only).
-- **No client-side Firestore/Storage.** All CRUD runs on the server via the Admin SDK (see `data-access-firebase.mdc`).
+- **No client-side Firestore/Storage/Supabase.** Structured CRUD uses the Firebase Admin SDK; images and proofs use Supabase Storage on the server only (see `data-access-firebase.mdc`, ADR 0009).
 - Never show uids, doc ids, tokens, stack traces or developer errors in UI or toasts (see `security-and-errors.mdc`).
 - Never commit `.env*` (except `.env.example`) or service-account JSON.
 

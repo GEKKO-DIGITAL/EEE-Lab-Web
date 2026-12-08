@@ -6,6 +6,7 @@ export * from "./notification";
 export * from "./pagination";
 export * from "./user";
 export * from "./person";
+export * from "./supervisor-request";
 export * from "./paper";
 export * from "./event";
 export * from "./news";
@@ -21,6 +22,7 @@ export const COLLECTIONS = {
   users: "users",
   people: "people",
   graduationRequests: "graduationRequests",
+  supervisorRequests: "supervisorRequests",
   papers: "papers",
   events: "events",
   news: "news",

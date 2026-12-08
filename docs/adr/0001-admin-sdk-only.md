@@ -8,8 +8,8 @@ Firebase's default model lets browsers talk to Firestore directly, guarded by Se
 
 ## Decision
 
-- The browser never receives a Firestore or Storage client. The only Firebase client SDK in the bundle is Auth (sign-in / ID token).
-- Every read and write happens in Next.js server code (RSC, Server Actions, route handlers) through `firebase-admin`, behind `require*` guards from `@eee/rbac`.
+- The browser never receives a Firestore client or a Supabase SDK. The only Firebase client SDK in the bundle is Auth (sign-in / ID token).
+- Every structured read and write happens in Next.js server code (RSC, Server Actions, route handlers) through `firebase-admin`, behind `require*` guards from `@eee/rbac`. Binary objects use Supabase Storage via the server (ADR 0009).
 - `firestore.rules` and `storage.rules` are `allow read, write: if false`. CI fails if a permissive rule appears.
 - Data access is behind a small `Db` / `Collection` interface (`apps/web/src/lib/db`) with `FirestoreDb` and `MemoryDb` implementations, so repos don't import firebase-admin directly.
 

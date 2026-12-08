@@ -33,26 +33,26 @@ Public website + member portal + admin CMS for a Department of Electrical & Elec
 
 Only what the product needs, taken from the GEKKO DIGITAL tech stack guide:
 
-| Area           | Choice                                                                                                                                                                |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework      | Next.js 15.5 (App Router, RSC, Server Actions, custom Node HTTP server `apps/web/server.ts`), React 19, TypeScript strict                                             |
-| Realtime       | Socket.IO (`socket.io` / `socket.io-client`) over same-origin `/api/realtime` WebSockets for Student, Teacher, and Alumni notifications                               |
-| Monorepo       | pnpm workspaces + Turborepo                                                                                                                                           |
-| Styling / UI   | Tailwind CSS v4, shadcn/ui (Radix primitives), Lucide icons, `next-themes`, `sonner` toasts, `cmdk`                                                                   |
-| Animation      | `motion` (Framer Motion, `LazyMotion` + `m.*`) with an Astryx / Aceternity-style layer in `components/astryx`                                                         |
-| Type           | Space Grotesk (headings), Geist (body), JetBrains Mono (IDs, numbers, `// labels`), via Fontsource / `geist`                                                          |
-| Data on client | TanStack Query (cursor pages), TanStack Table (tables), `nuqs` (URL-synced filters, `?size=`, `?view=`)                                                               |
-| Forms          | React Hook Form + Zod (schemas shared with the server through `@eee/schemas`)                                                                                         |
-| Backend        | Firebase Firestore + Storage via **firebase-admin** (server only); Firebase Auth client SDK for sign-in only; `sharp` for server-side image compression (≤ 2 MB WebP) |
-| Sessions       | HttpOnly JWT cookie signed with `jose` (HS256), custom claims mirrored into the token                                                                                 |
-| Functions      | Cloud Functions for Firebase (2nd gen, Node 22, `asia-south1`), bundled with esbuild                                                                                  |
-| Env            | `@t3-oss/env-nextjs` + Zod                                                                                                                                            |
-| Abuse control  | Upstash Ratelimit (sliding window; in-memory fallback when unset), Firebase App Check (reCAPTCHA v3)                                                                  |
-| Testing        | Vitest + Testing Library (unit), Playwright (e2e, desktop + mobile), Firebase Emulators                                                                               |
-| Quality        | ESLint (flat config), Prettier, Husky + lint-staged, Commitlint (conventional commits)                                                                                |
-| CI / hosting   | GitHub Actions (format, lint, typecheck, unit, build, e2e, rules check), Cloud Run / Node VPS for the web app (supports 15 MB multipart upload intake)                |
+| Area           | Choice                                                                                                                                                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework      | Next.js 15.5 (App Router, RSC, Server Actions, custom Node HTTP server `apps/web/server.ts`), React 19, TypeScript strict                                                                                                        |
+| Realtime       | Socket.IO (`socket.io` / `socket.io-client`) over same-origin `/api/realtime` WebSockets for Student, Teacher, and Alumni notifications                                                                                          |
+| Monorepo       | pnpm workspaces + Turborepo                                                                                                                                                                                                      |
+| Styling / UI   | Tailwind CSS v4, shadcn/ui (Radix primitives), Lucide icons, `next-themes`, `sonner` toasts, `cmdk`                                                                                                                              |
+| Animation      | `motion` (Framer Motion, `LazyMotion` + `m.*`) with an Astryx / Aceternity-style layer in `components/astryx`                                                                                                                    |
+| Type           | Space Grotesk (headings), Geist (body), JetBrains Mono (IDs, numbers, `// labels`), via Fontsource / `geist`                                                                                                                     |
+| Data on client | TanStack Query (cursor pages), TanStack Table (tables), `nuqs` (URL-synced filters, `?size=`, `?view=`)                                                                                                                          |
+| Forms          | React Hook Form + Zod (schemas shared with the server through `@eee/schemas`)                                                                                                                                                    |
+| Backend        | Firebase Firestore + Auth via **firebase-admin** / client Auth SDK; **Supabase Storage** (server service-role only) for images and registration proofs; `sharp` WebP compression (covers ≤ 2 MB, profile ≤ 1 MB, gallery ≤ 4 MB) |
+| Sessions       | HttpOnly JWT cookie signed with `jose` (HS256), custom claims mirrored into the token                                                                                                                                            |
+| Functions      | Cloud Functions for Firebase (2nd gen, Node 22, `asia-south1`), bundled with esbuild                                                                                                                                             |
+| Env            | `@t3-oss/env-nextjs` + Zod                                                                                                                                                                                                       |
+| Abuse control  | Upstash Ratelimit (sliding window; in-memory fallback when unset), Firebase App Check (reCAPTCHA v3)                                                                                                                             |
+| Testing        | Vitest + Testing Library (unit), Playwright (e2e, desktop + mobile), Firebase Emulators                                                                                                                                          |
+| Quality        | ESLint (flat config), Prettier, Husky + lint-staged, Commitlint (conventional commits)                                                                                                                                           |
+| CI / hosting   | GitHub Actions (format, lint, typecheck, unit, build, e2e, rules check), Cloud Run / Node VPS for the web app (supports 15 MB multipart upload intake)                                                                           |
 
-Deliberately **not** used: client-side Firestore SDK, a global state library (Zustand is in the guide but nothing needs shared client state yet), a charting library, a headless CMS or a search SaaS.
+Deliberately **not** used: client-side Firestore SDK, Supabase Auth/Postgres/Realtime or a browser Supabase SDK, a global state library (Zustand is in the guide but nothing needs shared client state yet), a charting library, a headless CMS or a search SaaS.
 
 ## Repository layout
 
@@ -117,7 +117,9 @@ All variables are validated at boot by `apps/web/src/env.ts` (t3-env). The full 
 | `SESSION_COOKIE_NAME`, `SESSION_MAX_AGE_DAYS`         | Cookie name and lifetime (default 5 days; the token is refreshed server-side on activity).                                        |
 | `NEXT_PUBLIC_SITE_URL`                                | Canonical origin for metadata, sitemap and absolute links.                                                                        |
 | `NEXT_PUBLIC_FIREBASE_*`                              | Web config for Firebase Auth only (no Firestore client is ever created).                                                          |
-| `FIREBASE_SERVICE_ACCOUNT_BASE64` or ADC              | Admin SDK credentials. `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET` if not derivable.                                         |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` or ADC              | Admin SDK credentials. `FIREBASE_PROJECT_ID` if not derivable.                                                                    |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`           | Required when `DATA_SOURCE=firestore`. Server-only Storage access (covers, gallery, proofs). Never `NEXT_PUBLIC_`.                |
+| `SUPABASE_MEDIA_BUCKET`, `SUPABASE_PROOFS_BUCKET`     | Defaults `media` (public) and `proofs` (private).                                                                                 |
 | `MASTERADMIN_EMAIL`                                   | Used by `pnpm bootstrap:masteradmin` to grant the first master admin.                                                             |
 | `UPSTASH_REDIS_REST_URL/TOKEN`                        | Optional. Without them rate limiting falls back to a per-instance in-memory window.                                               |
 | `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`, `APP_CHECK_ENFORCE` | App Check. Tokens are attached when the key exists; the server rejects missing/invalid tokens only when `APP_CHECK_ENFORCE=true`. |
@@ -143,34 +145,31 @@ Root (`pnpm <script>`):
 
 ## Roles and permissions
 
-Roles form a privilege ladder (`packages/rbac/src/roles.ts`): `pending (0) < student = alumni (10) < teacher (20) < admin (30) < superadmin (40) < masteradmin (50)`. Permissions are named `<resource>:<verb>` and map to a minimum role, with a few student/alumni/teacher overrides (`permissions.ts`). The same `can(role, permission)` runs in middleware (route policy), server guards and the UI (to hide what you can't do). Summary:
+Roles form a privilege ladder (`packages/rbac/src/roles.ts`): `pending (0) < student = alumni (10) < teacher (20) < admin (30) < superadmin (40) < masteradmin (50)`. **Product roles in this release:** `student`, `alumni`, `admin` (plus `pending` during signup). `teacher`, `superadmin` and `masteradmin` remain in the type system for existing data and bootstrap, but are commented out of `ENABLED_ROLES` and their dedicated UI routes (Teaching, invites, settings, research-areas, system/export). Permissions are named `<resource>:<verb>` and map to a minimum role (`permissions.ts`). The same `can(role, permission)` runs in middleware (route policy), server guards and the UI. Summary:
 
-| Capability                                                                                                                     | student | alumni | teacher | admin | superadmin | masteradmin |
-| ------------------------------------------------------------------------------------------------------------------------------ | :-----: | :----: | :-----: | :---: | :--------: | :---------: |
-| Edit own profile, view member directory                                                                                        |    ✓    |   ✓    |    ✓    |   ✓   |     ✓      |      ✓      |
-| Register for events, read student/member news                                                                                  |    ✓    |   –    |    ✓    |   ✓   |     ✓      |      ✓      |
-| Submit project / thesis                                                                                                        |    ✓    |   –    |    ✓    |   ✓   |     ✓      |      ✓      |
-| Read alumni news, post opportunities                                                                                           |    –    |   ✓    |    ✓    |   ✓   |     ✓      |      ✓      |
-| Create/publish own papers & events, review projects                                                                            |    –    |   –    |    ✓    |   ✓   |     ✓      |      ✓      |
-| Edit any content, publish news, manage gallery/achievements, inbox, approve registrations, assign member roles, view audit log |    –    |   –    |    –    |   ✓   |     ✓      |      ✓      |
-| Invite staff, grant admin, suspend accounts, site settings, manage research areas, import people                               |    –    |   –    |    –    |   –   |     ✓      |      ✓      |
-| Grant superadmin, revoke sessions, export data, hard delete                                                                    |    –    |   –    |    –    |   –   |     –      |      ✓      |
+| Capability                                                                                                          | student | alumni | admin |
+| ------------------------------------------------------------------------------------------------------------------- | :-----: | :----: | :---: |
+| Edit own profile, view member directory                                                                             |    ✓    |   ✓    |   ✓   |
+| Register for events, read student/member news                                                                       |    ✓    |   –    |   ✓   |
+| Submit project / thesis                                                                                             |    ✓    |   –    |   ✓   |
+| Read alumni news, post opportunities                                                                                |    –    |   ✓    |   ✓   |
+| Edit any content, publish news/papers, inbox, approve registrations, assign roles, suspend accounts, view audit log |    –    |   –    |   ✓   |
 
-An actor may only act on accounts they strictly outrank; a master admin can act on anyone (including handing over master admin).
+An actor may only act on accounts they strictly outrank.
 
 ## Sign-up and invites
 
 Hybrid model (`docs/adr/0005-hybrid-signup.md`):
 
 - **Students and alumni** self-register (email/password or Google) with Student ID and Batch (the backend automatically derives Expected Graduation / Graduation Year from Batch and IIUC Student IDs like `C221022` / `c241322`) → account is `pending` → an admin approves from **Admin → Registrations**, optionally linking the account to an existing person record (matched by student ID / email) or creating one with `graduationYear` saved. During their graduation year, students see a grace-window banner on `/portal` to request an early Alumni upgrade (non-image academic proof) or a year-gap extension (reviewed at **Admin → Graduation requests**); otherwise the nightly scheduled job transitions them to Alumni automatically.
-- **Teachers and admins** are invite-only. A superadmin creates an invite (single-use token, expiring link, shown once); accepting at `/invite/[token]` creates the account with the invited role.
-- The first `masteradmin` is created out-of-band with `pnpm bootstrap:masteradmin`.
+- **Admins** are created by an existing admin (Accounts) or via `pnpm bootstrap:masteradmin` (elevated bootstrap account; the masteradmin persona itself is not a product role in this release).
+- Staff invites / teacher onboarding stay in the codebase but are switched off with those roles.
 
 Sessions: the client signs in with Firebase Auth, posts the ID token to `/api/auth/session`, the server verifies it, loads the `users/{uid}` document and issues an HttpOnly JWT (role, status, `sessionVersion`). Role changes, suspensions and "sign out everywhere" bump `sessionVersion`, which invalidates all existing cookies on the next request.
 
 ## Data model and search
 
-Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `graduationRequests`, `users`, `papers`, `events` (+ `registrations` subcollection), `news`, `researchAreas`, `projects`, `achievements`, `galleryAlbums`, `opportunities`, `messages` (contact inbox), `invites`, `auditLogs`, `searchDocs`, `settings`, `stats`, `userNotifications`, `broadcastNotifications`, `notificationState`.
+Collections (`COLLECTIONS` in `@eee/schemas`): `people`, `graduationRequests`, `supervisorRequests`, `users`, `papers`, `events` (+ `registrations` subcollection), `news`, `researchAreas`, `projects`, `achievements`, `galleryAlbums`, `opportunities`, `messages` (contact inbox), `invites`, `auditLogs`, `searchDocs`, `settings`, `stats`, `userNotifications`, `broadcastNotifications`, `notificationState`.
 
 - `people` is the public identity (students, alumni, teachers, staff) and is decoupled from `users` (login accounts). A person may exist without an account; an account links to at most one person via `userUid`.
 - Every entity stores both `createdAt`/`updatedAt` ISO strings and a stable **human slug** (`people/<slug>`, `events/<slug>`); the UI and URLs never expose Firestore document ids or uids. Admin tables show student IDs, emails and names instead.
@@ -200,15 +199,15 @@ The web app performs the same search projection and counter updates inline on wr
 
 ## Security
 
-- **Admin SDK only.** `firebase/firestore.rules` and `storage.rules` are deny-all; CI fails if a permissive rule is introduced. Browsers never receive a Firestore/Storage client.
+- **Admin SDK + server Storage only.** `firebase/firestore.rules` (and unused `storage.rules`) are deny-all; CI fails if a permissive rule is introduced. Browsers never receive a Firestore client or Supabase SDK. Images and proofs use Supabase Storage via the server service-role key (ADR 0009).
 - **Middleware + guards.** `middleware.ts` applies the route policy from `@eee/rbac` (public / sign-in / pending / forbidden) and returns JSON envelopes (401/403) for `/api/*`. Server Actions and route handlers additionally call `requireUser / requireMember / requireRole / requirePermission`.
 - **Error envelope.** `AppError(code)` + `safeAction` produce `{ ok: false, error: { code, title, description } }` with user-facing copy from `lib/errors/messages.ts`. Stack traces and internal messages never leave the server; global and segment error boundaries render friendly pages.
 - **Headers.** Strict CSP with a per-request nonce (passed down to the theme script), HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; `x-powered-by` removed.
 - **Rate limiting.** Buckets `auth`, `signup`, `contact`, `search`, `upload`, `media`, `graduation` (`lib/security/rate-limit.ts`), Upstash sliding window or in-memory fallback, 429 with a friendly message.
-- **Media uploads.** Cover images (`event-cover`, `news-cover`, `project-cover`, `research-cover`), gallery photos (`gallery-photo`), and registration proofs upload originals (up to 15 MB) to `/api/uploads/image` or `/api/registration/proof`. The server strips EXIF/GPS and compresses every image with `sharp` to `≤ 2 MB` WebP (PDF proofs must be `≤ 2 MB`), returning only an opaque `mediaId` + preview URL. Uncommitted uploads are purged after 24 h by `cleanupOrphanMediaDaily`.
+- **Media uploads.** Cover images (`event-cover`, `news-cover`, `project-cover`, `research-cover`), gallery photos (`gallery-photo`), profile photos (`person-photo`), and registration proofs upload originals (up to 15 MB) to `/api/uploads/image` or `/api/registration/proof`. The server strips EXIF/GPS and compresses every image with `sharp` to WebP: covers/proofs ≤ 2 MB, profile photos ≤ 1 MB, gallery photos ≤ 4 MB. Gallery capacity is 3 albums × 15 photos. Replacing a profile photo or deleting an album removes the previous Supabase objects. Firestore keeps path fields only. Uncommitted media objects are purged after 24 h by `cleanupOrphanMediaDaily`.
 - **App Check.** reCAPTCHA v3 token sent as `x-firebase-appcheck` on session exchange and contact form; verified server-side when `APP_CHECK_ENFORCE=true`.
 - **Audit log.** Every admin mutation records actor (by display name), action, target label and a diff; viewable at Admin → Activity, retained 365 days.
-- **Registration proof.** While waiting for approval an applicant can attach a photo (up to 15 MB original, compressed server-side to ≤ 2 MB WebP) or PDF (≤ 2 MB) of their student ID (`POST /api/registration/proof`, checked by file signature, rate limited under the `upload` bucket). Reviewers with `registrations:review` open **Review** on a request to see every detail plus the proof (`GET /api/admin/registrations/proof`, private, never cached). The file is stored under `registration-proofs/` (in memory in demo mode) and deleted as soon as the request is approved or declined.
+- **Registration proof.** While waiting for approval an applicant can attach a photo (up to 15 MB original, compressed server-side to ≤ 2 MB WebP) or PDF (≤ 2 MB) of their student ID (`POST /api/registration/proof`, checked by file signature, rate limited under the `upload` bucket). Reviewers with `registrations:review` open **Review** on a request to see every detail plus the proof (`GET /api/admin/registrations/proof`, private, never cached). The file is stored under `registration-proofs/` in the private Supabase `proofs` bucket (in memory in demo mode) and deleted as soon as the request is approved or declined.
 - **No identifiers in the UI.** Viewer chips, account tables, exports and invite screens are built from DTOs (`ViewerChip`, `AccountRow`) that omit uids, `sessionVersion`, providers and tokens. The e2e suite asserts this.
 
 ## Testing and quality gates
@@ -227,10 +226,12 @@ Pre-commit runs lint-staged (ESLint + Prettier) and Commitlint enforces conventi
 
 ## Deployment
 
-1. **Firebase**: create a project, enable Auth (Email/Password + Google), Firestore, Storage, App Check. Copy `firebase/.firebaserc.example` → `.firebaserc`. `pnpm firebase:deploy:rules`, then `pnpm firebase:deploy:functions`.
-2. **Bootstrap**: set `MASTERADMIN_EMAIL` and run `pnpm bootstrap:masteradmin` with Admin credentials. Optionally `pnpm seed --yes`.
-3. **Web hosting (Cloud Run / Node VPS)**: build and run `apps/web` (`pnpm install --frozen-lockfile && pnpm --filter @eee/web build && pnpm --filter @eee/web start`) behind a reverse proxy or Cloud Run service allowing multipart request bodies up to `15 MiB` (see ADR 0006 — platforms with a 4.5 MB request body cap such as Vercel reject large original photo uploads before compression runs). Set the production env (`DATA_SOURCE=firestore`, `AUTH_MODE=firebase`, `NEXT_PUBLIC_AUTH_MODE=firebase`, secrets above), and add your production domain to Firebase Auth authorised domains and to the reCAPTCHA key.
-4. CI (`.github/workflows/ci.yml`) runs the quality gates, e2e and the rules check on every push/PR; Dependabot keeps dependencies current.
+1. **Firebase**: create a project, enable Auth (Email/Password + Google), Firestore, App Check (Storage optional/unused). Copy `firebase/.firebaserc.example` → `.firebaserc`. `pnpm firebase:deploy:rules`, then `pnpm firebase:deploy:functions`.
+2. **Supabase Storage**: create a project; add public bucket `media` (public SELECT only) and private bucket `proofs` (no public policies). Copy Project URL + `service_role` key into `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` on the web app and on Cloud Functions. Optionally ping the project URL every 5 days so the free tier does not pause.
+3. **Bootstrap**: set `MASTERADMIN_EMAIL` and run `pnpm bootstrap:masteradmin` with Admin credentials. Optionally `pnpm seed --yes`.
+4. **Web hosting (Cloud Run / Node VPS)**: build and run `apps/web` (`pnpm install --frozen-lockfile && pnpm --filter @eee/web build && pnpm --filter @eee/web start`) behind a reverse proxy or Cloud Run service allowing multipart request bodies up to `15 MiB` (see ADR 0006 — platforms with a 4.5 MB request body cap such as Vercel reject large original photo uploads before compression runs). Set the production env (`DATA_SOURCE=firestore`, `AUTH_MODE=firebase`, `NEXT_PUBLIC_AUTH_MODE=firebase`, Supabase + Firebase secrets above), and add your production domain to Firebase Auth authorised domains and to the reCAPTCHA key.
+5. CI (`.github/workflows/ci.yml`) runs the quality gates, e2e and the rules check on every push/PR; Dependabot keeps dependencies current.
+6. **Firestore indexes/rules** deploy automatically from `.github/workflows/firebase-deploy.yml` when `firebase/*` changes land on `dev` (`eee-lab-web-dev`) or `main` (`eee-lab-web`). Set repo secrets `FIREBASE_SERVICE_ACCOUNT_DEV` and `FIREBASE_SERVICE_ACCOUNT_PROD` (service-account JSON with permission to deploy Firestore indexes and rules). Manual fallback: `pnpm firebase:deploy:rules -- --project eee-lab-web-dev`.
 
 ## Known tradeoffs
 

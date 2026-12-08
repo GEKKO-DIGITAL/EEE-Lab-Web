@@ -92,7 +92,8 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         label: "Dashboard",
         href: "/portal",
         icon: "layout-dashboard",
-        roles: ["student", "alumni", "teacher"],
+        // teacher commented out of product roles for this release
+        roles: ["student", "alumni", "admin"],
         exact: true,
       },
       {
@@ -106,6 +107,8 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         href: "/portal/directory",
         icon: "users",
         permission: "directory:view-members",
+        // Hidden from student and alumni; admin keeps the member directory.
+        roles: ["admin", "superadmin", "masteradmin"],
       },
     ],
   },
@@ -139,31 +142,32 @@ export const PORTAL_NAV: PortalNavGroup[] = [
       },
     ],
   },
-  {
-    heading: "Teaching",
-    minRole: "teacher",
-    items: [
-      {
-        label: "Project reviews",
-        href: "/portal/teach/reviews",
-        icon: "clipboard-check",
-        permission: "projects:review",
-        badgeKey: "reviewQueue",
-      },
-      {
-        label: "My papers",
-        href: "/portal/teach/papers",
-        icon: "book-open",
-        permission: "papers:create",
-      },
-      {
-        label: "My events",
-        href: "/portal/teach/events",
-        icon: "calendar-plus",
-        permission: "events:create",
-      },
-    ],
-  },
+  // Teacher role (and /portal/teach/*) commented out for this release.
+  // {
+  //   heading: "Teaching",
+  //   minRole: "teacher",
+  //   items: [
+  //     {
+  //       label: "Project reviews",
+  //       href: "/portal/teach/reviews",
+  //       icon: "clipboard-check",
+  //       permission: "projects:review",
+  //       badgeKey: "reviewQueue",
+  //     },
+  //     {
+  //       label: "My papers",
+  //       href: "/portal/teach/papers",
+  //       icon: "book-open",
+  //       permission: "papers:create",
+  //     },
+  //     {
+  //       label: "My events",
+  //       href: "/portal/teach/events",
+  //       icon: "calendar-plus",
+  //       permission: "events:create",
+  //     },
+  //   ],
+  // },
   {
     heading: "Administration",
     minRole: "admin",
@@ -229,6 +233,12 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         badgeKey: "unreadMessages",
       },
       {
+        label: "Accounts & roles",
+        href: "/portal/admin/accounts",
+        icon: "shield-check",
+        permission: "accounts:view",
+      },
+      {
         label: "Activity log",
         href: "/portal/admin/activity",
         icon: "scroll-text",
@@ -238,14 +248,8 @@ export const PORTAL_NAV: PortalNavGroup[] = [
   },
   {
     heading: "System",
-    minRole: "superadmin",
+    minRole: "admin",
     items: [
-      {
-        label: "Accounts & roles",
-        href: "/portal/admin/accounts",
-        icon: "shield-check",
-        permission: "accounts:view",
-      },
       {
         label: "Invitations",
         href: "/portal/admin/invites",

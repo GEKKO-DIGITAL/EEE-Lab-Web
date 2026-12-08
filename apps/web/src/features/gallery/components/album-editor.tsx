@@ -6,6 +6,8 @@ import { ArrowDown, ArrowUp, ImagePlus, Pencil, Star, Trash2, Upload } from "luc
 import { toast } from "sonner";
 
 import {
+  GALLERY_MAX_PHOTOS_PER_ALBUM,
+  GALLERY_PHOTO_MAX_BYTES,
   MEDIA_INTAKE_MAX_BYTES,
   type GalleryPhotoPublic,
   type MediaUploadResult,
@@ -47,8 +49,21 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
 
   async function uploadFiles(files: FileList | null) {
     if (!files || files.length === 0 || uploadState) return;
-    const list = Array.from(files);
-    setUploadError(null);
+    const slotsLeft = GALLERY_MAX_PHOTOS_PER_ALBUM - photos.length;
+    if (slotsLeft <= 0) {
+      setUploadError(
+        `This album already has ${GALLERY_MAX_PHOTOS_PER_ALBUM} photos. Remove one before adding another.`,
+      );
+      return;
+    }
+    const list = Array.from(files).slice(0, slotsLeft);
+    if (files.length > slotsLeft) {
+      setUploadError(
+        `Only ${slotsLeft} more photo${slotsLeft === 1 ? "" : "s"} can be added (max ${GALLERY_MAX_PHOTOS_PER_ALBUM} per album). Extra files were skipped.`,
+      );
+    } else {
+      setUploadError(null);
+    }
     let added = 0;
 
     for (let i = 0; i < list.length; i++) {
@@ -237,6 +252,9 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
         <Card>
           <CardContent className="flex flex-col gap-3 p-4">
             <h2 className="text-sm font-semibold">Upload photos</h2>
+            <p className="num text-muted-foreground text-xs">
+              {photos.length} / {GALLERY_MAX_PHOTOS_PER_ALBUM} photos in this album
+            </p>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="photo-caption">
                 Caption{" "}
@@ -248,7 +266,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                 onChange={(e) => setCaption(e.target.value)}
                 maxLength={300}
                 placeholder="Lab demonstration"
-                disabled={uploadState !== null}
+                disabled={uploadState !== null || photos.length >= GALLERY_MAX_PHOTOS_PER_ALBUM}
               />
             </div>
             <input
@@ -257,7 +275,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              disabled={uploadState !== null}
+              disabled={uploadState !== null || photos.length >= GALLERY_MAX_PHOTOS_PER_ALBUM}
               className="sr-only"
               onChange={(e) => void uploadFiles(e.target.files)}
             />
@@ -269,12 +287,19 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                 </p>
               </div>
             ) : (
-              <Button type="button" className="press" onClick={() => fileInputRef.current?.click()}>
+              <Button
+                type="button"
+                className="press"
+                disabled={photos.length >= GALLERY_MAX_PHOTOS_PER_ALBUM}
+                onClick={() => fileInputRef.current?.click()}
+              >
                 <Upload className="size-4" /> Choose photos
               </Button>
             )}
             <Label htmlFor={fileInputId} className="text-muted-foreground text-xs font-normal">
-              JPG, PNG or WebP. Large photos are optimised automatically (stored at 2 MB max).
+              JPG, PNG or WebP under {Math.round(GALLERY_PHOTO_MAX_BYTES / (1024 * 1024))} MB
+              preferred. Larger photos are compressed automatically to that size. Up to{" "}
+              {GALLERY_MAX_PHOTOS_PER_ALBUM} photos per album.
             </Label>
             {uploadError ? (
               <p role="alert" className="text-destructive text-xs">

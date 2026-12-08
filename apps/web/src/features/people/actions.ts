@@ -15,6 +15,7 @@ import { CACHE_TAGS } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
+import { withCoverUpdate } from "@/lib/media/commit";
 
 const clean = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
@@ -40,7 +41,18 @@ export async function updateMyProfileAction(input: unknown) {
       patch.currentPosition = clean(data.currentPosition);
       patch.currentOrganization = clean(data.currentOrganization);
     }
-    await updatePerson(person.id, patch);
+
+    const { change: photoChange } = await withCoverUpdate(
+      {
+        kind: "person-photo",
+        mediaId: data.photoMediaId,
+        previousPath: person.photoPath,
+        actor: user,
+      },
+      async ({ coverPath }) => {
+        await updatePerson(person.id, { ...patch, photoPath: coverPath });
+      },
+    );
 
     const existing = (await getPrivateContact(person.id)) ?? {
       phone: null,
@@ -60,6 +72,7 @@ export async function updateMyProfileAction(input: unknown) {
       targetType: "person",
       targetId: person.id,
       targetLabel: person.fullName,
+      ...(photoChange !== "unchanged" ? { diff: { photo: photoChange } } : {}),
       ...(await requestMeta()),
     });
     revalidateTag(CACHE_TAGS.people);

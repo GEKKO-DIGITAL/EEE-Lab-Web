@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomBytes } from "node:crypto";
+
 import type { MediaKind, User } from "@eee/schemas";
 
 import { AppError } from "@/lib/errors/app-error";
@@ -20,8 +22,11 @@ export type CommittedMedia = {
 /**
  * Verify an uploaded mediaId belongs to the expected kind, is uncommitted
  * (single-use, preventing cross-record reference hijacking), and belongs to the
- * uploader (or staff with override permission), then atomically mark it committed
- * using GCS `ifMetagenerationMatch` (and an equivalent guard in memory mode).
+ * uploader (or staff with override permission), then mark it committed.
+ *
+ * Concurrency: write a unique `claimToken`, then re-read. Only the writer whose
+ * token sticks wins (Supabase has no GCS-style metageneration precondition).
+ * Memory mode still uses metageneration as an extra guard.
  */
 export async function claimUploadedMedia(opts: {
   kind: MediaKind;
@@ -49,12 +54,19 @@ export async function claimUploadedMedia(opts: {
   if (!opts.canOverrideOwner && meta.metadata.uploadedBy !== opts.actor.uid) {
     throw new AppError("forbidden", "Uploaded image belongs to another user");
   }
+  const claimToken = randomBytes(12).toString("base64url");
   const claimed = await setObjectMeta(
     path,
-    { committed: "true" },
+    { committed: "true", claimToken },
     { ifMetagenerationMatch: meta.metageneration, baseMetadata: meta.metadata },
   );
   if (!claimed) {
+    throw new AppError("validation", "Uploaded image already committed", {
+      fieldErrors: { cover: "That uploaded image is already in use. Please upload a new one." },
+    });
+  }
+  const after = await objectMeta(path);
+  if (!after || after.metadata.committed !== "true" || after.metadata.claimToken !== claimToken) {
     throw new AppError("validation", "Uploaded image already committed", {
       fieldErrors: { cover: "That uploaded image is already in use. Please upload a new one." },
     });
@@ -72,7 +84,7 @@ export async function claimUploadedMedia(opts: {
 export async function releaseUploadedMedia(path: string | null | undefined) {
   if (!path || !parseMediaPath(path)) return;
   try {
-    await setObjectMeta(path, { committed: "false" });
+    await setObjectMeta(path, { committed: "false", claimToken: "" });
   } catch (e) {
     console.error("[media] could not release uncommitted media flag", path, e);
   }

@@ -54,6 +54,11 @@ npx firebase-tools deploy --config firebase/firebase.json \
   --only firestore:rules,firestore:indexes --project eee-lab-web-dev
 ```
 
+Pushes to `dev` / `main` that touch `firebase/` also run
+`.github/workflows/firebase-deploy.yml`, which deploys the same rules + indexes to
+`eee-lab-web-dev` or `eee-lab-web` automatically (needs GitHub secrets
+`FIREBASE_SERVICE_ACCOUNT_DEV` / `FIREBASE_SERVICE_ACCOUNT_PROD`).
+
 ## Secrets
 
 Everything sensitive lives in `secrets/` at the repo root. The folder is gitignored and excluded

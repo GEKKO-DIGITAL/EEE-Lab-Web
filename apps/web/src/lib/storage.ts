@@ -5,8 +5,11 @@ import { MEDIA_KINDS, mediaIdSchema, type MediaKind } from "@eee/schemas";
 import { env } from "@/env";
 import { AppError } from "@/lib/errors/app-error";
 
-const SIGNED_READ_TTL_MS = 55 * 60 * 1000;
-const PRIVATE_READ_TTL_MS = 5 * 60 * 1000;
+/** One-year browser/CDN cache for immutable public media (unique object keys). */
+const PUBLIC_CACHE_CONTROL = "31536000";
+
+const SIGNED_READ_TTL_SEC = 55 * 60;
+const PRIVATE_READ_TTL_SEC = 5 * 60;
 const MAX_URL_CACHE_ENTRIES = 2000;
 const MAX_MEMORY_OBJECTS = 100;
 const MAX_MEMORY_BYTES = 100 * 1024 * 1024;
@@ -91,12 +94,64 @@ export function parseMediaPath(path: string): { kind: MediaKind; id: string } | 
   return { kind: rawKind as MediaKind, id: rawId };
 }
 
+function isProofPath(path: string): boolean {
+  return path.startsWith("registration-proofs/");
+}
+
+/**
+ * Map a logical app path to a Supabase bucket + object key.
+ * - `media/<kind>/<id>.webp` → public media bucket, key `<kind>/<id>.webp`
+ * - `registration-proofs/...` → private proofs bucket, key unchanged under that prefix
+ */
+export function resolveBucketKey(path: string): { bucket: "media" | "proofs"; key: string } {
+  if (path.startsWith("media/")) {
+    return { bucket: "media", key: path.slice("media/".length) };
+  }
+  if (isProofPath(path)) {
+    return { bucket: "proofs", key: path };
+  }
+  throw new AppError("internal", `Unsupported storage path: ${path}`, {
+    userMessage: "File uploads are currently unavailable. Please contact the administrator.",
+  });
+}
+
+async function supabaseBucketName(which: "media" | "proofs"): Promise<string> {
+  const { mediaBucket, proofsBucket } = await import("@/lib/supabase/admin");
+  return which === "media" ? mediaBucket() : proofsBucket();
+}
+
+function stringifyMeta(metadata: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(metadata)) out[k] = String(v);
+  return out;
+}
+
+function customMetaFromList(
+  raw: Record<string, unknown> | null | undefined,
+): Record<string, string> {
+  if (!raw) return {};
+  const custom: Record<string, string> = {};
+  // Supabase stores upload `metadata` under user-defined keys; size/mimetype are also present.
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "size" || k === "mimetype" || k === "cacheControl" || k === "lastModified") continue;
+    if (v !== null && v !== undefined && typeof v !== "object") custom[k] = String(v);
+  }
+  // Nested user metadata (some API versions).
+  const nested = raw.metadata;
+  if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+    for (const [k, v] of Object.entries(nested as Record<string, unknown>)) {
+      if (v !== null && v !== undefined && typeof v !== "object") custom[k] = String(v);
+    }
+  }
+  return custom;
+}
+
 /**
  * Resolve a stored object path to a URL the browser may load.
  * - Fixture paths that are already URLs pass through.
  * - In memory mode, uploaded `media/` paths resolve to `/api/media/<kind>/<id>`.
- * - In Firestore mode, paths become V4 signed URLs (cached in-process for ~55 min).
- * Storage rules deny all direct reads, so this is the only way out.
+ * - In Firestore mode, public media becomes a long-cache Supabase public URL;
+ *   private proof paths get a short-lived signed URL (admin/review only).
  */
 export async function resolveUrl(
   path: string | null | undefined,
@@ -109,19 +164,38 @@ export async function resolveUrl(
     return parsed ? `/api/media/${parsed.kind}/${parsed.id}` : null;
   }
 
-  const ttl = opts.private ? PRIVATE_READ_TTL_MS : SIGNED_READ_TTL_MS;
+  if (isProofPath(path) || opts.private) {
+    const ttlSec = opts.private || isProofPath(path) ? PRIVATE_READ_TTL_SEC : SIGNED_READ_TTL_SEC;
+    const cacheTtlMs = ttlSec * 1000;
+    if (!opts.private && !isProofPath(path)) {
+      const hit = urlCache.get(path);
+      if (hit && hit.exp > Date.now() + 60_000) return hit.url;
+    }
+    const { adminSupabase } = await import("@/lib/supabase/admin");
+    const { bucket, key } = resolveBucketKey(path);
+    const bucketName = await supabaseBucketName(bucket);
+    const { data, error } = await adminSupabase()
+      .storage.from(bucketName)
+      .createSignedUrl(key, ttlSec);
+    if (error || !data?.signedUrl) {
+      console.error("[storage] signed URL failed", path, error?.message);
+      return null;
+    }
+    if (!opts.private && !isProofPath(path)) {
+      pruneUrlCache(Date.now());
+      urlCache.set(path, { url: data.signedUrl, exp: Date.now() + cacheTtlMs });
+    }
+    return data.signedUrl;
+  }
+
+  // Public media: stable public URL (object keys are unique → safe long cache).
   const hit = urlCache.get(path);
   if (hit && hit.exp > Date.now() + 60_000) return hit.url;
-
-  const { adminStorage } = await import("@/lib/firebase/admin");
-  const [url] = await adminStorage
-    .bucket()
-    .file(path)
-    .getSignedUrl({ action: "read", version: "v4", expires: Date.now() + ttl });
-  if (!opts.private) {
-    pruneUrlCache(Date.now());
-    urlCache.set(path, { url, exp: Date.now() + ttl });
-  }
+  const { publicMediaUrl } = await import("@/lib/supabase/admin");
+  const { key } = resolveBucketKey(path);
+  const url = publicMediaUrl(key);
+  pruneUrlCache(Date.now());
+  urlCache.set(path, { url, exp: Date.now() + 24 * 60 * 60 * 1000 });
   return url;
 }
 
@@ -129,7 +203,15 @@ export async function resolveMany(paths: Array<string | null | undefined>) {
   return Promise.all(paths.map((p) => resolveUrl(p)));
 }
 
-/** Store an object through the Admin SDK (or in-process memory map in demo mode). */
+function storageUnavailable(err: unknown): never {
+  console.error("[storage] Supabase operation failed", err);
+  throw new AppError("internal", "Storage operation failed", {
+    userMessage: "File uploads are currently unavailable. Please contact the administrator.",
+    cause: err,
+  });
+}
+
+/** Store an object through Supabase Storage (or in-process memory map in demo mode). */
 export async function putObject(
   path: string,
   bytes: Uint8Array,
@@ -137,29 +219,37 @@ export async function putObject(
   metadata: Record<string, string> = {},
 ) {
   if (env.DATA_SOURCE === "memory") {
-    setMemoryObject(path, { bytes, contentType, metadata: { ...metadata }, metageneration: 1 });
+    setMemoryObject(path, {
+      bytes,
+      contentType,
+      metadata: { ...metadata },
+      metageneration: 1,
+    });
     return;
   }
-  const { adminStorage } = await import("@/lib/firebase/admin");
-  const bucket = adminStorage.bucket();
-  try {
-    await bucket.file(path).save(Buffer.from(bytes), {
+
+  const { adminSupabase } = await import("@/lib/supabase/admin");
+  const { bucket, key } = resolveBucketKey(path);
+  const bucketName = await supabaseBucketName(bucket);
+  const { error } = await adminSupabase()
+    .storage.from(bucketName)
+    .upload(key, Buffer.from(bytes), {
       contentType,
-      resumable: false,
-      metadata: { metadata },
+      cacheControl: PUBLIC_CACHE_CONTROL,
+      upsert: false,
+      metadata: stringifyMeta(metadata),
     });
-  } catch (err) {
-    const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : null;
-    if (code === 404) {
+  if (error) {
+    if (/not found|Bucket not found/i.test(error.message)) {
       console.error(
-        `[storage] bucket "${bucket.name}" does not exist. Enable Firebase Storage in Firebase Console or check FIREBASE_STORAGE_BUCKET.`,
+        `[storage] bucket "${bucketName}" does not exist. Create the Supabase Storage buckets or check SUPABASE_*_BUCKET.`,
       );
       throw new AppError("internal", "Storage bucket not found", {
         userMessage: "File uploads are currently unavailable. Please contact the administrator.",
-        cause: err,
+        cause: error,
       });
     }
-    throw err;
+    storageUnavailable(error);
   }
 }
 
@@ -170,14 +260,47 @@ export async function readObject(
     const item = memoryStore().get(path);
     return item ? { bytes: item.bytes, contentType: item.contentType } : null;
   }
-  const { adminStorage } = await import("@/lib/firebase/admin");
-  const file = adminStorage.bucket().file(path);
-  const [exists] = await file.exists();
-  if (!exists) return null;
-  const [[bytes], [meta]] = await Promise.all([file.download(), file.getMetadata()]);
+
+  const { adminSupabase } = await import("@/lib/supabase/admin");
+  const { bucket, key } = resolveBucketKey(path);
+  const bucketName = await supabaseBucketName(bucket);
+  const { data, error } = await adminSupabase().storage.from(bucketName).download(key);
+  if (error) {
+    if (/not found|Object not found/i.test(error.message)) return null;
+    storageUnavailable(error);
+  }
+  if (!data) return null;
+  const buf = new Uint8Array(await data.arrayBuffer());
+  return { bytes: buf, contentType: data.type || "application/octet-stream" };
+}
+
+async function listObjectEntry(
+  bucketName: string,
+  key: string,
+): Promise<{
+  contentType: string;
+  size: number;
+  metadata: Record<string, string>;
+  updatedAt?: string;
+} | null> {
+  const { adminSupabase } = await import("@/lib/supabase/admin");
+  const slash = key.lastIndexOf("/");
+  const folder = slash >= 0 ? key.slice(0, slash) : "";
+  const name = slash >= 0 ? key.slice(slash + 1) : key;
+  const { data, error } = await adminSupabase()
+    .storage.from(bucketName)
+    .list(folder, { limit: 100, search: name });
+  if (error) storageUnavailable(error);
+  const file = data?.find((f) => f.name === name);
+  if (!file) return null;
+  const rawMeta = (file.metadata ?? {}) as Record<string, unknown>;
+  const contentType = String(rawMeta.mimetype ?? "application/octet-stream");
+  const size = Number(rawMeta.size ?? 0);
   return {
-    bytes: new Uint8Array(bytes),
-    contentType: String(meta.contentType ?? "application/octet-stream"),
+    contentType,
+    size,
+    metadata: customMetaFromList(rawMeta),
+    updatedAt: file.updated_at ?? file.created_at ?? undefined,
   };
 }
 
@@ -192,40 +315,24 @@ export async function objectMeta(path: string): Promise<ObjectMeta | null> {
       metageneration: String(item.metageneration),
     };
   }
-  const { adminStorage } = await import("@/lib/firebase/admin");
-  const file = adminStorage.bucket().file(path);
-  let meta: {
-    contentType?: string;
-    size?: string | number;
-    metadata?: Record<string, string | number | boolean | null>;
-    metageneration?: string | number;
-  };
-  try {
-    const [raw] = await file.getMetadata();
-    meta = raw;
-  } catch (err) {
-    if (typeof err === "object" && err !== null && (err as { code?: unknown }).code === 404) {
-      return null;
-    }
-    throw err;
-  }
-  const custom: Record<string, string> = {};
-  if (meta.metadata) {
-    for (const [k, v] of Object.entries(meta.metadata)) {
-      if (v !== null && v !== undefined) custom[k] = String(v);
-    }
-  }
+
+  const { bucket, key } = resolveBucketKey(path);
+  const bucketName = await supabaseBucketName(bucket);
+  const entry = await listObjectEntry(bucketName, key);
+  if (!entry) return null;
   return {
-    contentType: String(meta.contentType ?? "application/octet-stream"),
-    size: Number(meta.size ?? 0),
-    metadata: custom,
-    metageneration: meta.metageneration !== undefined ? String(meta.metageneration) : undefined,
+    contentType: entry.contentType,
+    size: entry.size,
+    metadata: entry.metadata,
+    // Supabase has no GCS metageneration; use updated_at as a weak concurrency hint.
+    metageneration: entry.updatedAt,
   };
 }
 
 /**
  * Patch custom object metadata. When `ifMetagenerationMatch` is provided, the
- * update is atomic: returns `false` on a concurrent modification (412) or missing object.
+ * update is atomic in memory mode; on Supabase we re-upload with upsert and the
+ * caller should verify a claimToken after write (see claimUploadedMedia).
  */
 export async function setObjectMeta(
   path: string,
@@ -245,27 +352,39 @@ export async function setObjectMeta(
     item.metageneration += 1;
     return true;
   }
-  const { adminStorage } = await import("@/lib/firebase/admin");
-  const file = adminStorage.bucket().file(path);
-  let base = opts.baseMetadata;
-  let metageneration = opts.ifMetagenerationMatch;
-  if (!base) {
-    const existing = await objectMeta(path);
-    if (!existing) return false;
-    base = existing.metadata;
-    metageneration = metageneration ?? existing.metageneration;
+
+  const existing = opts.baseMetadata
+    ? { metadata: opts.baseMetadata, metageneration: opts.ifMetagenerationMatch }
+    : await objectMeta(path);
+  if (!existing) return false;
+  if (
+    opts.ifMetagenerationMatch !== undefined &&
+    existing.metageneration !== undefined &&
+    existing.metageneration !== opts.ifMetagenerationMatch
+  ) {
+    return false;
   }
-  try {
-    await file.setMetadata(
-      { metadata: { ...base, ...patch } },
-      metageneration !== undefined ? { ifMetagenerationMatch: Number(metageneration) } : undefined,
-    );
-    return true;
-  } catch (err) {
-    const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : null;
-    if (code === 404 || code === 412) return false;
-    throw err;
+
+  const current = await readObject(path);
+  if (!current) return false;
+
+  const { adminSupabase } = await import("@/lib/supabase/admin");
+  const { bucket, key } = resolveBucketKey(path);
+  const bucketName = await supabaseBucketName(bucket);
+  const nextMeta = stringifyMeta({ ...existing.metadata, ...patch });
+  const { error } = await adminSupabase()
+    .storage.from(bucketName)
+    .upload(key, Buffer.from(current.bytes), {
+      contentType: current.contentType,
+      cacheControl: PUBLIC_CACHE_CONTROL,
+      upsert: true,
+      metadata: nextMeta,
+    });
+  if (error) {
+    if (/not found|Object not found/i.test(error.message)) return false;
+    storageUnavailable(error);
   }
+  return true;
 }
 
 export async function deleteObject(path: string) {
@@ -274,8 +393,13 @@ export async function deleteObject(path: string) {
     memoryStore().delete(path);
     return;
   }
-  const { adminStorage } = await import("@/lib/firebase/admin");
-  await adminStorage.bucket().file(path).delete({ ignoreNotFound: true });
+  const { adminSupabase } = await import("@/lib/supabase/admin");
+  const { bucket, key } = resolveBucketKey(path);
+  const bucketName = await supabaseBucketName(bucket);
+  const { error } = await adminSupabase().storage.from(bucketName).remove([key]);
+  if (error && !/not found|Object not found/i.test(error.message)) {
+    storageUnavailable(error);
+  }
 }
 
 // ---- Registration proofs: thin wrappers around generic object storage ----

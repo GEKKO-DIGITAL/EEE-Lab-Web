@@ -12,6 +12,7 @@ import {
   storagePath,
   yearSchema,
 } from "./common";
+import { mediaIdSchema } from "./media";
 
 export const personType = z.enum(["student", "alumni", "teacher", "staff"]);
 export type PersonType = z.infer<typeof personType>;
@@ -159,6 +160,8 @@ export const personSchema = baseDoc.extend({
   staffId: z.string().trim().max(20).nullable().default(null),
   /** Lab supervisor key (`mrz`, `dmzh`); lets pages group students by supervisor. */
   supervisorKey: z.string().trim().max(20).nullable().default(null),
+  /** Linked Faculty / teacher person id for supervisor allocation (null = unassigned). */
+  supervisorPersonId: docId.nullable().default(null),
   /** Thesis team number from the lab roster; members of one team share it. */
   thesisTeam: z.number().int().min(1).nullable().default(null),
   /** Alumni: country of current institution or workplace. */
@@ -191,6 +194,8 @@ export const personSelfUpdateInput = z.object({
   currentOrganization: z.string().trim().max(160).optional(),
   phone: z.string().trim().max(32).optional(),
   personalEmail: email.optional().or(z.literal("")),
+  /** Undefined keeps the current photo; null removes it; string commits a new upload. */
+  photoMediaId: mediaIdSchema.nullable().optional(),
 });
 export type PersonSelfUpdateInput = z.infer<typeof personSelfUpdateInput>;
 
@@ -218,6 +223,8 @@ export const personAdminInput = z.object({
   labRole: labRole.nullable().default(null),
   staffId: z.string().trim().max(20).optional().or(z.literal("")),
   links: linksSchema.optional(),
+  /** Undefined keeps the current photo; null removes it; string commits a new upload. */
+  photoMediaId: mediaIdSchema.nullable().optional(),
 });
 export type PersonAdminInput = z.infer<typeof personAdminInput>;
 
@@ -247,6 +254,7 @@ export const personPublicSchema = personSchema.pick({
   projectCount: true,
   rank: true,
   supervisorKey: true,
+  supervisorPersonId: true,
   thesisTeam: true,
   country: true,
   leadershipGroup: true,

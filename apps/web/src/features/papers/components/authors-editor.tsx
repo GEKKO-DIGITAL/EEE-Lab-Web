@@ -144,7 +144,7 @@ export function AuthorsEditor({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="teacher">Faculty</SelectItem>
+            <SelectItem value="teacher">Supervisors</SelectItem>
             <SelectItem value="student">Students</SelectItem>
             <SelectItem value="alumni">Alumni</SelectItem>
           </SelectContent>

@@ -87,6 +87,7 @@ export function buildPersonDoc(
     labRole: input.labRole ?? null,
     staffId: blank(input.staffId),
     supervisorKey: ctx.existing?.supervisorKey ?? null,
+    supervisorPersonId: ctx.existing?.supervisorPersonId ?? null,
     thesisTeam: ctx.existing?.thesisTeam ?? null,
     country: ctx.existing?.country ?? null,
     claimEmails: ctx.existing?.claimEmails ?? [],

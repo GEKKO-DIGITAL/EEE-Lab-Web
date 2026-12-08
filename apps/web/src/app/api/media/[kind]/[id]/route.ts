@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Streams uploaded public media in memory/demo mode only.
- * In Firestore mode, public images are served via V4 signed Storage URLs; this route 404s.
+ * In Firestore mode, public images are served from the Supabase media bucket; this route 404s.
  * Registration proofs live under `registration-proofs/` and are never served here.
  */
 export async function GET(

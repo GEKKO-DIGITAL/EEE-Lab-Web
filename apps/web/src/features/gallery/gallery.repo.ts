@@ -54,7 +54,7 @@ async function resolvePhotoUrls(rows: GalleryPhoto[]): Promise<GalleryPhotoPubli
   );
 }
 
-export async function listPhotos(albumId: string, limit = 200): Promise<GalleryPhotoPublic[]> {
+export async function listPhotos(albumId: string, limit = 15): Promise<GalleryPhotoPublic[]> {
   return resolvePhotoUrls(await fetchRawPhotos(albumId, limit));
 }
 
@@ -66,7 +66,7 @@ export async function listPhotos(albumId: string, limit = 200): Promise<GalleryP
 export async function listPhotosForEditor(
   albumId: string,
   coverPath: string | null,
-  limit = 200,
+  limit = 15,
 ): Promise<{ photos: GalleryPhotoPublic[]; coverPhotoId: string | null }> {
   const rows = await fetchRawPhotos(albumId, limit);
   const coverPhotoId = coverPath ? (rows.find((r) => r.path === coverPath)?.id ?? null) : null;
@@ -81,4 +81,10 @@ export async function deleteAlbum(id: string) {
 }
 export async function getAlbum(id: string) {
   return (await col()).get(id);
+}
+
+/** Counts albums (capped query) so create can enforce the gallery album ceiling. */
+export async function countAlbums(): Promise<number> {
+  const rows = await (await col()).query({ limit: 50 });
+  return rows.length;
 }
