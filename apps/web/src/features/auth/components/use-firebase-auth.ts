@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 
 import type { SignUpInput } from "@eee/schemas";
 
@@ -15,7 +16,9 @@ type Mode = "sign-in" | "sign-up";
  */
 export function useFirebaseAuth(mode: Mode, opts: { invite?: string } = {}) {
   const router = useRouter();
+  const qc = useQueryClient();
   const [busy, setBusy] = useState<null | "email" | "google">(null);
+  const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const finish = useCallback(
@@ -25,10 +28,12 @@ export function useFirebaseAuth(mode: Mode, opts: { invite?: string } = {}) {
         setError(result.error.description);
         return;
       }
+      setRedirecting(true);
+      qc.clear();
       router.replace(result.data.redirectTo);
       router.refresh();
     },
-    [router, opts.invite],
+    [router, qc, opts.invite],
   );
 
   const withEmail = useCallback(
@@ -80,5 +85,5 @@ export function useFirebaseAuth(mode: Mode, opts: { invite?: string } = {}) {
     [finish],
   );
 
-  return { busy, error, setError, withEmail, withGoogle };
+  return { busy, redirecting, error, setError, withEmail, withGoogle };
 }

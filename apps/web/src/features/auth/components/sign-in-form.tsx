@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 
 import { AuthError, AuthHeading, GoogleButton, OrDivider } from "./auth-shared";
+import { AuthStatusOverlay } from "./auth-status-overlay";
 import { useFirebaseAuth } from "./use-firebase-auth";
 
 const schema = z.object({
@@ -34,8 +35,15 @@ export function SignInForm({ firebaseReady, reason }: { firebaseReady: boolean; 
     defaultValues: { email: "", password: "" },
   });
 
+  const loading = auth.busy !== null || auth.redirecting;
+
   return (
     <div className="flex flex-col gap-6">
+      <AuthStatusOverlay
+        open={loading}
+        title="Signing you in…"
+        description="Verifying your credentials and opening your portal."
+      />
       <AuthHeading title="Welcome back" description="Sign in to your department account." />
       {reason === "session" ? (
         <AuthError message="Your session ended. Please sign in again." />
@@ -44,7 +52,7 @@ export function SignInForm({ firebaseReady, reason }: { firebaseReady: boolean; 
       <GoogleButton
         onClick={() => void auth.withGoogle()}
         busy={auth.busy === "google"}
-        disabled={!firebaseReady || auth.busy !== null}
+        disabled={!firebaseReady || loading}
       />
       <OrDivider />
       <Form {...form}>
@@ -93,7 +101,7 @@ export function SignInForm({ firebaseReady, reason }: { firebaseReady: boolean; 
               </FormItem>
             )}
           />
-          <Button type="submit" className="w-full" disabled={!firebaseReady || auth.busy !== null}>
+          <Button type="submit" className="w-full" disabled={!firebaseReady || loading}>
             {auth.busy === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
             Sign in
           </Button>

@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import { AuthError, AuthHeading, GoogleButton, OrDivider } from "./auth-shared";
+import { AuthStatusOverlay } from "./auth-status-overlay";
 import { useFirebaseAuth } from "./use-firebase-auth";
 
 const schema = signUpFields.extend({
@@ -87,8 +88,15 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
     await auth.withGoogle(parsed.data);
   }
 
+  const loading = auth.busy !== null || auth.redirecting;
+
   return (
     <div className="flex flex-col gap-6">
+      <AuthStatusOverlay
+        open={loading}
+        title="Creating your account…"
+        description="Setting up your department request."
+      />
       <AuthHeading
         title="Create your account"
         description="For current students and alumni. Teachers and staff receive an invitation link instead."
@@ -251,11 +259,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
           />
 
           {method === "email" ? (
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={!firebaseReady || auth.busy !== null}
-            >
+            <Button type="submit" className="w-full" disabled={!firebaseReady || loading}>
               {auth.busy === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
               Create account
             </Button>
@@ -264,7 +268,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
               label="Continue with Google"
               onClick={() => void submitGoogle()}
               busy={auth.busy === "google"}
-              disabled={!firebaseReady || auth.busy !== null}
+              disabled={!firebaseReady || loading}
             />
           )}
         </form>

@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Awaiting approval" };
 export default async function PendingPage() {
   const user = await requireUser();
   if (user.role !== "pending") redirect(homeFor(user.role));
-  const incomplete = !user.requestedRole || !user.requestedStudentId;
+  const incomplete = !user.requestedRole;
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-6 py-12 sm:py-20">
@@ -49,10 +49,18 @@ export default async function PendingPage() {
               <dd className="font-medium">{user.displayName}</dd>
               <dt className="text-muted-foreground">Requested as</dt>
               <dd className="font-medium capitalize">{user.requestedRole}</dd>
-              <dt className="text-muted-foreground">Student ID</dt>
-              <dd className="num font-medium">{user.requestedStudentId}</dd>
-              <dt className="text-muted-foreground">Batch</dt>
-              <dd className="num font-medium">{user.requestedBatch}</dd>
+              {user.requestedStudentId ? (
+                <>
+                  <dt className="text-muted-foreground">Student ID</dt>
+                  <dd className="num font-medium">{user.requestedStudentId}</dd>
+                </>
+              ) : null}
+              {user.requestedBatch ? (
+                <>
+                  <dt className="text-muted-foreground">Batch</dt>
+                  <dd className="num font-medium">{user.requestedBatch}</dd>
+                </>
+              ) : null}
               {user.requestedGraduationYear ? (
                 <>
                   <dt className="text-muted-foreground">

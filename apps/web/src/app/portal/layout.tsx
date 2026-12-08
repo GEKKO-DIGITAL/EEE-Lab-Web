@@ -50,13 +50,17 @@ export default async function PortalLayout({ children }: { children: React.React
 
   // Strictly Student, Alumni, and Teacher hydrate notifications and connect to Socket.IO.
   if (isNotificationRole(currentUser.role) && currentUser.status === "active") {
-    const state = await getNotificationState(currentUser);
-    const rooms = await resolveUserBroadcastRooms(
-      { ...currentUser, role: currentUser.role },
-      state,
-    );
-    const initialNotifications = await getInitialNotifications(currentUser, rooms, state);
-    return <NotificationsProvider initial={initialNotifications}>{shell}</NotificationsProvider>;
+    try {
+      const state = await getNotificationState(currentUser);
+      const rooms = await resolveUserBroadcastRooms(
+        { ...currentUser, role: currentUser.role },
+        state,
+      );
+      const initialNotifications = await getInitialNotifications(currentUser, rooms, state);
+      return <NotificationsProvider initial={initialNotifications}>{shell}</NotificationsProvider>;
+    } catch (err) {
+      console.error("[portal] failed to hydrate notifications", err);
+    }
   }
 
   return shell;

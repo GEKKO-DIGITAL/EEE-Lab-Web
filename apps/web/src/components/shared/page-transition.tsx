@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
-/** Flips after the first client mount so only later route changes animate. */
-let hasHydrated = false;
+/** Tracks the last mounted pathname so same-route refreshes/saves never replay the fade-in. */
+let lastPathname: string | null = null;
 
 /**
  * Gentle fade-and-rise for a page's content on client navigation. Rendered
- * by `template.tsx` (which remounts on every route change). The first load
- * is never animated, so it adds nothing to the initial paint or Lighthouse
- * timings. Reduced-motion users get no animation (global CSS rule).
+ * by `template.tsx` (which remounts on route changes). First load and same-route
+ * refreshes (`router.refresh()` / Server Action `revalidatePath`) are never
+ * animated, preventing save flickers. Reduced-motion users get no animation.
  */
 export function PageTransition({
   children,
@@ -20,9 +21,10 @@ export function PageTransition({
   children: React.ReactNode;
   className?: string;
 }) {
-  const [animate] = useState(() => hasHydrated);
+  const pathname = usePathname();
+  const [animate] = useState(() => lastPathname !== null && lastPathname !== pathname);
   useEffect(() => {
-    hasHydrated = true;
-  }, []);
+    lastPathname = pathname;
+  }, [pathname]);
   return <div className={cn(animate && "animate-page-in", className)}>{children}</div>;
 }

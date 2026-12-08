@@ -136,4 +136,54 @@ describe("middleware security & RBAC enforcement", () => {
     const rSessionExpired = await middleware(makeReq("/sign-in?reason=session", cookie));
     expect(rSessionExpired.status).toBe(200);
   });
+
+  it("redirects stale GET page navigations to /api/auth/refresh but never redirects Server Action POSTs or RSC refreshes", async () => {
+    const staleToken = await signSession(
+      {
+        uid: "u-student",
+        email: "student@example.com",
+        name: "student",
+        picture: null,
+        role: "student",
+        status: "active",
+        personId: null,
+        sv: 0,
+        rv: Math.floor(Date.now() / 1000) - 20 * 60, // 20 min ago (> 15 min revalidation window)
+      },
+      TEST_SECRET,
+      3600,
+    );
+    const staleCookie = `${COOKIE_NAME}=${staleToken}`;
+
+    // Normal browser GET navigation still refreshes claims.
+    const pageNav = await middleware(makeReq("/portal/profile", staleCookie));
+    expect(pageNav.status).toBe(307);
+    expect(pageNav.headers.get("location")).toBe(
+      "http://localhost:3000/api/auth/refresh?next=%2Fportal%2Fprofile",
+    );
+
+    // Server Action POST must NOT be 307-redirected to GET-only /api/auth/refresh (causes 405 / error.tsx crash).
+    const actionHeaders = new Headers({
+      cookie: staleCookie,
+      "next-action": "abc123actionid",
+    });
+    const actionReq = new NextRequest("http://localhost:3000/portal/profile", {
+      method: "POST",
+      headers: actionHeaders,
+    });
+    const actionRes = await middleware(actionReq);
+    expect(actionRes.status).toBe(200);
+
+    // RSC router.refresh() GET must NOT be 307-redirected to /api/auth/refresh mid-save.
+    const rscHeaders = new Headers({
+      cookie: staleCookie,
+      rsc: "1",
+    });
+    const rscReq = new NextRequest("http://localhost:3000/portal/profile", {
+      method: "GET",
+      headers: rscHeaders,
+    });
+    const rscRes = await middleware(rscReq);
+    expect(rscRes.status).toBe(200);
+  });
 });

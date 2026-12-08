@@ -3,6 +3,7 @@ import "server-only";
 import { MEDIA_KINDS, mediaIdSchema, type MediaKind } from "@eee/schemas";
 
 import { env } from "@/env";
+import { AppError } from "@/lib/errors/app-error";
 
 const SIGNED_READ_TTL_MS = 55 * 60 * 1000;
 const PRIVATE_READ_TTL_MS = 5 * 60 * 1000;
@@ -140,11 +141,26 @@ export async function putObject(
     return;
   }
   const { adminStorage } = await import("@/lib/firebase/admin");
-  await adminStorage.bucket().file(path).save(Buffer.from(bytes), {
-    contentType,
-    resumable: false,
-    metadata: { metadata },
-  });
+  const bucket = adminStorage.bucket();
+  try {
+    await bucket.file(path).save(Buffer.from(bytes), {
+      contentType,
+      resumable: false,
+      metadata: { metadata },
+    });
+  } catch (err) {
+    const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : null;
+    if (code === 404) {
+      console.error(
+        `[storage] bucket "${bucket.name}" does not exist. Enable Firebase Storage in Firebase Console or check FIREBASE_STORAGE_BUCKET.`,
+      );
+      throw new AppError("internal", "Storage bucket not found", {
+        userMessage: "File uploads are currently unavailable. Please contact the administrator.",
+        cause: err,
+      });
+    }
+    throw err;
+  }
 }
 
 export async function readObject(

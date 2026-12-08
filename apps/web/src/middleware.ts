@@ -81,11 +81,20 @@ export async function middleware(req: NextRequest) {
     return res;
   }
 
+  // Only redirect full browser GET navigations to /api/auth/refresh.
+  // Redirecting Server Action POSTs (Next-Action) or RSC refreshes (RSC: 1) causes
+  // 307 -> 405 Method Not Allowed / invalid Flight payload crashes across all save forms.
+  // Server Actions and RSC layouts already verify the user directly against the DB.
+  const isServerAction = req.headers.has("next-action");
+  const isRscFetch = req.headers.has("rsc");
   if (
     claims &&
     decision === "allow" &&
     needsRevalidation(claims) &&
-    !pathname.startsWith("/api/")
+    !pathname.startsWith("/api/") &&
+    req.method === "GET" &&
+    !isServerAction &&
+    !isRscFetch
   ) {
     const url = new URL("/api/auth/refresh", req.url);
     url.searchParams.set("next", pathname + search);
