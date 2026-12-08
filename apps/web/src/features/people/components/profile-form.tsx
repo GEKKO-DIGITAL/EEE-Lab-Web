@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
@@ -11,6 +11,7 @@ import { z } from "zod";
 import { optionalPhoneSchema, type PersonPrivateContact, type PersonPublic } from "@eee/schemas";
 
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
+import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -62,6 +63,10 @@ export function ProfileForm({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [photo, setPhoto] = useState<CoverMediaValue>({
+    mediaId: undefined,
+    previewUrl: person.photoPath ?? null,
+  });
   const isAlumni = person.type === "alumni";
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -108,9 +113,11 @@ export function ProfileForm({
         },
         phone: v.phone,
         personalEmail: v.personalEmail,
+        photoMediaId: photo.mediaId,
       });
       if (res.ok) {
         toast.success("Profile saved", { description: "Your public page has been updated." });
+        setPhoto((prev) => ({ mediaId: undefined, previewUrl: prev.previewUrl }));
         form.reset(v);
         router.refresh();
       } else {
@@ -123,6 +130,20 @@ export function ProfileForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-8" noValidate>
+        <Fieldset
+          title="Profile photo"
+          description="Shown on your public profile and directory card. Google sign-in accounts use their Gmail picture by default until you upload a photo."
+        >
+          <ImageUploadField
+            kind="person-photo"
+            label="Photo"
+            description="JPG, PNG or WebP (optimised automatically, max 2 MB)."
+            alt={person.fullName}
+            value={photo}
+            onChange={setPhoto}
+            disabled={pending}
+          />
+        </Fieldset>
         <Fieldset title="About you" description="Shown on your public profile.">
           <FormField
             control={form.control}

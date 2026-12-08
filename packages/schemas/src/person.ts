@@ -12,6 +12,7 @@ import {
   storagePath,
   yearSchema,
 } from "./common";
+import { mediaIdSchema } from "./media";
 
 export const personType = z.enum(["student", "alumni", "teacher", "staff"]);
 export type PersonType = z.infer<typeof personType>;
@@ -203,6 +204,8 @@ export const personSelfUpdateInput = z.object({
   currentOrganization: z.string().trim().max(160).optional(),
   phone: optionalPhoneSchema.optional(),
   personalEmail: email.optional().or(z.literal("")),
+  /** Undefined keeps existing photo, null removes it, string commits a new uploaded photo. */
+  photoMediaId: mediaIdSchema.nullable().optional(),
 });
 export type PersonSelfUpdateInput = z.infer<typeof personSelfUpdateInput>;
 

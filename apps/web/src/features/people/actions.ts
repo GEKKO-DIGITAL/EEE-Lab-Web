@@ -16,6 +16,7 @@ import { CACHE_TAGS } from "@/features/site/site.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
+import { withCoverUpdate } from "@/lib/media/commit";
 
 const clean = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
@@ -47,15 +48,28 @@ export async function updateMyProfileAction(input: unknown) {
       address: null,
       emergencyContact: null,
     };
-    const now = await updatePersonWithPrivateContact(person.id, patch, {
-      ...existing,
-      phone: clean(data.phone),
-      personalEmail: clean(data.personalEmail),
-    });
+    const { coverPath: nextPhotoPath, result: now } = await withCoverUpdate(
+      {
+        kind: "person-photo",
+        mediaId: data.photoMediaId,
+        previousPath: person.photoPath,
+        actor: user,
+      },
+      async ({ coverPath }) =>
+        updatePersonWithPrivateContact(
+          person.id,
+          { ...patch, photoPath: coverPath },
+          {
+            ...existing,
+            phone: clean(data.phone),
+            personalEmail: clean(data.personalEmail),
+          },
+        ),
+    );
 
     try {
       await upsertSearchDoc(
-        personToSearchDoc({ ...person, ...patch, updatedAt: now }, now),
+        personToSearchDoc({ ...person, ...patch, photoPath: nextPhotoPath, updatedAt: now }, now),
         `person_${person.id}`,
       );
     } catch (err) {

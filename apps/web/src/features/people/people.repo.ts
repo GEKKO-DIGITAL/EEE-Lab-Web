@@ -16,6 +16,7 @@ import {
 } from "@eee/schemas";
 
 import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
+import { resolveUrl } from "@/lib/storage";
 
 export type PeopleListParams = {
   type: PersonType;
@@ -39,7 +40,17 @@ async function peopleCol() {
   return db.collection<Person>(COLLECTIONS.people);
 }
 
+async function resolvePhotoUrl(id: string, photoPath: string | null): Promise<string | null> {
+  if (!photoPath) return null;
+  if (photoPath.startsWith("/") || photoPath.startsWith("https://")) return photoPath;
+  return resolveUrl(photoPath).catch((err) => {
+    console.error("[people] failed to resolve photo url", { id, err });
+    return null;
+  });
+}
+
 export async function toPublic(p: Person): Promise<PersonPublic> {
+  const photoPath = await resolvePhotoUrl(p.id, p.photoPath);
   return {
     id: p.id,
     slug: p.slug,
@@ -67,7 +78,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     leadershipGroup: p.leadershipGroup,
     labRole: p.labRole ?? null,
     staffId: p.staffId ?? null,
-    photoPath: p.photoPath,
+    photoPath,
     supervisorKey: p.supervisorKey,
     thesisTeam: p.thesisTeam,
     country: p.country,

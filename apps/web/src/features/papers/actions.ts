@@ -140,7 +140,13 @@ export async function savePaperAction(raw: unknown) {
     const input = saveInput.parse(raw);
     const d = input.data;
     const wantsPublish = input.status === "published";
-    if (wantsPublish && !can(user.role, "papers:publish")) throw new AppError("forbidden");
+    if (
+      !can(user.role, "papers:publish") &&
+      input.status !== "draft" &&
+      input.status !== "review"
+    ) {
+      throw new AppError("forbidden");
+    }
 
     const internalIds = d.authors.map((a) => a.personId).filter((x): x is string => !!x);
     const [people, areas] = await Promise.all([
@@ -285,25 +291,43 @@ export async function savePaperAction(raw: unknown) {
 
 export async function approvePaperAction(id: string) {
   return safeAction("papers.approve", async () => {
-    const user = await requirePermission("papers:publish");
-    const paper = await getPaper(idSchema.parse(id));
-    if (!paper) throw new AppError("not-found", "Paper");
-    if (paper.status === "published") return { id: paper.id };
+    const user = await requirePermission("papers:edit-any");
+    const paperId = idSchema.parse(id);
+    const db = await getDb();
+    const papersCol = db.collection<Paper>(COLLECTIONS.papers);
 
-    const now = new Date().toISOString();
-    const publishedAt = paper.publishedAt ?? now;
-    await updatePaper(paper.id, { status: "published", publishedAt });
+    const txResult = await db.transaction(async (tx) => {
+      const current = await tx.get(papersCol, paperId);
+      if (!current) throw new AppError("not-found", "Paper");
+      if (current.status === "archived") {
+        throw new AppError("conflict", "Archived papers cannot be approved directly");
+      }
+      if (current.status === "published") {
+        return { paper: current, alreadyPublished: true as const, now: current.updatedAt };
+      }
+      const now = db.now();
+      const publishedAt = current.publishedAt ?? now;
+      tx.update(papersCol, current.id, { status: "published", publishedAt, updatedAt: now });
+      return {
+        paper: { ...current, status: "published" as const, publishedAt, updatedAt: now },
+        previousStatus: current.status,
+        alreadyPublished: false as const,
+        now,
+      };
+    });
+
+    if (txResult.alreadyPublished) return { id: txResult.paper.id };
+
+    const { paper, previousStatus, now } = txResult;
     await adjustCounters(paper.authorIds, paper.researchAreaIds, 1);
-
-    const published: Paper = { ...paper, status: "published", publishedAt, updatedAt: now };
-    await upsertSearchDoc(paperToSearchDoc(published, now), `paper_${paper.id}`);
+    await upsertSearchDoc(paperToSearchDoc(paper, now), `paper_${paper.id}`);
     await writeAudit({
       actor: user,
       action: "paper.approve",
       targetType: "paper",
       targetId: paper.id,
       targetLabel: paper.title,
-      diff: { status: [paper.status, "published"] },
+      diff: { status: [previousStatus, "published"] },
       ...(await requestMeta()),
     });
     if (paper.authorIds.length > 0) {

@@ -366,4 +366,63 @@ describe("admin papers actions", () => {
     expect(anonRes.ok).toBe(false);
     if (!anonRes.ok) expect(anonRes.error.code).toBe("unauthenticated");
   });
+
+  it("enforces admin-only approve, idempotent double-approve, archived rejection, and blocks student archiving", async () => {
+    // Student cannot archive directly
+    currentActor = mkUser({ uid: "stu-2", role: "student", personId: "p-1" });
+    const archiveAttempt = await savePaperAction({
+      status: "archived",
+      data: {
+        title: "Student Archive Attempt",
+        year: 2026,
+        type: "journal",
+        authors: [{ personId: "p-1", name: "Dr A", external: false, corresponding: true }],
+        researchAreaIds: ["area-1"],
+        tags: [],
+        featured: false,
+      },
+    });
+    expect(archiveAttempt.ok).toBe(false);
+    if (!archiveAttempt.ok) expect(archiveAttempt.error.code).toBe("forbidden");
+
+    // Submit valid review paper
+    const submitted = await savePaperAction({
+      status: "review",
+      data: {
+        title: "Review Hardening Paper",
+        year: 2026,
+        type: "journal",
+        authors: [{ personId: "p-1", name: "Dr A", external: false, corresponding: true }],
+        researchAreaIds: ["area-1"],
+        tags: [],
+        featured: false,
+      },
+    });
+    expect(submitted.ok).toBe(true);
+    if (!submitted.ok) return;
+
+    // Teacher cannot approve another user's paper (requires papers:edit-any / admin+)
+    currentActor = mkUser({ uid: "teach-1", role: "teacher", personId: "p-2" });
+    const teacherApprove = await approvePaperAction(submitted.data.id);
+    expect(teacherApprove.ok).toBe(false);
+    if (!teacherApprove.ok) expect(teacherApprove.error.code).toBe("forbidden");
+
+    // Concurrent admin double-approve only increments paperCount once
+    currentActor = mkUser({ uid: "admin-1", role: "admin" });
+    const [a1, a2] = await Promise.all([
+      approvePaperAction(submitted.data.id),
+      approvePaperAction(submitted.data.id),
+    ]);
+    expect(a1.ok).toBe(true);
+    expect(a2.ok).toBe(true);
+    expect((await db.collection<Person>(COLLECTIONS.people).get("p-1"))?.paperCount).toBe(1);
+
+    // Archived paper cannot be approved directly
+    await db
+      .collection<Paper>(COLLECTIONS.papers)
+      .update(submitted.data.id, { status: "archived" });
+    const archivedApprove = await approvePaperAction(submitted.data.id);
+    expect(archivedApprove.ok).toBe(false);
+    if (!archivedApprove.ok) expect(archivedApprove.error.code).toBe("conflict");
+  });
 });

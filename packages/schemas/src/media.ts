@@ -12,6 +12,7 @@ export const MEDIA_KINDS = [
   "project-cover",
   "research-cover",
   "gallery-photo",
+  "person-photo",
 ] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 
@@ -24,6 +25,7 @@ export const MEDIA_LIMITS: Record<MediaKind, { maxEdge: number }> = {
   "project-cover": { maxEdge: 1920 },
   "research-cover": { maxEdge: 1920 },
   "gallery-photo": { maxEdge: 2560 },
+  "person-photo": { maxEdge: 1024 },
 };
 
 /** Max long edge for private registration proof images (high enough to read an ID card). */

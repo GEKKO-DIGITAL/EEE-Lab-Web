@@ -28,6 +28,7 @@ const KIND_PERMISSION: Record<MediaKind, Permission> = {
   "project-cover": "projects:submit",
   "research-cover": "research:manage",
   "gallery-photo": "gallery:manage",
+  "person-photo": "profile:edit-own",
 };
 
 /**

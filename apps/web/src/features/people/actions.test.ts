@@ -24,8 +24,21 @@ vi.mock("@/lib/auth/guards", async (importOriginal) => {
   };
 });
 
+import { upsertUser } from "@/features/auth/users.repo";
 import { updateMyProfileAction } from "@/features/people/actions";
-import { getPersonById, getPrivateContact, savePerson } from "@/features/people/people.repo";
+import {
+  deletePersonAction,
+  savePersonAction,
+  savePrivateContactAction,
+} from "@/features/people/admin-actions";
+import {
+  getPersonById,
+  getPrivateContact,
+  savePerson,
+  toPublic,
+} from "@/features/people/people.repo";
+import { canManageLinkedPerson } from "@/lib/auth/admin-profile-guard";
+import { mediaPathOf, putObject } from "@/lib/storage";
 
 const NOW = "2026-12-09T00:00:00.000Z";
 
@@ -205,5 +218,182 @@ describe("updateMyProfileAction", () => {
     const unlinked = await updateMyProfileAction({ headline: "No profile" });
     expect(unlinked.ok).toBe(false);
     if (!unlinked.ok) expect(unlinked.error.code).toBe("conflict");
+  });
+
+  it("commits an uploaded person-photo, blocks another user's mediaId, removes photo, and resolves URLs", async () => {
+    await savePerson(
+      mkAlumniPerson({ photoPath: "https://lh3.googleusercontent.com/a/initial-google-pic" }),
+    );
+    sessionState.user = mkAlumniUser();
+
+    // Seed an uncommitted uploaded photo belonging to this alumni user
+    const ownMediaId = "OwnPhotoId1234567890";
+    await putObject(
+      mediaPathOf("person-photo", ownMediaId),
+      new Uint8Array([1, 2, 3]),
+      "image/webp",
+      {
+        uploadedBy: "alumni-uid-1",
+        kind: "person-photo",
+        committed: "false",
+        width: "512",
+        height: "512",
+      },
+    );
+
+    const saved = await updateMyProfileAction({ photoMediaId: ownMediaId });
+    expect(saved.ok).toBe(true);
+    const updated = await getPersonById("person-alumni-1");
+    expect(updated?.photoPath).toBe(mediaPathOf("person-photo", ownMediaId));
+    const pub = await toPublic(updated!);
+    expect(pub.photoPath).toBe(`/api/media/person-photo/${ownMediaId}`);
+
+    // Another user's uncommitted upload cannot be claimed (IDOR)
+    const otherMediaId = "OtherPhoto1234567890";
+    await putObject(
+      mediaPathOf("person-photo", otherMediaId),
+      new Uint8Array([4, 5, 6]),
+      "image/webp",
+      {
+        uploadedBy: "someone-else",
+        kind: "person-photo",
+        committed: "false",
+        width: "512",
+        height: "512",
+      },
+    );
+    const idorPhoto = await updateMyProfileAction({ photoMediaId: otherMediaId });
+    expect(idorPhoto.ok).toBe(false);
+    if (!idorPhoto.ok) expect(idorPhoto.error.code).toBe("forbidden");
+
+    // Removing the photo clears photoPath
+    const removed = await updateMyProfileAction({ photoMediaId: null });
+    expect(removed.ok).toBe(true);
+    expect((await getPersonById("person-alumni-1"))?.photoPath).toBeNull();
+  });
+});
+
+describe("peer admin profile isolation (Admin A vs Admin B)", () => {
+  beforeEach(() => {
+    resetMemoryDb();
+    sessionState.user = null;
+  });
+
+  afterEach(() => {
+    resetMemoryDb();
+  });
+
+  it("blocks peer and higher-ranked admin profile edits while allowing own and non-admin profiles", () => {
+    expect(canManageLinkedPerson({ uid: "a", role: "admin" }, { uid: "b", role: "admin" })).toBe(
+      false,
+    );
+    expect(canManageLinkedPerson({ uid: "b", role: "admin" }, { uid: "a", role: "admin" })).toBe(
+      false,
+    );
+    expect(
+      canManageLinkedPerson({ uid: "a", role: "superadmin" }, { uid: "b", role: "superadmin" }),
+    ).toBe(false);
+    expect(
+      canManageLinkedPerson({ uid: "a", role: "masteradmin" }, { uid: "b", role: "masteradmin" }),
+    ).toBe(false);
+    expect(canManageLinkedPerson({ uid: "a", role: "admin" }, { uid: "a", role: "admin" })).toBe(
+      true,
+    );
+    expect(canManageLinkedPerson({ uid: "a", role: "admin" }, { uid: "s", role: "student" })).toBe(
+      true,
+    );
+    expect(canManageLinkedPerson({ uid: "a", role: "admin" }, null)).toBe(true);
+  });
+
+  it("prevents Admin A from editing, updating private contact, or deleting Admin B's profile", async () => {
+    const adminA = mkAlumniUser({
+      uid: "admin-a",
+      email: "a@eee.edu",
+      displayName: "Admin A",
+      role: "admin",
+      personId: "person-admin-a",
+    });
+    const adminB = mkAlumniUser({
+      uid: "admin-b",
+      email: "b@eee.edu",
+      displayName: "Admin B",
+      role: "admin",
+      personId: "person-admin-b",
+    });
+    await upsertUser(adminA);
+    await upsertUser(adminB);
+    await savePerson(
+      mkAlumniPerson({
+        id: "person-admin-a",
+        slug: "admin-a",
+        type: "teacher",
+        firstName: "Admin",
+        lastName: "A",
+        fullName: "Admin A",
+        userUid: "admin-a",
+      }),
+    );
+    await savePerson(
+      mkAlumniPerson({
+        id: "person-admin-b",
+        slug: "admin-b",
+        type: "teacher",
+        firstName: "Admin",
+        lastName: "B",
+        fullName: "Admin B",
+        userUid: "admin-b",
+      }),
+    );
+
+    sessionState.user = adminA;
+
+    const editB = await savePersonAction({
+      id: "person-admin-b",
+      data: {
+        type: "teacher",
+        firstName: "Hacked",
+        lastName: "B",
+        visibility: "public",
+        rank: 10,
+        researchAreaIds: [],
+        interests: [],
+        links: {},
+        claimEmails: [],
+      },
+    });
+    expect(editB.ok).toBe(false);
+    if (!editB.ok) expect(editB.error.code).toBe("forbidden");
+    expect((await getPersonById("person-admin-b"))?.firstName).toBe("Admin");
+
+    const contactB = await savePrivateContactAction({
+      id: "person-admin-b",
+      data: { phone: "+8801712345678", personalEmail: "hacked@example.com" },
+    });
+    expect(contactB.ok).toBe(false);
+    if (!contactB.ok) expect(contactB.error.code).toBe("forbidden");
+
+    const deleteB = await deletePersonAction({ id: "person-admin-b" });
+    expect(deleteB.ok).toBe(false);
+    if (!deleteB.ok) expect(deleteB.error.code).toBe("forbidden");
+    expect(await getPersonById("person-admin-b")).not.toBeNull();
+
+    // Admin A CAN still edit their own profile
+    const editOwn = await savePersonAction({
+      id: "person-admin-a",
+      data: {
+        type: "teacher",
+        firstName: "Admin",
+        lastName: "A",
+        headline: "Joint Director",
+        visibility: "public",
+        rank: 10,
+        researchAreaIds: [],
+        interests: [],
+        links: {},
+        claimEmails: [],
+      },
+    });
+    expect(editOwn.ok).toBe(true);
+    expect((await getPersonById("person-admin-a"))?.headline).toBe("Joint Director");
   });
 });
