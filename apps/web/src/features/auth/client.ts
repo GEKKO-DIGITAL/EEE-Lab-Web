@@ -31,17 +31,31 @@ export async function demoSignIn(role: string): Promise<ActionResult<{ redirectT
   return (await res.json()) as ActionResult<{ redirectTo: string }>;
 }
 
+let signingOutInThisTab = false;
+
+/** True while this tab is actively executing `signOutEverywhere()`. */
+export function isSigningOutInThisTab(): boolean {
+  return signingOutInThisTab;
+}
+
 export async function signOutEverywhere() {
+  signingOutInThisTab = true;
   try {
-    const { getFirebaseAuth, hasFirebaseClientConfig } = await import("@/lib/firebase/client");
-    if (hasFirebaseClientConfig()) {
-      const { signOut } = await import("firebase/auth");
-      await signOut(getFirebaseAuth());
+    try {
+      const { getFirebaseAuth, hasFirebaseClientConfig } = await import("@/lib/firebase/client");
+      if (hasFirebaseClientConfig()) {
+        const { signOut } = await import("firebase/auth");
+        await signOut(getFirebaseAuth());
+      }
+    } catch {
+      /* ignore: cookie clearing is what matters */
     }
-  } catch {
-    /* ignore: cookie clearing is what matters */
+    const res = await fetch("/api/auth/session", { method: "DELETE" });
+    if (!res.ok) throw new Error("sign-out-failed");
+  } catch (err) {
+    signingOutInThisTab = false;
+    throw err;
   }
-  await fetch("/api/auth/session", { method: "DELETE" });
 }
 
 async function postAuthJson<T>(url: string, payload: unknown): Promise<ActionResult<T>> {

@@ -51,6 +51,20 @@ describe("permissions", () => {
   it("gives pending nothing", () => {
     expect(permissionsOf("pending")).toEqual([]);
   });
+
+  it("lets students and alumni create and edit own papers, but requires staff to publish", () => {
+    for (const role of ["student", "alumni"] as const) {
+      expect(can(role, "papers:create")).toBe(true);
+      expect(can(role, "papers:edit-own")).toBe(true);
+      expect(can(role, "papers:publish")).toBe(false);
+      expect(can(role, "papers:edit-any")).toBe(false);
+      expect(can(role, "papers:delete")).toBe(false);
+    }
+    expect(can("pending", "papers:create")).toBe(false);
+    expect(can("admin", "papers:publish")).toBe(true);
+    expect(can("admin", "papers:edit-any")).toBe(true);
+    expect(can("admin", "papers:delete")).toBe(true);
+  });
 });
 
 describe("route policy", () => {

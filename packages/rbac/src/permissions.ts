@@ -90,8 +90,8 @@ const MIN_ROLE: Record<Permission, Role> = {
   "people:delete": "admin",
   "people:import": "superadmin",
 
-  "papers:create": "teacher",
-  "papers:edit-own": "teacher",
+  "papers:create": "student",
+  "papers:edit-own": "student",
   "papers:edit-any": "admin",
   "papers:publish": "teacher",
   "papers:delete": "admin",

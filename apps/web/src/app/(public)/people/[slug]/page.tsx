@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Mail } from "lucide-react";
 
-import { isMember, isPublicRouteDisabled } from "@eee/rbac";
+import { isMember, isPublicRouteDisabled, isStaff } from "@eee/rbac";
 
 import { AchievementItem } from "@/components/cards/achievement-item";
 import { PaperRow } from "@/components/cards/paper-row";
@@ -20,8 +20,6 @@ import { getPersonBySlug, toMember, toPublic } from "@/features/people/people.re
 import { listProjects } from "@/features/projects/projects.repo";
 import { getViewer } from "@/lib/auth/session";
 
-export const revalidate = 600;
-
 // Sections that are switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
 const showProjects = !isPublicRouteDisabled("/projects");
 const showAchievements = !isPublicRouteDisabled("/achievements");
@@ -31,32 +29,66 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const p = await getPersonBySlug(slug);
-  if (!p || p.visibility === "hidden") notFound(); // a real 404 status, not a 200 with noindex
+  if (!p) notFound();
+  if (p.visibility === "hidden") {
+    const viewer = await getViewer();
+    const canPreview = Boolean(viewer && (viewer.uid === p.userUid || isStaff(viewer.role)));
+    if (!canPreview) notFound(); // a real 404 status, not a 200 with noindex
+  }
   const pub = await toPublic(p);
-  return { title: p.fullName, description: p.headline ?? personSubtitle(pub) };
+  return {
+    title: p.fullName,
+    description: p.headline ?? personSubtitle(pub),
+    ...(p.visibility !== "public" ? { robots: { index: false, follow: false } } : {}),
+  };
 }
 
 export default async function PersonPage({ params }: Props) {
   const { slug } = await params;
   const raw = await getPersonBySlug(slug);
-  if (!raw || raw.visibility === "hidden") notFound();
+  if (!raw) notFound();
   const viewer = await getViewer();
+  const isOwnerOrStaff = Boolean(viewer && (viewer.uid === raw.userUid || isStaff(viewer.role)));
+  if (raw.visibility === "hidden" && !isOwnerOrStaff) notFound();
   const member = isMember(viewer?.role);
-  if (raw.visibility === "members" && !member) notFound();
+  if (raw.visibility === "members" && !member && !isOwnerOrStaff) notFound();
 
-  const person = member ? await toMember(raw) : { ...(await toPublic(raw)), studentId: null };
+  const person =
+    member || isOwnerOrStaff ? await toMember(raw) : { ...(await toPublic(raw)), studentId: null };
   const isTeacher = person.type === "teacher";
   const [papers, projects, achievements] = await Promise.all([
-    listPapersByAuthor(person.id, 30),
-    listProjects(
-      isTeacher ? { supervisorId: person.id, limit: 6 } : { studentId: person.id, limit: 6 },
-    ),
-    listAchievementsForPerson(person.id),
+    listPapersByAuthor(person.id, 30).catch((err) => {
+      console.error("[people/slug] failed to load papers", err);
+      return [];
+    }),
+    showProjects
+      ? listProjects(
+          isTeacher ? { supervisorId: person.id, limit: 6 } : { studentId: person.id, limit: 6 },
+        ).catch((err) => {
+          console.error("[people/slug] failed to load projects", err);
+          return { items: [], nextCursor: null, hasMore: false };
+        })
+      : Promise.resolve({ items: [], nextCursor: null, hasMore: false }),
+    showAchievements
+      ? listAchievementsForPerson(person.id).catch((err) => {
+          console.error("[people/slug] failed to load achievements", err);
+          return [];
+        })
+      : Promise.resolve([]),
   ]);
   const role = personRole(person);
 
   return (
     <Container className="flex flex-col gap-12 py-10 sm:py-14">
+      {raw.visibility === "hidden" ? (
+        <div
+          role="status"
+          className="bg-muted/60 text-muted-foreground rounded-lg border px-4 py-2.5 text-sm"
+        >
+          This profile is currently hidden from the public directory. Only you and department staff
+          can view this preview.
+        </div>
+      ) : null}
       <Link
         href={role.backHref}
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"

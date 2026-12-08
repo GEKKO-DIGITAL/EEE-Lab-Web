@@ -14,7 +14,10 @@ export const revalidate = 300;
 
 export default async function NewsPage() {
   const [pinned, initialPage] = await Promise.all([
-    listPinnedNews(null, 2),
+    listPinnedNews(null, 2).catch((err) => {
+      console.error("[news] failed to load pinned posts", err);
+      return [];
+    }),
     listNews({ role: null, limit: DEFAULT_PAGE_SIZE }),
   ]);
   return (

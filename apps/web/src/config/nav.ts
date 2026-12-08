@@ -126,6 +126,13 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         permission: "news:view-members",
       },
       {
+        label: "My papers",
+        href: "/portal/papers",
+        icon: "book-open",
+        roles: ["student", "alumni"],
+        permission: "papers:create",
+      },
+      {
         label: "My projects",
         href: "/portal/projects",
         icon: "flask-conical",
