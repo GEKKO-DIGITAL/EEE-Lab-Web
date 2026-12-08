@@ -7,6 +7,7 @@ import { fail } from "@/lib/errors/action-result";
 
 type Bucket =
   | "auth"
+  | "passwordReset"
   | "contact"
   | "search"
   | "upload"
@@ -18,6 +19,7 @@ type Bucket =
 
 const LIMITS: Record<Bucket, { tokens: number; window: `${number} ${"s" | "m" | "h"}` }> = {
   auth: { tokens: 10, window: "1 m" },
+  passwordReset: { tokens: 5, window: "10 m" },
   signup: { tokens: 5, window: "10 m" },
   contact: { tokens: 3, window: "10 m" },
   search: { tokens: 60, window: "1 m" },

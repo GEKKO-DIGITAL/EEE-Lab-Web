@@ -6,5 +6,5 @@ import { ForgotPasswordForm } from "@/features/auth/components/forgot-password-f
 export const metadata: Metadata = { title: "Reset password" };
 
 export default function ForgotPasswordPage() {
-  return <ForgotPasswordForm firebaseReady={Boolean(env.NEXT_PUBLIC_FIREBASE_API_KEY)} />;
+  return <ForgotPasswordForm resetReady={Boolean(env.SMTP_USER && env.SMTP_PASS)} />;
 }
