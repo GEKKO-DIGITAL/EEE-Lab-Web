@@ -3,15 +3,13 @@ import { z } from "zod";
 
 import { confirmPasswordReset } from "@/features/auth/password-reset";
 import { errorResponse } from "@/lib/api/error-response";
+import { strongPasswordSchema } from "@/lib/auth/password-policy";
 import { APP_CHECK_HEADER, verifyAppCheck } from "@/lib/security/app-check";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 
 const body = z
   .object({
-    password: z
-      .string()
-      .min(8, "Use at least 8 characters")
-      .max(128, "Keep passwords under 128 characters"),
+    password: strongPasswordSchema,
   })
   .strict();
 
