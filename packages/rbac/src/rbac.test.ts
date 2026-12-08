@@ -182,6 +182,7 @@ describe("switched-off public sections", () => {
     expect(decideRoute("/portal/events", "student")).toBe("forbidden");
     expect(decideRoute("/portal/admin/events", "admin")).toBe("allow");
     expect(decideRoute("/portal/admin/gallery", "admin")).toBe("allow");
+    expect(decideRoute("/api/admin/gallery", "admin")).toBe("allow");
     expect(decideRoute("/portal/admin/news", "admin")).toBe("allow");
   });
 });

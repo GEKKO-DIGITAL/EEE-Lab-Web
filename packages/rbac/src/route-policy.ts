@@ -70,11 +70,8 @@ export const DISABLED_PUBLIC_PREFIXES: readonly string[] = [
   "/api/projects",
   "/api/achievements",
   "/api/opportunities",
-  "/api/admin/events",
-  "/api/admin/projects",
-  "/api/admin/achievements",
-  "/api/admin/gallery",
-  "/api/admin/opportunities",
+  // Admin CMS pages stay live (`/portal/admin/gallery`, events, …); do not disable their
+  // `/api/admin/*` list routes or the dashboard tables cannot load.
 ];
 
 function underAny(pathname: string, prefixes: readonly string[]) {
