@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExternalLink, UserRound } from "lucide-react";
 
+import { atLeast, isStaff } from "@eee/rbac";
 import { getDhakaYear, isInGraduationGraceWindow } from "@eee/schemas";
 
 import { PersonChip, personSubtitle } from "@/components/cards/person-card";
@@ -23,17 +24,42 @@ export default async function ProfilePage() {
   const person = user.personId ? await getPersonById(user.personId) : null;
 
   if (!person) {
+    const staff = isStaff(user.role);
+    const canManageAccounts = atLeast(user.role, "superadmin");
     return (
       <div className="flex flex-col gap-6">
-        <PortalPageHeader title="My profile" />
+        <PortalPageHeader
+          title="My profile"
+          description={
+            staff
+              ? "Manage your public directory page if your staff account is linked to a lab profile."
+              : undefined
+          }
+        />
         <EmptyState
           icon={UserRound}
-          title="No directory profile linked yet"
-          description="Your account is approved, but it isn't connected to a directory entry. The department office links profiles during approval — if this looks wrong, contact the office."
+          title={
+            staff
+              ? "Staff account — no directory profile linked"
+              : "No directory profile linked yet"
+          }
+          description={
+            staff
+              ? "Staff accounts don't need a public directory profile to manage the portal. If you are also a faculty or lab member, link your account to your People entry to edit your public page here."
+              : "Your account is approved, but it isn't connected to a directory entry. The department office links profiles during approval — if this looks wrong, contact the office."
+          }
           action={
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/contact">Contact the office</Link>
-            </Button>
+            staff ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={canManageAccounts ? "/portal/admin/accounts" : "/portal/admin/people"}>
+                  {canManageAccounts ? "Open Accounts & roles" : "Open People directory"}
+                </Link>
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/contact">Contact the office</Link>
+              </Button>
+            )
           }
         />
       </div>

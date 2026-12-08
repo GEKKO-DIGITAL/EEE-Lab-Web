@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -34,6 +35,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { saveNewsAction } from "@/features/news/actions";
 import { applyFieldErrors } from "@/lib/forms";
+import { keys } from "@/lib/query/keys";
 
 const schema = z.object({
   title: z.string().trim().min(3, "Add a title").max(200),
@@ -70,6 +72,7 @@ export function NewsForm({
   backHref: string;
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const [pending, start] = useTransition();
   const [cover, setCover] = useState<CoverMediaValue>({
     mediaId: undefined,
@@ -103,6 +106,8 @@ export function NewsForm({
         });
         if (res.ok) {
           toast.success(status === "published" ? "Published" : "Draft saved");
+          void qc.invalidateQueries({ queryKey: ["admin", "news"] });
+          void qc.invalidateQueries({ queryKey: keys.news.all });
           router.push(backHref);
           router.refresh();
         } else {

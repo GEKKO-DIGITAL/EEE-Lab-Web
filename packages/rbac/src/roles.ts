@@ -79,18 +79,18 @@ export function isMember(role: Role | null | undefined): boolean {
 
 /**
  * Which roles may `actor` assign to someone else?
- * - admin: member roles only
- * - superadmin: member roles + admin
- * - masteradmin: everything but masteradmin itself is handled by a dedicated action
+ * - admin: enabled member roles only (`student`, `alumni`)
+ * - superadmin: enabled member roles + `admin`
+ * - masteradmin: enabled member roles + `admin` + `superadmin` (`masteradmin` itself is bootstrapped via CLI)
  */
-export function assignableRoles(actor: Role): MemberRole[] | Role[] {
+export function assignableRoles(actor: Role): Role[] {
   switch (actor) {
     case "admin":
-      return [...MEMBER_ROLES];
+      return [...ENABLED_MEMBER_ROLES];
     case "superadmin":
-      return [...MEMBER_ROLES, "admin"];
+      return [...ENABLED_MEMBER_ROLES, "admin"];
     case "masteradmin":
-      return [...MEMBER_ROLES, "admin", "superadmin", "masteradmin"];
+      return [...ENABLED_MEMBER_ROLES, "admin", "superadmin"];
     default:
       return [];
   }

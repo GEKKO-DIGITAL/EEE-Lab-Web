@@ -230,7 +230,7 @@ function RowMenu({
   const canRole = ranks && can(viewerRole, "accounts:assign-member-role");
   const canSuspend = ranks && can(viewerRole, "accounts:suspend");
   const canRevoke = can(viewerRole, "accounts:revoke-sessions") && !self;
-  const canLink = can(viewerRole, "accounts:assign-member-role") && row.role !== "pending";
+  const canLink = ranks && can(viewerRole, "accounts:assign-member-role") && row.role !== "pending";
   if (!canRole && !canSuspend && !canRevoke && !canLink) return null;
 
   async function reinstate() {
@@ -302,16 +302,24 @@ function useRun(onDone: () => void, onClose: () => void) {
       success: string,
     ) => {
       setPending(true);
-      const res = await fn();
-      setPending(false);
-      if (res.ok) {
-        toast.success(success);
-        onDone();
-        onClose();
-      } else
-        toast.error(res.error?.title ?? "Something went wrong", {
-          description: res.error?.description,
+      try {
+        const res = await fn();
+        if (res.ok) {
+          toast.success(success);
+          onDone();
+          onClose();
+        } else {
+          toast.error(res.error?.title ?? "Something went wrong", {
+            description: res.error?.description,
+          });
+        }
+      } catch {
+        toast.error("Something went wrong", {
+          description: "Check your connection and try again.",
         });
+      } finally {
+        setPending(false);
+      }
     },
   };
 }

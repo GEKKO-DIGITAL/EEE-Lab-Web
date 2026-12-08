@@ -19,9 +19,9 @@ describe("roles", () => {
   });
 
   it("limits who can assign what", () => {
-    expect(assignableRoles("admin")).toEqual(["student", "alumni", "teacher"]);
-    expect(assignableRoles("superadmin")).toContain("admin");
-    expect(assignableRoles("superadmin")).not.toContain("superadmin");
+    expect(assignableRoles("admin")).toEqual(["student", "alumni"]);
+    expect(assignableRoles("superadmin")).toEqual(["student", "alumni", "admin"]);
+    expect(assignableRoles("masteradmin")).toEqual(["student", "alumni", "admin", "superadmin"]);
     expect(assignableRoles("teacher")).toEqual([]);
   });
 

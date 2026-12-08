@@ -88,7 +88,13 @@ export const PORTAL_NAV: PortalNavGroup[] = [
   {
     heading: "Overview",
     items: [
-      { label: "Dashboard", href: "/portal", icon: "layout-dashboard", exact: true },
+      {
+        label: "Dashboard",
+        href: "/portal",
+        icon: "layout-dashboard",
+        roles: ["student", "alumni", "teacher"],
+        exact: true,
+      },
       {
         label: "My profile",
         href: "/portal/profile",

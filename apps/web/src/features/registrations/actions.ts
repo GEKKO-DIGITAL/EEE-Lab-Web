@@ -219,47 +219,50 @@ export async function approveRegistrationAction(raw: unknown) {
       return { personId: linkedId, proofPath: fresh.proof?.path ?? null };
     });
 
-    await dropProofFile(proofPath);
-    if (plan.kind === "create") {
-      await upsertSearchDoc(personToSearchDoc(plan.person, now));
-    } else if (plan.kind === "existing") {
-      await upsertSearchDoc(
-        personToSearchDoc(
-          { ...plan.person, ...plan.patch, userUid: user.uid, updatedAt: now },
-          now,
-        ),
-      );
-    }
-    if (plan.kind === "create" || (plan.kind === "existing" && plan.patch.type)) {
-      await recountPublicStatsIfMemory();
-    }
     const updated = (await getUserByUid(user.uid))!;
-    await syncClaims(updated);
-    await emitDirectNotification({
-      recipientUid: updated.uid,
-      excludeUid: actor.uid,
-      type: "account.approved",
-      category: "account",
-      title: "Registration approved",
-      body: `Welcome to the EEE portal! Your account is now active as ${input.role}.`,
-      href: "/portal",
-      actorName: actor.displayName,
-      dedupeKey: `registration:approve:${updated.uid}`,
-    });
-    await writeAudit({
-      actor,
-      action: "registration.approve",
-      targetType: "user",
-      targetId: user.uid,
-      targetLabel: user.displayName,
-      diff: {
-        role: input.role,
-        personId,
-        link: input.link.mode,
-        graduationYear: resolvedGraduationYear,
-      },
-      ...(await requestMeta()),
-    });
+    const meta = await requestMeta();
+    await Promise.all([
+      dropProofFile(proofPath),
+      plan.kind === "create"
+        ? upsertSearchDoc(personToSearchDoc(plan.person, now))
+        : plan.kind === "existing"
+          ? upsertSearchDoc(
+              personToSearchDoc(
+                { ...plan.person, ...plan.patch, userUid: user.uid, updatedAt: now },
+                now,
+              ),
+            )
+          : Promise.resolve(),
+      plan.kind === "create" || (plan.kind === "existing" && plan.patch.type)
+        ? recountPublicStatsIfMemory()
+        : Promise.resolve(),
+      syncClaims(updated),
+      emitDirectNotification({
+        recipientUid: updated.uid,
+        excludeUid: actor.uid,
+        type: "account.approved",
+        category: "account",
+        title: "Registration approved",
+        body: `Welcome to the EEE portal! Your account is now active as ${input.role}.`,
+        href: "/portal",
+        actorName: actor.displayName,
+        dedupeKey: `registration:approve:${updated.uid}`,
+      }),
+      writeAudit({
+        actor,
+        action: "registration.approve",
+        targetType: "user",
+        targetId: user.uid,
+        targetLabel: user.displayName,
+        diff: {
+          role: input.role,
+          personId,
+          link: input.link.mode,
+          graduationYear: resolvedGraduationYear,
+        },
+        ...meta,
+      }),
+    ]);
     revalidateTag(CACHE_TAGS.people);
     revalidateTag(CACHE_TAGS.stats);
     revalidatePath("/portal/admin");
