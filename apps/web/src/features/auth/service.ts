@@ -59,12 +59,12 @@ export async function signInWithIdToken(
   inviteToken?: string,
 ): Promise<{ redirectTo: string; user: User }> {
   const identity = await decodeIdToken(idToken);
+  const parsed = signUp ? signUpInput.parse(signUp) : null;
   const db = await getDb();
   const now = db.now();
 
   let user = await getUserByUid(identity.uid);
   if (!user) {
-    const parsed = signUp ? signUpInput.parse(signUp) : null;
     user = {
       uid: identity.uid,
       tenantId: "eee",

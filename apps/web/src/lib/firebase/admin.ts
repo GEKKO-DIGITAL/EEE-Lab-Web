@@ -39,4 +39,8 @@ export const adminAuth = getAuth(app);
 export const adminFirestore = getFirestore(app);
 export const adminStorage = getStorage(app);
 
-adminFirestore.settings({ ignoreUndefinedProperties: true });
+const globalState = globalThis as typeof globalThis & { __eeeFirestoreConfigured?: boolean };
+if (!globalState.__eeeFirestoreConfigured) {
+  adminFirestore.settings({ ignoreUndefinedProperties: true });
+  globalState.__eeeFirestoreConfigured = true;
+}

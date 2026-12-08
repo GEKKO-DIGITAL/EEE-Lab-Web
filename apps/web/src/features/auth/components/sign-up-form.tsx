@@ -5,9 +5,10 @@ import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 
-import { signUpInput } from "@eee/schemas";
+import { signUpFields, validateStudentIdAndBatch } from "@eee/schemas";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { AuthError, AuthHeading, GoogleButton, OrDivider } from "./auth-shared";
 import { useFirebaseAuth } from "./use-firebase-auth";
 
-const schema = signUpInput.extend({
+const schema = signUpFields.extend({
   email: z.string().trim().email("Enter a valid email address"),
   password: z.string().min(8, "Use at least 8 characters"),
 });
@@ -51,23 +52,39 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
   const role = form.watch("requestedRole");
 
   async function submitGoogle() {
-    // Validate the profile part only; Google supplies the credentials.
-    const ok = await form.trigger([
-      "displayName",
-      "requestedRole",
-      "requestedStudentId",
-      "requestedBatch",
-      "note",
-    ]);
-    if (!ok) return;
+    // Validate the profile fields directly against signUpFields so hidden email/password
+    // fields never interfere with Google sign-up validation.
     const v = form.getValues();
-    await auth.withGoogle({
+    const payload = {
       displayName: v.displayName,
       requestedRole: v.requestedRole,
       requestedStudentId: v.requestedStudentId,
       requestedBatch: v.requestedBatch,
       note: v.note || undefined,
-    });
+    };
+    const parsed = signUpFields.safeParse(payload);
+    form.clearErrors();
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0];
+        if (
+          field === "displayName" ||
+          field === "requestedRole" ||
+          field === "requestedStudentId" ||
+          field === "requestedBatch" ||
+          field === "note"
+        ) {
+          form.setError(field, { type: "manual", message: issue.message });
+        }
+      }
+      return;
+    }
+    const check = validateStudentIdAndBatch(parsed.data);
+    if (!check.ok) {
+      toast.error("Student ID and batch don't match", { description: check.message });
+      return;
+    }
+    await auth.withGoogle(parsed.data);
   }
 
   return (
@@ -79,15 +96,27 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
       <AuthError message={auth.error} />
       <Form {...form}>
         <form
-          onSubmit={form.handleSubmit((v) =>
-            auth.withEmail(v.email, v.password, {
-              displayName: v.displayName,
-              requestedRole: v.requestedRole,
-              requestedStudentId: v.requestedStudentId,
-              requestedBatch: v.requestedBatch,
-              note: v.note || undefined,
-            }),
-          )}
+          onSubmit={(e) => {
+            if (method === "google") {
+              e.preventDefault();
+              void submitGoogle();
+              return;
+            }
+            void form.handleSubmit((v) => {
+              const check = validateStudentIdAndBatch(v);
+              if (!check.ok) {
+                toast.error("Student ID and batch don't match", { description: check.message });
+                return;
+              }
+              return auth.withEmail(v.email, v.password, {
+                displayName: v.displayName,
+                requestedRole: v.requestedRole,
+                requestedStudentId: v.requestedStudentId,
+                requestedBatch: v.requestedBatch,
+                note: v.note || undefined,
+              });
+            })(e);
+          }}
           className="flex flex-col gap-4"
           noValidate
         >
@@ -138,7 +167,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
               </FormItem>
             )}
           />
-          <div className="grid grid-cols-[1.4fr_1fr] gap-3">
+          <div className="grid grid-cols-[1.4fr_1fr] items-start gap-3">
             <FormField
               control={form.control}
               name="requestedStudentId"

@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
-import { signUpInput, type SignUpInput } from "@eee/schemas";
+import { signUpFields, validateStudentIdAndBatch, type SignUpInput } from "@eee/schemas";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -31,7 +32,7 @@ export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<SignUpInput>({
-    resolver: zodResolver(signUpInput),
+    resolver: zodResolver(signUpFields),
     defaultValues: {
       displayName: defaultName,
       requestedRole: "student",
@@ -44,12 +45,23 @@ export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
 
   function submit(values: SignUpInput) {
     setError(null);
+    const check = validateStudentIdAndBatch(values);
+    if (!check.ok) {
+      toast.error("Student ID and batch don't match", { description: check.message });
+      return;
+    }
     start(async () => {
       const res = await completeSignUpAction({
         ...values,
         note: values.note || undefined,
       });
       if (!res.ok) {
+        if (res.error.fieldErrors?.requestedBatch) {
+          toast.error("Student ID and batch don't match", {
+            description: res.error.fieldErrors.requestedBatch,
+          });
+          return;
+        }
         applyFieldErrors(form, res.error.fieldErrors);
         if (!res.error.fieldErrors) setError(res.error.description);
         return;
@@ -107,7 +119,7 @@ export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-[1.4fr_1fr] gap-3">
+            <div className="grid grid-cols-[1.4fr_1fr] items-start gap-3">
               <FormField
                 control={form.control}
                 name="requestedStudentId"

@@ -339,3 +339,90 @@ describe("canSubmitGraduationRequest & validateExtensionTargetYear", () => {
     );
   });
 });
+
+describe("signUpInput Student ID & Batch consistency", () => {
+  it("accepts matching student ID and 4-digit or 2-digit batch", () => {
+    for (const [requestedStudentId, requestedBatch] of [
+      ["C210022", "2021"],
+      ["c210022", "21"],
+      ["C221022", "2022"],
+      ["ET241322", "2024"],
+      ["2019-1-60-042", "2019"],
+    ] as const) {
+      const res = signUpInput.safeParse({
+        displayName: "Test Student",
+        requestedRole: "student",
+        requestedStudentId,
+        requestedBatch,
+      });
+      expect(res.success, `${requestedStudentId} + ${requestedBatch}`).toBe(true);
+    }
+  });
+
+  it("rejects mismatched student ID and batch on requestedBatch", () => {
+    for (const [requestedStudentId, requestedBatch] of [
+      ["C221022", "2020"],
+      ["C221022", "2012"],
+      ["C221022", "2028"],
+      ["C221022", "28"],
+      ["C221022", "2099"],
+      ["C221022", "1800"],
+      ["C220122", "23"],
+      ["C220122", "2023"],
+      ["c210022", "2022"],
+      ["ET241322", "2022"],
+      ["2019-1-60-042", "2020"],
+    ] as const) {
+      const res = signUpInput.safeParse({
+        displayName: "Test Student",
+        requestedRole: "student",
+        requestedStudentId,
+        requestedBatch,
+      });
+      expect(res.success, `${requestedStudentId} + ${requestedBatch}`).toBe(false);
+      if (!res.success) {
+        expect(res.error.issues.some((i) => i.path.join(".") === "requestedBatch")).toBe(true);
+      }
+    }
+  });
+
+  it("allows alumni graduation year >= ID admission year and rejects earlier years", () => {
+    expect(
+      signUpInput.safeParse({
+        displayName: "Alumni Member",
+        requestedRole: "alumni",
+        requestedStudentId: "C171022",
+        requestedBatch: "2021",
+      }).success,
+    ).toBe(true);
+
+    const impossible = signUpInput.safeParse({
+      displayName: "Alumni Member",
+      requestedRole: "alumni",
+      requestedStudentId: "C221022",
+      requestedBatch: "2020",
+    });
+    expect(impossible.success).toBe(false);
+    if (!impossible.success) {
+      expect(impossible.error.issues.some((i) => i.path.join(".") === "requestedBatch")).toBe(true);
+    }
+  });
+
+  it("allows optional fields and non-year cohort labels like 54th", () => {
+    for (const extra of [
+      {},
+      { requestedStudentId: "", requestedBatch: "" },
+      { requestedStudentId: "C221022" },
+      { requestedBatch: "2022" },
+      { requestedStudentId: "C221022", requestedBatch: "54th" },
+    ]) {
+      expect(
+        signUpInput.safeParse({
+          displayName: "Test Student",
+          requestedRole: "student",
+          ...extra,
+        }).success,
+      ).toBe(true);
+    }
+  });
+});
