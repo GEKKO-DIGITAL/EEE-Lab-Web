@@ -120,6 +120,10 @@ export async function updateMyProfileAction(input: unknown) {
     revalidatePath(`/people/${person.slug}`);
     revalidatePath("/portal/profile");
     revalidatePath("/portal");
+    if (person.leadershipGroup !== null) {
+      revalidatePath("/");
+      revalidatePath("/leadership");
+    }
     return { slug: person.slug };
   });
 }
@@ -169,6 +173,10 @@ export async function updateMyProfilePhotoAction(input: unknown) {
     revalidatePath(`/people/${person.slug}`);
     revalidatePath("/portal/profile");
     revalidatePath("/portal");
+    if (person.leadershipGroup !== null) {
+      revalidatePath("/");
+      revalidatePath("/leadership");
+    }
     return { slug: person.slug, photoPath: nextPhotoPath };
   });
 }

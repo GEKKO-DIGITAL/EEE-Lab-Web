@@ -146,8 +146,7 @@ export async function revokeSessionsAction(raw: unknown) {
   return safeAction("accounts.revokeSessions", async () => {
     const actor = await requirePermission("accounts:revoke-sessions");
     const { uid: target } = z.object({ uid }).parse(raw);
-    const user = await getUserByUid(target);
-    if (!user) throw new AppError("not-found", "Account");
+    const user = await loadTarget(actor.uid, target, actor.role);
     await revokeAllSessions(user.uid);
     await writeAudit({
       actor,

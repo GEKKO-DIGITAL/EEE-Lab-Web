@@ -16,6 +16,7 @@
     "seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts",
     "seed:dev-content": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed-dev-content.ts",
     "test-accounts": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/create-test-accounts.ts",
+    "setup:directors": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/setup-joint-directors.ts",
     "bootstrap:masteradmin": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/bootstrap-masteradmin.ts"
   },
   "dependencies": {

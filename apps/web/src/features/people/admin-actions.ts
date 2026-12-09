@@ -52,6 +52,8 @@ async function assertCanManagePerson(
 function invalidate(slug?: string) {
   revalidateTag(CACHE_TAGS.people);
   revalidateTag(CACHE_TAGS.stats);
+  revalidatePath("/");
+  revalidatePath("/portal/profile");
   revalidatePath("/portal/admin/people");
   revalidatePath("/leadership");
   if (slug) revalidatePath(`/people/${slug}`);
