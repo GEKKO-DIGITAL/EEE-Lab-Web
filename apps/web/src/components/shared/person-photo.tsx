@@ -20,8 +20,8 @@ function needsUnoptimized(src: string): boolean {
 
 /**
  * Shows a person's photo when one is set, otherwise the profile glyph.
- * DTOs resolve storage paths to `/api/media/…` (demo) or public/signed URLs; seeded
- * profiles keep `/public` paths. Unresolved storage keys fall back to the glyph.
+ * DTOs resolve storage paths to `/api/media/…` (demo) or public/signed URLs.
+ * Unresolved storage keys fall back to the glyph.
  */
 export function PersonPhoto({
   person,

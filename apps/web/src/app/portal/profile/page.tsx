@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ExternalLink, UserRound } from "lucide-react";
+import { ExternalLink, SlidersHorizontal, UserRound } from "lucide-react";
 
-import { atLeast, isStaff } from "@eee/rbac";
+import { can, isStaff } from "@eee/rbac";
 import { getDhakaYear, isInGraduationGraceWindow } from "@eee/schemas";
 
 import { personSubtitle } from "@/components/cards/person-card";
@@ -27,7 +27,7 @@ export default async function ProfilePage() {
 
   if (!person) {
     const staff = isStaff(user.role);
-    const canManageAccounts = atLeast(user.role, "superadmin");
+    const canManageAccounts = can(user.role, "accounts:view");
     return (
       <div className="flex flex-col gap-6">
         <PortalPageHeader
@@ -80,18 +80,30 @@ export default async function ProfilePage() {
     ]);
   const currentYear = getDhakaYear();
 
+  const staff = isStaff(user.role);
+  const canEditFullProfile = can(user.role, "people:edit");
+
   return (
     <div className="flex flex-col gap-6">
       <PortalPageHeader
         title="My profile"
         description="What people see on your public page, plus private contact details for the office."
         action={
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/people/${me.slug}`} target="_blank">
-              <ExternalLink className="size-4" />{" "}
-              {person.visibility === "hidden" ? "Preview public page" : "View public page"}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canEditFullProfile ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/portal/admin/people/${person.id}`}>
+                  <SlidersHorizontal className="size-4" /> Full profile editor
+                </Link>
+              </Button>
+            ) : null}
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/people/${me.slug}`} target="_blank">
+                <ExternalLink className="size-4" />{" "}
+                {person.visibility === "hidden" ? "Preview public page" : "View public page"}
+              </Link>
+            </Button>
+          </div>
         }
       />
       <div className="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -142,8 +154,9 @@ export default async function ProfilePage() {
         </dl>
       </div>
       <p className="text-muted-foreground text-xs">
-        Name, student ID, batch and graduation year are maintained by the department office. Use the
-        pencil on your photo to change it; edit the fields below yourself.
+        {staff
+          ? "Use the pencil on your photo to change it, edit your public bio and links below, or open Full profile editor for designation, leadership message, and research areas."
+          : "Name, student ID, batch and graduation year are maintained by the department office. Use the pencil on your photo to change it; edit the fields below yourself."}
       </p>
       {showGraduationBanner && person.graduationYear ? (
         <GraduationBanner

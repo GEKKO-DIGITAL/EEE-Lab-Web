@@ -229,7 +229,7 @@ function RowMenu({
   const ranks = outranks(viewerRole, row.role) && !self;
   const canRole = ranks && can(viewerRole, "accounts:assign-member-role");
   const canSuspend = ranks && can(viewerRole, "accounts:suspend");
-  const canRevoke = can(viewerRole, "accounts:revoke-sessions") && !self;
+  const canRevoke = ranks && can(viewerRole, "accounts:revoke-sessions");
   const canLink = ranks && can(viewerRole, "accounts:assign-member-role") && row.role !== "pending";
   if (!canRole && !canSuspend && !canRevoke && !canLink) return null;
 
