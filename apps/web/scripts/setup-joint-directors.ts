@@ -19,7 +19,9 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { COLLECTIONS, type Person, type User } from "@eee/schemas";
+import { personToSearchDoc } from "@eee/search";
 
+import { buildMrslPeople } from "../src/lib/mrsl/build-members";
 import { arg, hasFlag, initAdmin, requireConfirm } from "./_admin";
 
 type DirectorSpec = {
@@ -75,6 +77,7 @@ async function main() {
 
   const { auth, firestore } = initAdmin();
   const now = new Date().toISOString();
+  const seededById = new Map(buildMrslPeople(now).map((p) => [p.id, p]));
   const rows: Array<{
     fullName: string;
     email: string;
@@ -85,12 +88,12 @@ async function main() {
   for (const target of targets) {
     const personRef = firestore.collection(COLLECTIONS.people).doc(target.personId);
     const personSnap = await personRef.get();
-    if (!personSnap.exists) {
-      throw new Error(
-        `Missing directory profile "${target.personId}". Run \`pnpm --filter @eee/web import:mrsl --yes\` first.`,
-      );
+    const person = personSnap.exists
+      ? (personSnap.data() as Person)
+      : seededById.get(target.personId);
+    if (!person) {
+      throw new Error(`Unknown Joint Director profile id "${target.personId}".`);
     }
-    const person = personSnap.data() as Person;
 
     let authUser = await auth.getUserByEmail(target.email).catch(() => null);
     let generatedPassword: string | null = null;
@@ -156,9 +159,34 @@ async function main() {
       new Set([...(person.claimEmails ?? []), target.email.toLowerCase()]),
     );
 
+    const nextPerson: Person = {
+      ...person,
+      photoPath: person.photoPath?.startsWith("/people/") ? null : (person.photoPath ?? null),
+      userUid: authUser.uid,
+      claimEmails,
+      updatedAt: now,
+    };
+
     const batch = firestore.batch();
     batch.set(userRef, { ...userDoc, id: authUser.uid }, { merge: true });
-    batch.set(personRef, { userUid: authUser.uid, claimEmails, updatedAt: now }, { merge: true });
+    if (personSnap.exists) {
+      batch.set(
+        personRef,
+        {
+          userUid: authUser.uid,
+          claimEmails,
+          photoPath: nextPerson.photoPath,
+          updatedAt: now,
+        },
+        { merge: true },
+      );
+    } else {
+      batch.set(personRef, nextPerson);
+    }
+    const searchDoc = personToSearchDoc(nextPerson, now);
+    if (searchDoc) {
+      batch.set(firestore.collection(COLLECTIONS.searchDocs).doc(searchDoc.id), searchDoc);
+    }
     await batch.commit();
 
     await auth.setCustomUserClaims(authUser.uid, {
