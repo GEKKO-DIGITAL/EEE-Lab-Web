@@ -38,7 +38,10 @@ export async function getDb(): Promise<Db> {
       import("@/lib/fixtures/seed"),
       import("@/lib/fixtures/lab-dataset"),
     ]).then(async ([{ seedDatabase }, { buildLabDataset }]) => {
-      const isLocalDemo = env.AUTH_MODE === "demo" && env.NODE_ENV !== "production";
+      const allowE2eDemo =
+        process.env.E2E_DEMO_AUTH === "1" && !process.env.VERCEL && !process.env.VERCEL_ENV;
+      const isLocalDemo =
+        env.AUTH_MODE === "demo" && (env.NODE_ENV !== "production" || allowE2eDemo);
       const dataset = buildLabDataset({ localAccounts: isLocalDemo });
       if (isLocalDemo && env.MASTERADMIN_EMAIL) {
         const master = dataset.users.find((u) => u.uid === "demo-masteradmin");
