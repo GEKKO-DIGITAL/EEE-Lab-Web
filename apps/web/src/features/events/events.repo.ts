@@ -9,6 +9,7 @@ import {
   type PublishStatus,
 } from "@eee/schemas";
 
+import { CACHE_TAGS, CACHE_TTL, cachedRead, timeBucketIso } from "@/lib/cache";
 import { getDb, inc, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
 import { resolveUrl } from "@/lib/storage";
 
@@ -35,7 +36,7 @@ export type EventsListParams = {
   now?: string;
 };
 
-export async function listEvents(params: EventsListParams): Promise<Page<EventPublic>> {
+async function runListEvents(params: EventsListParams): Promise<Page<EventPublic>> {
   const c = await col();
   const now = params.now ?? new Date().toISOString();
   const where: Where[] = [];
@@ -48,6 +49,43 @@ export async function listEvents(params: EventsListParams): Promise<Page<EventPu
   const rows = await c.query(pageSpec({ where, orderBy: order }, params.limit, params.cursor));
   const page = toPage(rows, params.limit, order);
   return { ...page, items: await Promise.all(page.items.map(toEventPublic)) };
+}
+
+const listPublishedEventsCached = cachedRead(
+  ["events-list-published"],
+  async (
+    scope: "upcoming" | "past",
+    type: string,
+    limit: number,
+    cursor: string,
+    includeMembersOnly: boolean,
+    nowBucket: string,
+  ): Promise<Page<EventPublic>> =>
+    runListEvents({
+      scope,
+      type: (type || null) as Event["type"] | null,
+      limit,
+      cursor: cursor || null,
+      status: "published",
+      includeMembersOnly,
+      now: nowBucket,
+    }),
+  { tags: [CACHE_TAGS.events], revalidate: CACHE_TTL.feed },
+);
+
+export async function listEvents(params: EventsListParams): Promise<Page<EventPublic>> {
+  const status = params.status ?? "published";
+  if (status === "published" && !params.now) {
+    return listPublishedEventsCached(
+      params.scope,
+      params.type ?? "",
+      params.limit,
+      params.cursor ?? "",
+      Boolean(params.includeMembersOnly),
+      timeBucketIso(CACHE_TTL.feed * 1000),
+    );
+  }
+  return runListEvents(params);
 }
 
 /** Admin list: every event regardless of audience/time, optional status filter, newest first. */
@@ -86,34 +124,60 @@ export async function listEventsForOrganizer(opts: {
     .sort((a, b) => b.startAt.localeCompare(a.startAt));
 }
 
+const getEventBySlugCached = cachedRead(
+  ["events-by-slug"],
+  async (slug: string): Promise<Event | null> => {
+    const rows = await (await col()).query({ where: [["slug", "==", slug]], limit: 1 });
+    return rows[0] ?? null;
+  },
+  { tags: [CACHE_TAGS.events], revalidate: CACHE_TTL.feed },
+);
+
 export async function getEventBySlug(slug: string): Promise<Event | null> {
-  const rows = await (await col()).query({ where: [["slug", "==", slug]], limit: 1 });
-  return rows[0] ?? null;
+  return getEventBySlugCached(slug);
 }
 export async function getEvent(id: string): Promise<Event | null> {
   return (await col()).get(id);
 }
+
+const listFeaturedEventsCached = cachedRead(
+  ["events-featured"],
+  async (limit: number, nowBucket: string): Promise<EventPublic[]> => {
+    const [{ items: upcoming }, { items: past }] = await Promise.all([
+      runListEvents({
+        scope: "upcoming",
+        limit: Math.max(limit * 2, 12),
+        status: "published",
+        now: nowBucket,
+      }),
+      runListEvents({
+        scope: "past",
+        limit: Math.max(limit, 8),
+        status: "published",
+        now: nowBucket,
+      }),
+    ]);
+    const seen = new Set<string>();
+    const out: EventPublic[] = [];
+    const push = (e: EventPublic) => {
+      if (seen.has(e.id) || out.length >= limit) return;
+      seen.add(e.id);
+      out.push(e);
+    };
+    upcoming.filter((e) => e.featured).forEach(push);
+    past.filter((e) => e.featured).forEach(push);
+    upcoming.filter((e) => !e.featured).forEach(push);
+    return out;
+  },
+  { tags: [CACHE_TAGS.events], revalidate: CACHE_TTL.feed },
+);
 
 /**
  * Landing carousel: featured public events first, then fill with upcoming.
  * Falls back to recent past featured items when the upcoming list is thin.
  */
 export async function listFeaturedEvents(limit = 6): Promise<EventPublic[]> {
-  const [{ items: upcoming }, { items: past }] = await Promise.all([
-    listEvents({ scope: "upcoming", limit: Math.max(limit * 2, 12) }),
-    listEvents({ scope: "past", limit: Math.max(limit, 8) }),
-  ]);
-  const seen = new Set<string>();
-  const out: EventPublic[] = [];
-  const push = (e: EventPublic) => {
-    if (seen.has(e.id) || out.length >= limit) return;
-    seen.add(e.id);
-    out.push(e);
-  };
-  upcoming.filter((e) => e.featured).forEach(push);
-  past.filter((e) => e.featured).forEach(push);
-  upcoming.filter((e) => !e.featured).forEach(push);
-  return out;
+  return listFeaturedEventsCached(limit, timeBucketIso(CACHE_TTL.feed * 1000));
 }
 
 export async function getRegistration(

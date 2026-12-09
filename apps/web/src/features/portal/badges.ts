@@ -10,7 +10,29 @@ import { countUnread as countUnreadMessages } from "@/features/inbox/messages.re
 import { countReviewQueue } from "@/features/projects/projects.repo";
 import { countPendingSupervisorRequests } from "@/features/supervisor-requests/supervisor-requests.repo";
 
-/** Small counts shown next to sidebar items. Each is a cheap aggregate query. */
+import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
+
+const countPendingUsersCached = cachedRead(["badges-pending-users"], () => countPendingUsers(), {
+  tags: [CACHE_TAGS.badges],
+  revalidate: CACHE_TTL.badges,
+});
+const countPendingGraduationsCached = cachedRead(
+  ["badges-pending-graduations"],
+  () => countPendingGraduationRequests(),
+  { tags: [CACHE_TAGS.badges], revalidate: CACHE_TTL.badges },
+);
+const countPendingSupervisorRequestsCached = cachedRead(
+  ["badges-pending-supervisor-requests"],
+  () => countPendingSupervisorRequests(),
+  { tags: [CACHE_TAGS.badges], revalidate: CACHE_TTL.badges },
+);
+const countUnreadMessagesCached = cachedRead(
+  ["badges-unread-messages"],
+  () => countUnreadMessages(),
+  { tags: [CACHE_TAGS.badges], revalidate: CACHE_TTL.badges },
+);
+
+/** Small counts shown next to sidebar items. Each is a cheap aggregate query, cached across admin clicks. */
 export async function getPortalBadges(viewer: SessionUser): Promise<PortalBadges> {
   const [
     pendingRegistrations,
@@ -20,15 +42,17 @@ export async function getPortalBadges(viewer: SessionUser): Promise<PortalBadges
     reviewQueue,
   ] = await Promise.all([
     can(viewer.role, "registrations:review")
-      ? countPendingUsers().catch(() => 0)
+      ? countPendingUsersCached().catch(() => 0)
       : Promise.resolve(0),
     can(viewer.role, "registrations:review")
-      ? countPendingGraduationRequests().catch(() => 0)
+      ? countPendingGraduationsCached().catch(() => 0)
       : Promise.resolve(0),
     can(viewer.role, "people:edit")
-      ? countPendingSupervisorRequests().catch(() => 0)
+      ? countPendingSupervisorRequestsCached().catch(() => 0)
       : Promise.resolve(0),
-    can(viewer.role, "inbox:view") ? countUnreadMessages().catch(() => 0) : Promise.resolve(0),
+    can(viewer.role, "inbox:view")
+      ? countUnreadMessagesCached().catch(() => 0)
+      : Promise.resolve(0),
     can(viewer.role, "projects:review")
       ? countReviewQueue(viewer.personId).catch(() => 0)
       : Promise.resolve(0),

@@ -9,6 +9,7 @@ import {
   type Page,
 } from "@eee/schemas";
 
+import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
 import { getDb, pageSpec, toPage, type OrderBy } from "@/lib/db";
 import { resolveUrl } from "@/lib/storage";
 
@@ -24,7 +25,7 @@ async function toAlbumPublic(a: GalleryAlbum): Promise<GalleryAlbumPublic> {
   return { ...rest, coverUrl: await resolveUrl(coverPath) };
 }
 
-export async function listAlbums(params: {
+async function runListAlbums(params: {
   limit: number;
   cursor?: string | null;
   includeDrafts?: boolean;
@@ -38,9 +39,33 @@ export async function listAlbums(params: {
   return { ...page, items: await Promise.all(page.items.map(toAlbumPublic)) };
 }
 
+const listPublishedAlbumsCached = cachedRead(
+  ["gallery-albums-published"],
+  async (limit: number, cursor: string): Promise<Page<GalleryAlbumPublic>> =>
+    runListAlbums({ limit, cursor: cursor || null, includeDrafts: false }),
+  { tags: [CACHE_TAGS.gallery], revalidate: CACHE_TTL.catalog },
+);
+
+export async function listAlbums(params: {
+  limit: number;
+  cursor?: string | null;
+  includeDrafts?: boolean;
+}): Promise<Page<GalleryAlbumPublic>> {
+  if (!params.includeDrafts) return listPublishedAlbumsCached(params.limit, params.cursor ?? "");
+  return runListAlbums(params);
+}
+
+const getAlbumBySlugCached = cachedRead(
+  ["gallery-album-by-slug"],
+  async (slug: string): Promise<GalleryAlbum | null> => {
+    const rows = await (await col()).query({ where: [["slug", "==", slug]], limit: 1 });
+    return rows[0] ?? null;
+  },
+  { tags: [CACHE_TAGS.gallery], revalidate: CACHE_TTL.catalog },
+);
+
 export async function getAlbumBySlug(slug: string): Promise<GalleryAlbum | null> {
-  const rows = await (await col()).query({ where: [["slug", "==", slug]], limit: 1 });
-  return rows[0] ?? null;
+  return getAlbumBySlugCached(slug);
 }
 
 async function fetchRawPhotos(albumId: string, limit: number): Promise<GalleryPhoto[]> {
@@ -54,59 +79,79 @@ async function resolvePhotoUrls(rows: GalleryPhoto[]): Promise<GalleryPhotoPubli
   );
 }
 
+const listPhotosCached = cachedRead(
+  ["gallery-album-photos"],
+  async (albumId: string, limit: number): Promise<GalleryPhotoPublic[]> =>
+    resolvePhotoUrls(await fetchRawPhotos(albumId, limit)),
+  { tags: [CACHE_TAGS.gallery], revalidate: CACHE_TTL.catalog },
+);
+
 export async function listPhotos(albumId: string, limit = 15): Promise<GalleryPhotoPublic[]> {
-  return resolvePhotoUrls(await fetchRawPhotos(albumId, limit));
+  return listPhotosCached(albumId, limit);
 }
+
+type LandingGallerySlide = {
+  id: string;
+  url: string;
+  caption: string | null;
+  albumId: string;
+  albumSlug: string;
+  albumTitle: string;
+};
+
+const listLandingGallerySlidesCached = cachedRead(
+  ["gallery-landing-slides"],
+  async (
+    albumLimit: number,
+    photosPerAlbum: number,
+    slideLimit: number,
+  ): Promise<LandingGallerySlide[]> => {
+    const { items: albums } = await runListAlbums({ limit: albumLimit, includeDrafts: false });
+    if (albums.length === 0) return [];
+
+    const perAlbum = await Promise.all(
+      albums.map(async (album) => {
+        const photos = await resolvePhotoUrls(await fetchRawPhotos(album.id, photosPerAlbum));
+        return photos
+          .filter((p) => p.url)
+          .map((p) => ({
+            id: `${album.id}:${p.id}`,
+            url: p.url,
+            caption: p.caption,
+            albumId: album.id,
+            albumSlug: album.slug,
+            albumTitle: album.title,
+          }));
+      }),
+    );
+
+    // Round-robin across albums so one large album does not dominate the strip.
+    const queues = perAlbum.map((list) => [...list]);
+    const slides: LandingGallerySlide[] = [];
+    while (slides.length < slideLimit && queues.some((q) => q.length > 0)) {
+      for (const q of queues) {
+        const next = q.shift();
+        if (!next) continue;
+        slides.push(next);
+        if (slides.length >= slideLimit) break;
+      }
+    }
+    return slides;
+  },
+  { tags: [CACHE_TAGS.gallery], revalidate: CACHE_TTL.catalog },
+);
 
 /** Landing carousel: photos from recent published albums, each tagged with album title/slug. */
 export async function listLandingGallerySlides(opts?: {
   albumLimit?: number;
   photosPerAlbum?: number;
   slideLimit?: number;
-}): Promise<
-  Array<{
-    id: string;
-    url: string;
-    caption: string | null;
-    albumId: string;
-    albumSlug: string;
-    albumTitle: string;
-  }>
-> {
-  const albumLimit = opts?.albumLimit ?? 6;
-  const photosPerAlbum = opts?.photosPerAlbum ?? 15;
-  const slideLimit = opts?.slideLimit ?? 18;
-  const { items: albums } = await listAlbums({ limit: albumLimit });
-  if (albums.length === 0) return [];
-
-  const perAlbum = await Promise.all(
-    albums.map(async (album) => {
-      const photos = await listPhotos(album.id, photosPerAlbum);
-      return photos
-        .filter((p) => p.url)
-        .map((p) => ({
-          id: `${album.id}:${p.id}`,
-          url: p.url,
-          caption: p.caption,
-          albumId: album.id,
-          albumSlug: album.slug,
-          albumTitle: album.title,
-        }));
-    }),
+}): Promise<LandingGallerySlide[]> {
+  return listLandingGallerySlidesCached(
+    opts?.albumLimit ?? 6,
+    opts?.photosPerAlbum ?? 15,
+    opts?.slideLimit ?? 18,
   );
-
-  // Round-robin across albums so one large album does not dominate the strip.
-  const queues = perAlbum.map((list) => [...list]);
-  const slides: (typeof queues)[number] = [];
-  while (slides.length < slideLimit && queues.some((q) => q.length > 0)) {
-    for (const q of queues) {
-      const next = q.shift();
-      if (!next) continue;
-      slides.push(next);
-      if (slides.length >= slideLimit) break;
-    }
-  }
-  return slides;
 }
 
 /**

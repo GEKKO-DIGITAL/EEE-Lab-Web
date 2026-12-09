@@ -1,7 +1,5 @@
 import "server-only";
 
-import { unstable_cache } from "next/cache";
-
 import {
   COLLECTIONS,
   publicStatsSchema,
@@ -10,21 +8,10 @@ import {
   type SiteSettings,
 } from "@eee/schemas";
 
+import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 
-export const CACHE_TAGS = {
-  stats: "stats",
-  settings: "settings",
-  people: "people",
-  papers: "papers",
-  events: "events",
-  news: "news",
-  research: "research",
-  projects: "projects",
-  achievements: "achievements",
-  gallery: "gallery",
-  zzzThings: "zzzThings",
-} as const;
+export { CACHE_TAGS };
 
 const DEFAULT_STATS: PublicStats = {
   students: 0,
@@ -46,9 +33,9 @@ async function readStats(): Promise<PublicStats> {
 }
 
 /** One document read, cached for 5 min and invalidated on publish. */
-export const getPublicStats = unstable_cache(readStats, ["public-stats"], {
+export const getPublicStats = cachedRead(["public-stats"], readStats, {
   tags: [CACHE_TAGS.stats],
-  revalidate: 300,
+  revalidate: CACHE_TTL.feed,
 });
 
 async function readSettings(): Promise<SiteSettings | null> {
@@ -62,9 +49,9 @@ async function readSettings(): Promise<SiteSettings | null> {
 /** Uncached read for the admin form, so saving never writes back a stale cached copy. */
 export const getSiteSettingsFresh = readSettings;
 
-export const getSiteSettings = unstable_cache(readSettings, ["site-settings"], {
+export const getSiteSettings = cachedRead(["site-settings"], readSettings, {
   tags: [CACHE_TAGS.settings],
-  revalidate: 600,
+  revalidate: CACHE_TTL.catalog,
 });
 
 export async function saveSettings(s: SiteSettings) {

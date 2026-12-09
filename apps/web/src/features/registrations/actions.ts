@@ -267,6 +267,7 @@ export async function approveRegistrationAction(raw: unknown) {
     ]);
     revalidateTag(CACHE_TAGS.people);
     revalidateTag(CACHE_TAGS.stats);
+    revalidateTag(CACHE_TAGS.badges);
     revalidatePath("/portal/admin");
     revalidatePath("/portal/admin/registrations");
     revalidatePath("/portal/admin/accounts");
@@ -308,6 +309,7 @@ export async function rejectRegistrationAction(raw: unknown) {
       diff: { reason: reason ?? null },
       ...(await requestMeta()),
     });
+    revalidateTag(CACHE_TAGS.badges);
     revalidatePath("/portal/admin");
     revalidatePath("/portal/admin/registrations");
   });
