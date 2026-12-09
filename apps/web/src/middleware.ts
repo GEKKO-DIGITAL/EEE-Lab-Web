@@ -136,7 +136,8 @@ function buildCsp(nonce: string) {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    "upgrade-insecure-requests",
+    // Dev serves http://localhost; upgrading refresh redirects to https://localhost breaks framing.
+    ...(IS_DEV ? [] : ["upgrade-insecure-requests"]),
   ];
   return directives.join("; ");
 }

@@ -37,6 +37,7 @@ export const PUBLIC_NAV: NavItem[] = [
   },
   { label: "Research", href: "/research" },
   { label: "Publications", href: "/papers" },
+  { label: "Achievements", href: "/achievements" },
   { label: "News", href: "/news" },
   { label: "Contact", href: "/contact" },
 ];
@@ -49,6 +50,7 @@ export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
       { label: "Research areas", href: "/research" },
       { label: "Supervisors", href: "/people/teachers" },
       { label: "Publications", href: "/papers" },
+      { label: "Achievements", href: "/achievements" },
     ],
   },
   {
@@ -78,7 +80,12 @@ export type PortalNavItem = {
   roles?: Role[];
   /** Exact-match highlighting (for index routes). */
   exact?: boolean;
-  badgeKey?: "pendingRegistrations" | "pendingGraduations" | "unreadMessages" | "reviewQueue";
+  badgeKey?:
+    | "pendingRegistrations"
+    | "pendingGraduations"
+    | "pendingSupervisorRequests"
+    | "unreadMessages"
+    | "reviewQueue";
 };
 
 export type PortalNavGroup = { heading: string; items: PortalNavItem[]; minRole?: Role };
@@ -194,7 +201,13 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         permission: "registrations:review",
         badgeKey: "pendingGraduations",
       },
-      { label: "People", href: "/portal/admin/people", icon: "contact", permission: "people:edit" },
+      {
+        label: "People",
+        href: "/portal/admin/people",
+        icon: "contact",
+        permission: "people:edit",
+        badgeKey: "pendingSupervisorRequests",
+      },
       {
         label: "Papers",
         href: "/portal/admin/papers",

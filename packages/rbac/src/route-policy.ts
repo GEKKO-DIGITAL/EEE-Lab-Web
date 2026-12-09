@@ -63,9 +63,7 @@ export const DISABLED_ROUTE_PREFIXES: readonly string[] = [
 
 export const DISABLED_PUBLIC_PREFIXES: readonly string[] = [
   "/projects",
-  "/achievements",
   "/api/projects",
-  "/api/achievements",
   "/api/opportunities",
   // Admin CMS pages stay live (`/portal/admin/gallery`, events, …); do not disable their
   // `/api/admin/*` list routes or the dashboard tables cannot load.

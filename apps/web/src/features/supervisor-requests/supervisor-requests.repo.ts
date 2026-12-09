@@ -24,6 +24,11 @@ export async function listPendingSupervisorRequestPersonIds(): Promise<Set<strin
   return new Set(rows.map((r) => r.personId));
 }
 
+/** Cheap aggregate for the People sidebar indicator. */
+export async function countPendingSupervisorRequests(): Promise<number> {
+  return (await listPendingSupervisorRequestPersonIds()).size;
+}
+
 export async function saveSupervisorRequest(req: SupervisorRequest): Promise<void> {
   const { requests } = await col();
   await requests.set(req.personId, req);

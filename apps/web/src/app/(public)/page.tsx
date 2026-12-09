@@ -26,6 +26,8 @@ import {
 } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
+import { AchievementItem } from "@/components/cards/achievement-item";
+import { listFeaturedAchievements } from "@/features/achievements/achievements.repo";
 import { listFeaturedEvents } from "@/features/events/events.repo";
 import { listLandingGallerySlides } from "@/features/gallery/gallery.repo";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
@@ -56,6 +58,9 @@ export default function HomePage() {
         </Suspense>
         <Suspense fallback={<CardGridSkeleton count={3} />}>
           <HighlightsSection />
+        </Suspense>
+        <Suspense fallback={<RowListSkeleton count={3} />}>
+          <AchievementsSection />
         </Suspense>
         <Suspense
           fallback={
@@ -237,6 +242,27 @@ async function HighlightsSection() {
               </span>
             </Link>
           </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Achievements an admin marked "feature on landing page". Hidden when none or the section is off. */
+async function AchievementsSection() {
+  if (isPublicRouteDisabled("/achievements")) return null;
+  const items = await listFeaturedAchievements(3);
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-8">
+      <SectionHeader
+        eyebrow="Recognition"
+        title="Recent achievements"
+        action={<MoreLink href="/achievements">All achievements</MoreLink>}
+      />
+      <ul className="divide-y rounded-xl border px-4 sm:px-5">
+        {items.map((item) => (
+          <AchievementItem key={item.id} item={item} />
         ))}
       </ul>
     </section>

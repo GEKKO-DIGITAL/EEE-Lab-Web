@@ -118,7 +118,7 @@ export function PersonPicker({
           })}
         </ul>
       ) : null}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover modal open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -127,6 +127,7 @@ export function PersonPicker({
             aria-expanded={open}
             disabled={disabled || full}
             className="text-muted-foreground w-full justify-between font-normal"
+            data-no-row
           >
             {full
               ? `Maximum ${max} selected`

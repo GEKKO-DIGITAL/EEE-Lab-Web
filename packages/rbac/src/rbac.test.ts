@@ -154,16 +154,17 @@ describe("first-release feature switches", () => {
 });
 
 describe("switched-off public sections", () => {
-  it("answers disabled for projects and achievements for everyone", () => {
+  it("answers disabled for projects for everyone", () => {
     for (const role of [null, "student", "admin", "masteradmin"] as const) {
       expect(decideRoute("/projects/x", role)).toBe("disabled");
-      expect(decideRoute("/achievements", role)).toBe("disabled");
       expect(decideRoute("/api/projects", role)).toBe("disabled");
     }
   });
 
-  it("leaves events and gallery public", () => {
+  it("leaves achievements, events and gallery public", () => {
     for (const role of [null, "student", "admin", "masteradmin"] as const) {
+      expect(decideRoute("/achievements", role)).toBe("public");
+      expect(decideRoute("/api/achievements", role)).toBe("public");
       expect(decideRoute("/events", role)).toBe("public");
       expect(decideRoute("/events/some-event", role)).toBe("public");
       expect(decideRoute("/gallery", role)).toBe("public");
@@ -179,6 +180,7 @@ describe("switched-off public sections", () => {
       "/people/students",
       "/research",
       "/papers",
+      "/achievements",
       "/news",
       "/contact",
       "/events",

@@ -15,14 +15,15 @@ export class FetchError extends Error {
 /** Browser fetch for our JSON API. Rejects with a user-facing FetchError. */
 export async function apiGet<T>(
   path: string,
-  params?: Record<string, string | number | null | undefined>,
+  params?: Record<string, string | number | boolean | null | undefined>,
 ): Promise<T> {
   const url = new URL(
     path,
     typeof window === "undefined" ? "http://localhost" : window.location.origin,
   );
   for (const [k, v] of Object.entries(params ?? {})) {
-    if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+    if (v !== undefined && v !== null && v !== "" && v !== false)
+      url.searchParams.set(k, String(v));
   }
   const res = await fetch(url.toString(), { headers: { accept: "application/json" } });
   const body = (await res.json().catch(() => null)) as ActionResult<T> | null;
@@ -37,7 +38,7 @@ export async function apiGet<T>(
   return body.data;
 }
 
-export type ListParams = Record<string, string | number | null | undefined>;
+export type ListParams = Record<string, string | number | boolean | null | undefined>;
 
 export function fetchPage<T>(path: string, params: ListParams, cursor: string | null) {
   return apiGet<Page<T>>(path, { ...params, cursor });
