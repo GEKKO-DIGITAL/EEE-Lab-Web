@@ -76,8 +76,15 @@ test.describe("public site", () => {
     await expect(page.getByRole("link", { name: /orcid/i })).toBeVisible();
   });
 
+  test("events and gallery are public", async ({ page }) => {
+    for (const url of ["/events", "/gallery"]) {
+      const res = await page.goto(url);
+      expect(res?.status(), url).toBe(200);
+    }
+  });
+
   test("sections the lab does not use yet return 404", async ({ page }) => {
-    for (const url of ["/events", "/gallery", "/projects", "/achievements"]) {
+    for (const url of ["/projects", "/achievements"]) {
       const res = await page.goto(url);
       expect(res?.status(), url).toBe(404);
     }
@@ -107,11 +114,15 @@ test.describe("auth + RBAC", () => {
     await expect(page.getByRole("heading", { name: /don't have access/i })).toBeVisible();
   });
 
-  test("admin sees the admin overview and switched-off sections stay closed", async ({ page }) => {
+  test("admin sees the admin overview and member events/gallery stay closed", async ({ page }) => {
     await demoSignIn(page, "admin");
     await page.goto("/portal/admin");
     await expect(page.getByRole("heading", { name: "Admin overview" })).toBeVisible();
-    for (const path of ["/portal/admin/events", "/portal/admin/gallery", "/portal/events"]) {
+    for (const path of ["/portal/admin/events", "/portal/admin/gallery"]) {
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(200);
+    }
+    for (const path of ["/portal/events", "/portal/gallery"]) {
       const res = await page.goto(path);
       expect(res?.status(), path).toBe(403);
     }
