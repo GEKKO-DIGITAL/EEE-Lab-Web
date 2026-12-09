@@ -126,15 +126,23 @@ export function PersonForm({
       designation: person?.designation ?? "",
       currentPosition: person?.currentPosition ?? "",
       currentOrganization: person?.currentOrganization ?? "",
-      interests: person?.interests.join(", ") ?? "",
+      // Older docs may omit array fields — never call `.join` on undefined during SSR.
+      interests: (person?.interests ?? []).join(", "),
       headline: person?.headline ?? "",
       bio: person?.bio ?? "",
       message: person?.message ?? "",
       publicEmail: person?.publicEmail ?? "",
       visibility: person?.visibility ?? "public",
       rank: person?.rank ?? 100,
-      leadershipGroup: person?.leadershipGroup ?? "none",
-      labRole: person?.labRole ?? "none",
+      leadershipGroup:
+        person?.leadershipGroup &&
+        (leadershipGroup.options as readonly string[]).includes(person.leadershipGroup)
+          ? person.leadershipGroup
+          : "none",
+      labRole:
+        person?.labRole && (labRole.options as readonly string[]).includes(person.labRole)
+          ? person.labRole
+          : "none",
       staffId: person?.staffId ?? "",
       links: Object.fromEntries(
         LINK_KEYS.map((k) => [k, person?.links?.[k] ?? ""]),

@@ -10,6 +10,7 @@ import { AchievementItem } from "@/components/cards/achievement-item";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ProjectCard } from "@/components/cards/project-card";
 import { personRole, personSubtitle } from "@/components/cards/person-card";
+import { EmailLink } from "@/components/shared/email-link";
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Container, SectionHeader } from "@/components/shared/page-header";
@@ -115,7 +116,7 @@ export default async function PersonPage({ params }: Props) {
               </Row>
             ) : null}
             {person.designation ? <Row label="Designation">{person.designation}</Row> : null}
-            {person.labRole ? (
+            {person.labRole && LAB_ROLE_LABEL[person.labRole] ? (
               <Row label="Lab position">{LAB_ROLE_LABEL[person.labRole]}</Row>
             ) : null}
             {person.staffId ? (
@@ -150,16 +151,12 @@ export default async function PersonPage({ params }: Props) {
             {person.country ? <Row label="Country">{person.country}</Row> : null}
             {person.publicEmail ? (
               <Row label="Institutional email">
-                <a href={`mailto:${person.publicEmail}`} className="text-primary hover:underline">
-                  {person.publicEmail}
-                </a>
+                <EmailLink address={person.publicEmail} className="text-primary hover:underline" />
               </Row>
             ) : null}
             {(person.contactEmails ?? []).map((e) => (
               <Row key={e} label="Email">
-                <a href={`mailto:${e}`} className="text-primary hover:underline">
-                  {e}
-                </a>
+                <EmailLink address={e} className="text-primary hover:underline" />
               </Row>
             ))}
             {(person.contactPhones ?? []).map((p) => (
