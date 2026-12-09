@@ -5,7 +5,7 @@ import Link from "next/link";
 import { parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
 import { Link2, Plus } from "lucide-react";
 
-import { personType, type PersonType } from "@eee/schemas";
+import { LAB_ROLE_LABEL, personType, type PersonType } from "@eee/schemas";
 
 import { AdminTable } from "@/components/admin/admin-table";
 import type { ColumnDef } from "@/components/admin/data-table";
@@ -75,6 +75,17 @@ export function PeopleAdminTable() {
           </span>
         ),
         meta: { className: "hidden sm:table-cell" },
+      },
+      {
+        id: "position",
+        header: "Position",
+        accessorFn: (r) => r.labRole,
+        cell: ({ row }) => (
+          <span className="text-muted-foreground line-clamp-2 max-w-[12rem] text-xs sm:max-w-[14rem]">
+            {row.original.labRole ? LAB_ROLE_LABEL[row.original.labRole] : "—"}
+          </span>
+        ),
+        meta: { className: "hidden md:table-cell" },
       },
       {
         id: "visibility",

@@ -7,6 +7,7 @@ import {
   linksSchema,
   longText,
   mediumText,
+  optionalStudentIdInput,
   shortText,
   slug,
   storagePath,
@@ -42,6 +43,7 @@ export const labRole = z.enum([
   "computational-research-coordinator",
   "training-coordinator",
   "research-group-leader",
+  "supervisor",
   // D. Research Personnel
   "faculty-research-member",
   "senior-research-associate",
@@ -61,6 +63,7 @@ export const LAB_ROLE_LABEL: Record<LabRole, string> = {
   "computational-research-coordinator": "Computational Research Coordinator",
   "training-coordinator": "Training and Student Development Coordinator",
   "research-group-leader": "Research Group Leader",
+  supervisor: "Supervisor",
   "faculty-research-member": "Faculty Research Member",
   "senior-research-associate": "Senior Research Associate",
   "research-associate": "Research Associate",
@@ -79,6 +82,7 @@ export const LAB_ROLE_PLURAL: Record<LabRole, string> = {
   "computational-research-coordinator": "Computational Research Coordinator",
   "training-coordinator": "Training and Student Development Coordinator",
   "research-group-leader": "Research Group Leaders",
+  supervisor: "Supervisors",
   "faculty-research-member": "Faculty Research Members",
   "senior-research-associate": "Senior Research Associates",
   "research-associate": "Research Associates",
@@ -88,6 +92,27 @@ export const LAB_ROLE_PLURAL: Record<LabRole, string> = {
   "student-researcher": "Student Researchers",
 };
 
+const COORDINATION_ROLES = [
+  "chief-research-coordinator",
+  "research-coordinator",
+  "publication-coordinator",
+  "international-collaboration-coordinator",
+  "computational-research-coordinator",
+  "training-coordinator",
+  "research-group-leader",
+  "supervisor",
+] as const satisfies readonly LabRole[];
+
+const PERSONNEL_ROLES = [
+  "faculty-research-member",
+  "senior-research-associate",
+  "research-associate",
+  "junior-research-associate",
+  "research-assistant",
+  "student-group-leader",
+  "student-researcher",
+] as const satisfies readonly LabRole[];
+
 export const LAB_ROLE_TIERS: ReadonlyArray<{
   key: "coordination" | "personnel";
   title: string;
@@ -96,9 +121,9 @@ export const LAB_ROLE_TIERS: ReadonlyArray<{
   {
     key: "coordination",
     title: "Research Management and Coordination",
-    roles: labRole.options.slice(0, 7),
+    roles: COORDINATION_ROLES,
   },
-  { key: "personnel", title: "Research Personnel", roles: labRole.options.slice(7) },
+  { key: "personnel", title: "Research Personnel", roles: PERSONNEL_ROLES },
 ];
 
 export const teacherDesignations = [
@@ -145,6 +170,10 @@ export const personSchema = baseDoc.extend({
   links: linksSchema.default({}),
   /** Institutional email shown publicly for teachers only. */
   publicEmail: email.nullable().default(null),
+  /** Extra public emails (personal / Gmail), shown beside institutional email. */
+  contactEmails: z.array(email).max(3).default([]),
+  /** Public phone numbers, up to three. */
+  contactPhones: z.array(z.string().trim().max(32)).max(3).default([]),
   paperCount: z.number().int().min(0).default(0),
   projectCount: z.number().int().min(0).default(0),
   visibility: personVisibility.default("public"),
@@ -196,6 +225,21 @@ export const optionalPhoneSchema = z
     return digits >= 7 && digits <= 15;
   }, "Enter a valid phone number (7–15 digits, e.g. +880 1712-345678)");
 
+/** Non-empty phone entry for public contact lists. */
+export const phoneEntrySchema = z
+  .string()
+  .trim()
+  .min(7, "Enter a valid phone number")
+  .max(32, "Phone number is too long")
+  .refine((v) => {
+    if (!/^\+?[\d\s()-]+$/.test(v)) return false;
+    const digits = v.replace(/\D/g, "").length;
+    return digits >= 7 && digits <= 15;
+  }, "Enter a valid phone number (7–15 digits, e.g. +880 1712-345678)");
+
+const contactEmailsInput = z.array(email).max(3).default([]);
+const contactPhonesInput = z.array(phoneEntrySchema).max(3).default([]);
+
 /** Fields editable by the person themself. */
 export const personSelfUpdateInput = z.object({
   headline: mediumText.optional(),
@@ -204,8 +248,12 @@ export const personSelfUpdateInput = z.object({
   links: linksSchema.optional(),
   currentPosition: z.string().trim().max(160).optional(),
   currentOrganization: z.string().trim().max(160).optional(),
+  /** @deprecated Prefer contactPhones; kept for one release of form compat. */
   phone: optionalPhoneSchema.optional(),
+  /** @deprecated Prefer contactEmails; kept for one release of form compat. */
   personalEmail: email.optional().or(z.literal("")),
+  contactEmails: contactEmailsInput.optional(),
+  contactPhones: contactPhonesInput.optional(),
   /** Undefined keeps the current photo; null removes it; string commits a new upload. */
   photoMediaId: mediaIdSchema.nullable().optional(),
 });
@@ -216,7 +264,7 @@ export const personAdminInput = z.object({
   type: personType,
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
-  studentId: z.string().trim().max(40).optional().or(z.literal("")),
+  studentId: optionalStudentIdInput.default(""),
   batch: z.string().trim().max(20).optional().or(z.literal("")),
   session: z.string().trim().max(20).optional().or(z.literal("")),
   graduationYear: yearSchema.optional().nullable(),
@@ -229,6 +277,8 @@ export const personAdminInput = z.object({
   bio: longText.optional().or(z.literal("")),
   message: z.string().trim().max(1500).optional().or(z.literal("")),
   publicEmail: email.optional().or(z.literal("")),
+  contactEmails: contactEmailsInput,
+  contactPhones: contactPhonesInput,
   visibility: personVisibility.default("public"),
   rank: z.coerce.number().int().min(0).max(999).default(100),
   leadershipGroup: leadershipGroup.nullable().default(null),
@@ -262,6 +312,8 @@ export const personPublicSchema = personSchema.pick({
   message: true,
   links: true,
   publicEmail: true,
+  contactEmails: true,
+  contactPhones: true,
   paperCount: true,
   projectCount: true,
   rank: true,

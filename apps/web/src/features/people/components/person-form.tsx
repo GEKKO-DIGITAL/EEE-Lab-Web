@@ -14,8 +14,10 @@ import {
   LEADERSHIP_GROUP_LABEL,
   labRole,
   leadershipGroup,
+  optionalStudentIdInput,
   personType,
   personVisibility,
+  STUDENT_ID_PLACEHOLDER,
   teacherDesignations,
   type Person,
   type PersonType,
@@ -48,6 +50,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { savePersonAction } from "@/features/people/admin-actions";
+import { ContactListFields } from "@/features/people/components/contact-list-fields";
 import { PERSON_TYPE_LABEL } from "@/features/people/labels";
 import { applyFieldErrors } from "@/lib/forms";
 
@@ -63,7 +66,7 @@ const schema = z.object({
   type: personType,
   firstName: z.string().trim().min(1, "Required").max(80),
   lastName: z.string().trim().min(1, "Required").max(80),
-  studentId: z.string().trim().max(40),
+  studentId: optionalStudentIdInput,
   batch: z.string().trim().max(20),
   session: z.string().trim().max(20),
   graduationYear: z
@@ -108,6 +111,8 @@ export function PersonForm({
     mediaId: undefined,
     previewUrl: photoPreviewUrl,
   });
+  const [contactEmails, setContactEmails] = useState<string[]>(person?.contactEmails ?? []);
+  const [contactPhones, setContactPhones] = useState<string[]>(person?.contactPhones ?? []);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -159,6 +164,14 @@ export function PersonForm({
             .map((s) => s.trim())
             .filter(Boolean)
             .slice(0, 20),
+          contactEmails: contactEmails
+            .map((e) => e.trim())
+            .filter(Boolean)
+            .slice(0, 3),
+          contactPhones: contactPhones
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .slice(0, 3),
           photoMediaId: photo.mediaId,
         },
       });
@@ -253,7 +266,13 @@ export function PersonForm({
                   <FormItem className="min-w-0">
                     <FormLabel>Student ID</FormLabel>
                     <FormControl>
-                      <Input className="num w-full" placeholder="2019-1-80-001" {...field} />
+                      <Input
+                        className="num w-full"
+                        placeholder={STUDENT_ID_PLACEHOLDER}
+                        maxLength={7}
+                        autoCapitalize="characters"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -455,6 +474,7 @@ export function PersonForm({
               />
             </div>
           ) : null}
+
           {type === "alumni" ? (
             <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
               <FormField
@@ -485,6 +505,19 @@ export function PersonForm({
               />
             </div>
           ) : null}
+        </FormSection>
+
+        <FormSection
+          title="Public contact"
+          description="Shown on the public profile. Institutional email stays above for faculty."
+        >
+          <ContactListFields
+            emails={contactEmails}
+            phones={contactPhones}
+            onEmailsChange={setContactEmails}
+            onPhonesChange={setContactPhones}
+            disabled={pending}
+          />
         </FormSection>
 
         <FormSection title="Profile">

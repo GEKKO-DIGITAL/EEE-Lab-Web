@@ -86,7 +86,7 @@ describe("auth sign-up Student ID & Batch validation", () => {
     resetMemoryDb();
   });
 
-  it("blocks new email/Google sign-up when Student ID and Batch mismatch (C220122 + 23, C221022 + 2020)", async () => {
+  it("blocks new email/Google sign-up when Student ID is not E + 6 digits", async () => {
     verifyIdTokenMock.mockResolvedValue({
       uid: "new-google-uid",
       email: "new.student@example.com",
@@ -100,7 +100,7 @@ describe("auth sign-up Student ID & Batch validation", () => {
         displayName: "New Student",
         requestedRole: "student",
         requestedStudentId: "C220122",
-        requestedBatch: "23",
+        requestedBatch: "2022",
       }),
     ).rejects.toBeInstanceOf(ZodError);
 
@@ -119,8 +119,8 @@ describe("auth sign-up Student ID & Batch validation", () => {
       signInWithIdToken("fake-valid-id-token-000000", {
         displayName: "Email Student",
         requestedRole: "student",
-        requestedStudentId: "C221022",
-        requestedBatch: "2020",
+        requestedStudentId: "2019-1-80-001",
+        requestedBatch: "2019",
       }),
     ).rejects.toBeInstanceOf(ZodError);
 
@@ -128,7 +128,7 @@ describe("auth sign-up Student ID & Batch validation", () => {
     expect(sessionMocks.issueSessionCookie).not.toHaveBeenCalled();
   });
 
-  it("blocks existing account submitting mismatched sign-up payload via Google", async () => {
+  it("blocks existing account submitting a malformed Student ID via Google", async () => {
     await upsertUser(mkPendingUser({ uid: "existing-google-uid" }));
     verifyIdTokenMock.mockResolvedValue({
       uid: "existing-google-uid",
@@ -142,15 +142,15 @@ describe("auth sign-up Student ID & Batch validation", () => {
       signInWithIdToken("fake-valid-id-token-000000", {
         displayName: "Google Student",
         requestedRole: "student",
-        requestedStudentId: "C221022",
-        requestedBatch: "2020",
+        requestedStudentId: "ET221042",
+        requestedBatch: "2022",
       }),
     ).rejects.toBeInstanceOf(ZodError);
 
     expect(sessionMocks.issueSessionCookie).not.toHaveBeenCalled();
   });
 
-  it("allows sign-up when Student ID and Batch match (C210022 + 2021)", async () => {
+  it("allows sign-up with E + 6 digit Student ID and derives graduation from Batch", async () => {
     verifyIdTokenMock.mockResolvedValue({
       uid: "valid-student-uid",
       email: "valid@example.com",
@@ -162,18 +162,18 @@ describe("auth sign-up Student ID & Batch validation", () => {
     const result = await signInWithIdToken("fake-valid-id-token-000000", {
       displayName: "Valid Student",
       requestedRole: "student",
-      requestedStudentId: "C210022",
+      requestedStudentId: "e210022",
       requestedBatch: "2021",
     });
 
     expect(result.redirectTo).toBe("/portal/pending");
-    expect(result.user.requestedStudentId).toBe("C210022");
+    expect(result.user.requestedStudentId).toBe("E210022");
     expect(result.user.requestedBatch).toBe("2021");
     expect(result.user.requestedGraduationYear).toBe(2025);
     expect(sessionMocks.issueSessionCookie).toHaveBeenCalledTimes(1);
   });
 
-  it("completeSignUpAction rejects mismatched Student ID + Batch with field error and accepts matching", async () => {
+  it("completeSignUpAction rejects malformed Student ID and accepts E + 6 digits", async () => {
     const pending = mkPendingUser({ uid: "pending-complete-uid" });
     await upsertUser(pending);
     sessionMocks.currentUser = pending;
@@ -182,11 +182,11 @@ describe("auth sign-up Student ID & Batch validation", () => {
       displayName: "Google Student",
       requestedRole: "student",
       requestedStudentId: "C220122",
-      requestedBatch: "23",
+      requestedBatch: "2022",
     });
     expect(bad.ok).toBe(false);
     if (!bad.ok) {
-      expect(bad.error.fieldErrors?.requestedBatch).toContain("2022");
+      expect(bad.error.fieldErrors?.requestedStudentId).toBeTruthy();
     }
     expect((await getUserByUid("pending-complete-uid"))?.requestedStudentId).toBeNull();
     expect(sessionMocks.issueSessionCookie).not.toHaveBeenCalled();
@@ -194,12 +194,12 @@ describe("auth sign-up Student ID & Batch validation", () => {
     const good = await completeSignUpAction({
       displayName: "Google Student",
       requestedRole: "student",
-      requestedStudentId: "c210022",
+      requestedStudentId: "e210022",
       requestedBatch: "2021",
     });
     expect(good.ok).toBe(true);
     const saved = await getUserByUid("pending-complete-uid");
-    expect(saved?.requestedStudentId).toBe("c210022");
+    expect(saved?.requestedStudentId).toBe("E210022");
     expect(saved?.requestedBatch).toBe("2021");
     expect(saved?.requestedGraduationYear).toBe(2025);
   });

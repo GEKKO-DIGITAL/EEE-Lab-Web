@@ -76,8 +76,8 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     lastNameLower: "student",
     fullNameLower: "existing student",
     sortName: "student existing",
-    studentId: "ET221099",
-    studentIdNorm: "et221099",
+    studentId: "E221099",
+    studentIdNorm: "E221099",
     batch: "2022",
     session: "2022-23",
     graduationYear: null,
@@ -93,6 +93,8 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     photoPath: null,
     links: {},
     publicEmail: null,
+    contactEmails: [],
+    contactPhones: [],
     paperCount: 0,
     projectCount: 0,
     visibility: "public",
@@ -130,7 +132,7 @@ describe("signUpInput & approveRegistrationAction graduationYear flow", () => {
     const parsed = signUpInput.safeParse({
       displayName: "Tanvir Ahmed",
       requestedRole: "student",
-      requestedStudentId: "C221022",
+      requestedStudentId: "E221022",
       requestedBatch: "2022",
       requestedGraduationYear: 2099,
     });
@@ -148,7 +150,7 @@ describe("signUpInput & approveRegistrationAction graduationYear flow", () => {
       role: "pending",
       status: "pending",
       requestedRole: "student",
-      requestedStudentId: "ET211042",
+      requestedStudentId: "E211042",
       requestedBatch: "2021",
       requestedGraduationYear: 2025,
       approvedAt: null,
@@ -194,7 +196,7 @@ describe("signUpInput & approveRegistrationAction graduationYear flow", () => {
     expect(createdAlumni?.graduationYear).toBe(2025);
   });
 
-  it("derives graduationYear on the backend from IIUC Student ID when not explicitly stored", async () => {
+  it("derives graduationYear on the backend from Batch when not explicitly stored", async () => {
     const applicant = mkUser({
       uid: "pending-id-derived",
       email: "derived.student@example.com",
@@ -202,8 +204,8 @@ describe("signUpInput & approveRegistrationAction graduationYear flow", () => {
       role: "pending",
       status: "pending",
       requestedRole: "student",
-      requestedStudentId: "C241322",
-      requestedBatch: "58th",
+      requestedStudentId: "E241322",
+      requestedBatch: "2024",
       requestedGraduationYear: null,
       approvedAt: null,
     });
@@ -219,6 +221,7 @@ describe("signUpInput & approveRegistrationAction graduationYear flow", () => {
 
     const person = await getPersonById(res.data.personId);
     expect(person?.type).toBe("student");
+    expect(person?.studentId).toBe("E241322");
     expect(person?.graduationYear).toBe(2028);
   });
 
@@ -230,7 +233,7 @@ describe("signUpInput & approveRegistrationAction graduationYear flow", () => {
       role: "pending",
       status: "pending",
       requestedRole: "student",
-      requestedStudentId: "ET231045",
+      requestedStudentId: "E231045",
       requestedBatch: "2023",
       requestedGraduationYear: 2027,
       approvedAt: null,
@@ -262,7 +265,7 @@ describe("signUpInput & approveRegistrationAction graduationYear flow", () => {
       role: "pending",
       status: "pending",
       requestedRole: "student",
-      requestedStudentId: "C221088",
+      requestedStudentId: "E221088",
       requestedBatch: "2022",
       requestedGraduationYear: 2026,
       approvedAt: null,
@@ -293,7 +296,7 @@ describe("signUpInput & approveRegistrationAction graduationYear flow", () => {
       role: "pending",
       status: "pending",
       requestedRole: "student",
-      requestedStudentId: "ET221099",
+      requestedStudentId: "E221099",
       requestedBatch: "2022",
       requestedGraduationYear: 2026,
       approvedAt: null,

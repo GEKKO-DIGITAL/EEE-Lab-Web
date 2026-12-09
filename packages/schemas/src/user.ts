@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { docId, email, isoDate, yearSchema } from "./common";
+import { docId, email, isoDate, optionalStudentIdInput, yearSchema } from "./common";
 import { validateStudentIdAndBatch } from "./graduation";
 
 export const roleSchema = z.enum([
@@ -66,7 +66,7 @@ export const signUpFields = z.object({
   displayName: z.string().trim().min(2).max(120),
   requestedRole: z.enum(["student", "alumni"]),
   /** Optional: lab members are matched by their registered email instead. */
-  requestedStudentId: z.string().trim().max(40).optional(),
+  requestedStudentId: optionalStudentIdInput.optional().default(""),
   requestedBatch: z.string().trim().max(20).optional(),
   note: z.string().trim().max(600).optional(),
 });

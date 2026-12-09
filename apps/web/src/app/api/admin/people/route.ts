@@ -24,6 +24,7 @@ export type PersonAdminRow = Pick<
   | "studentId"
   | "batch"
   | "designation"
+  | "labRole"
   | "visibility"
   | "paperCount"
   | "projectCount"
@@ -64,6 +65,7 @@ export const GET = createAdminListHandler("people:edit", query, async (p) => {
       studentId: x.studentId,
       batch: x.batch,
       designation: x.designation,
+      labRole: x.labRole ?? null,
       visibility: x.visibility,
       paperCount: x.paperCount,
       projectCount: x.projectCount,

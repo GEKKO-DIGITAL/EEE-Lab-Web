@@ -41,11 +41,28 @@ export async function updateMyProfileAction(input: unknown) {
     const links = Object.fromEntries(
       Object.entries(data.links ?? {}).filter(([, v]) => v && v.trim()),
     ) as Person["links"];
+    const contactEmails = (
+      data.contactEmails ??
+      (data.personalEmail?.trim() ? [data.personalEmail.trim()] : (person.contactEmails ?? []))
+    )
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 3);
+    const contactPhones = (
+      data.contactPhones ??
+      (data.phone?.trim() ? [data.phone.trim()] : (person.contactPhones ?? []))
+    )
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .slice(0, 3);
+
     const patch: Partial<Person> = {
       headline: clean(data.headline),
       bio: clean(data.bio),
       interests: (data.interests ?? []).map((i) => i.trim()).filter(Boolean),
       links,
+      contactEmails,
+      contactPhones,
     };
     if (person.type === "alumni") {
       patch.currentPosition = clean(data.currentPosition);
@@ -74,8 +91,9 @@ export async function updateMyProfileAction(input: unknown) {
           { ...patch, photoPath: coverPath },
           {
             ...existing,
-            phone: clean(data.phone),
-            personalEmail: clean(data.personalEmail),
+            // Keep private first entries in sync for office-only tools that still read them.
+            phone: contactPhones[0] ?? null,
+            personalEmail: contactEmails[0] ?? null,
           },
         ),
     );

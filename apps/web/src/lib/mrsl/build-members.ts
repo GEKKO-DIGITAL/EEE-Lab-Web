@@ -121,6 +121,8 @@ const EMPTY = {
   photoPath: null,
   links: {},
   publicEmail: null,
+  contactEmails: [] as string[],
+  contactPhones: [] as string[],
   paperCount: 0,
   projectCount: 0,
   visibility: "public" as const,

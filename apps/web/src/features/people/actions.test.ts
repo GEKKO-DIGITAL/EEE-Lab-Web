@@ -88,8 +88,8 @@ function mkAlumniPerson(overrides: Partial<Person> = {}): Person {
     lastNameLower: "rahman",
     fullNameLower: "nadia rahman",
     sortName: "rahman nadia",
-    studentId: "C181022",
-    studentIdNorm: "C181022",
+    studentId: "E181022",
+    studentIdNorm: "e181022",
     batch: "2018",
     session: null,
     graduationYear: 2022,
@@ -105,6 +105,8 @@ function mkAlumniPerson(overrides: Partial<Person> = {}): Person {
     photoPath: null,
     links: {},
     publicEmail: null,
+    contactEmails: [],
+    contactPhones: [],
     paperCount: 0,
     projectCount: 0,
     visibility: "public",
@@ -176,9 +178,37 @@ describe("updateMyProfileAction", () => {
     expect(saved?.currentPosition).toBe("Senior Engineer");
     expect(saved?.currentOrganization).toBe("DESCO");
     expect(saved?.links.github).toBe("https://github.com/nadia-eee");
+    expect(saved?.contactEmails).toEqual(["nadia.personal@example.com"]);
+    expect(saved?.contactPhones).toEqual(["+8801712345678"]);
     const contact = await getPrivateContact("person-alumni-1");
     expect(contact?.phone).toBe("+8801712345678");
     expect(contact?.personalEmail).toBe("nadia.personal@example.com");
+  });
+
+  it("saves up to 3 public contact emails and phones on the person", async () => {
+    await savePerson(mkAlumniPerson());
+    sessionState.user = mkAlumniUser();
+
+    const res = await updateMyProfileAction({
+      contactEmails: ["nadia@gmail.com", "nadia.work@example.com", "nadia.lab@eee.green.edu.bd"],
+      contactPhones: ["+8801712345678", "+8801811223344"],
+    });
+    expect(res.ok).toBe(true);
+    const saved = await getPersonById("person-alumni-1");
+    expect(saved?.contactEmails).toEqual([
+      "nadia@gmail.com",
+      "nadia.work@example.com",
+      "nadia.lab@eee.green.edu.bd",
+    ]);
+    expect(saved?.contactPhones).toEqual(["+8801712345678", "+8801811223344"]);
+    const contact = await getPrivateContact("person-alumni-1");
+    expect(contact?.personalEmail).toBe("nadia@gmail.com");
+    expect(contact?.phone).toBe("+8801712345678");
+
+    const tooMany = await updateMyProfileAction({
+      contactEmails: ["a@x.com", "b@x.com", "c@x.com", "d@x.com"],
+    });
+    expect(tooMany.ok).toBe(false);
   });
 
   it("rejects invalid phone and email with fieldErrors without writing to DB", async () => {

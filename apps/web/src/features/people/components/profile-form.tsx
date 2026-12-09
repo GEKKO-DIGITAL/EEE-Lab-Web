@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { optionalPhoneSchema, type PersonPrivateContact, type PersonPublic } from "@eee/schemas";
+import { type PersonPrivateContact, type PersonPublic } from "@eee/schemas";
 
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { updateMyProfileAction } from "@/features/people/actions";
+import { ContactListFields } from "@/features/people/components/contact-list-fields";
 import { applyFieldErrors } from "@/lib/forms";
 
 const optionalUrl = z
@@ -48,10 +49,24 @@ const schema = z.object({
   researchgate: optionalUrl,
   scopus: optionalUrl,
   webofscience: optionalUrl,
-  phone: optionalPhoneSchema,
-  personalEmail: z.string().trim().email("Enter a valid email").max(254).or(z.literal("")),
 });
 type Values = z.infer<typeof schema>;
+
+function seedContacts(person: PersonPublic, contact: PersonPrivateContact | null) {
+  const emails =
+    person.contactEmails?.length > 0
+      ? [...person.contactEmails]
+      : contact?.personalEmail
+        ? [contact.personalEmail]
+        : [];
+  const phones =
+    person.contactPhones?.length > 0
+      ? [...person.contactPhones]
+      : contact?.phone
+        ? [contact.phone]
+        : [];
+  return { emails, phones };
+}
 
 export function ProfileForm({
   person,
@@ -63,6 +78,9 @@ export function ProfileForm({
   const router = useRouter();
   const [pending, start] = useTransition();
   const isAlumni = person.type === "alumni";
+  const seeded = seedContacts(person, contact);
+  const [contactEmails, setContactEmails] = useState<string[]>(seeded.emails);
+  const [contactPhones, setContactPhones] = useState<string[]>(seeded.phones);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -79,13 +97,19 @@ export function ProfileForm({
       scopus: person.links.scopus ?? "",
       webofscience: person.links.webofscience ?? "",
       orcid: person.links.orcid ?? "",
-      phone: contact?.phone ?? "",
-      personalEmail: contact?.personalEmail ?? "",
     },
   });
 
   function onSubmit(v: Values) {
     start(async () => {
+      const emails = contactEmails
+        .map((e) => e.trim())
+        .filter(Boolean)
+        .slice(0, 3);
+      const phones = contactPhones
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .slice(0, 3);
       const res = await updateMyProfileAction({
         headline: v.headline,
         bio: v.bio,
@@ -106,12 +130,14 @@ export function ProfileForm({
           scopus: v.scopus || undefined,
           webofscience: v.webofscience || undefined,
         },
-        phone: v.phone,
-        personalEmail: v.personalEmail,
+        contactEmails: emails,
+        contactPhones: phones,
       });
       if (res.ok) {
         toast.success("Profile saved", { description: "Your public page has been updated." });
         form.reset(v);
+        setContactEmails(emails);
+        setContactPhones(phones);
         router.refresh();
       } else {
         applyFieldErrors(form, res.error.fieldErrors);
@@ -242,37 +268,16 @@ export function ProfileForm({
         </Fieldset>
 
         <Fieldset
-          title="Private contact"
-          description="Only the department office can see these. Never shown publicly."
+          title="Public contact"
+          description="Shown on your public profile, beside any institutional email the lab has listed."
         >
-          <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
-            <FormField
-              control={form.control}
-              name="phone"
-              render={({ field }) => (
-                <FormItem className="min-w-0">
-                  <FormLabel>Phone</FormLabel>
-                  <FormControl>
-                    <Input className="w-full" type="tel" autoComplete="tel" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="personalEmail"
-              render={({ field }) => (
-                <FormItem className="min-w-0">
-                  <FormLabel>Personal email</FormLabel>
-                  <FormControl>
-                    <Input className="w-full" type="email" autoComplete="email" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
+          <ContactListFields
+            emails={contactEmails}
+            phones={contactPhones}
+            onEmailsChange={setContactEmails}
+            onPhonesChange={setContactPhones}
+            disabled={pending}
+          />
         </Fieldset>
 
         <div className="bg-background/90 sticky bottom-0 -mx-1 flex flex-col gap-2 border-t px-1 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-end sm:gap-3">

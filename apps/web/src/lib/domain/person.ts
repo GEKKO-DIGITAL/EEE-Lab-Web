@@ -78,6 +78,14 @@ export function buildPersonDoc(
         ) as Person["links"])
       : (ctx.existing?.links ?? {}),
     publicEmail: blank(input.publicEmail),
+    contactEmails: (input.contactEmails ?? [])
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 3),
+    contactPhones: (input.contactPhones ?? [])
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .slice(0, 3),
     paperCount: ctx.existing?.paperCount ?? 0,
     projectCount: ctx.existing?.projectCount ?? 0,
     visibility: input.visibility,

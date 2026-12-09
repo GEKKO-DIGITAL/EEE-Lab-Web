@@ -103,6 +103,8 @@ function mkPerson(id: string, slug: string, fullName: string): Person {
     photoPath: null,
     links: {},
     publicEmail: null,
+    contactEmails: [],
+    contactPhones: [],
     paperCount: 0,
     projectCount: 0,
     visibility: "public",

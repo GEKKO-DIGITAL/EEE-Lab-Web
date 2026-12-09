@@ -20,6 +20,31 @@ export const longText = z.string().trim().max(20_000);
 export const url = z.string().url().max(500);
 export const email = z.string().trim().toLowerCase().email().max(254);
 
+/** Placeholder / example for student and alumni IDs in forms. */
+export const STUDENT_ID_PLACEHOLDER = "E112233";
+
+/** Plain-language validation copy for student/alumni ID fields. */
+export const STUDENT_ID_FORMAT_MESSAGE = "Enter an ID like E112233 (E followed by 6 digits)";
+
+/** Canonical student/alumni ID: leading E + exactly 6 digits (7 characters). */
+export const STUDENT_ID_PATTERN = /^E\d{6}$/;
+
+export function isStudentIdFormat(value: string): boolean {
+  return STUDENT_ID_PATTERN.test(value.trim().toUpperCase());
+}
+
+/**
+ * Optional student/alumni ID input: empty, or `E` + 6 digits (normalized to uppercase).
+ * Stored documents may still hold older formats; this validates new form/API writes.
+ */
+export const optionalStudentIdInput = z
+  .string()
+  .trim()
+  .transform((v) => (v ? v.toUpperCase() : ""))
+  .refine((v) => v === "" || STUDENT_ID_PATTERN.test(v), {
+    message: STUDENT_ID_FORMAT_MESSAGE,
+  });
+
 /** Storage object path (never a public URL); URLs are signed on the server. */
 export const storagePath = z.string().min(1).max(500);
 
