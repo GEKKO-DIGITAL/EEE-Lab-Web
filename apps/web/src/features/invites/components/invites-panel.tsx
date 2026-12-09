@@ -48,6 +48,8 @@ import { formatDate, formatRelative } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
 import type { InviteRow } from "@/app/api/admin/invites/route";
 
+// Invites UI is route-disabled with teacher/superadmin product roles; keep the full
+// dormant role list so the panel still typechecks when re-enabled.
 const INVITE_ROLES = ["teacher", "admin", "superadmin"] as const;
 const schema = z.object({
   email: z.string().trim().email("Enter a valid email"),
@@ -275,7 +277,7 @@ function InviteDialog({ viewerRole, onClose }: { viewerRole: Role; onClose: () =
                 )}
               />
               <div className="flex flex-col gap-2">
-                <FormLabel>Faculty profile (optional)</FormLabel>
+                <FormLabel>Supervisor profile (optional)</FormLabel>
                 <PersonPicker
                   type="teacher"
                   value={person}

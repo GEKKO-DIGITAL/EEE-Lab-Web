@@ -24,6 +24,8 @@ export default async function NewPersonPage({
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PortalPageHeader
         title="Add person"
+        backHref="/portal/admin/people"
+        backLabel="Back to people"
         description="Create a directory profile. Members can later claim it when they sign up with a matching student ID."
       />
       <PersonForm

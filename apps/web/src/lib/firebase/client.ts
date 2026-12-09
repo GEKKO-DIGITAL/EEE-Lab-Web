@@ -6,8 +6,9 @@ import { connectAuthEmulator, getAuth, GoogleAuthProvider, type Auth } from "fir
 import { env } from "@/env";
 
 /**
- * Browser Firebase SDK, used for *authentication only*. Firestore and Storage
- * are never touched from the browser; the server does that with the Admin SDK.
+ * Browser Firebase SDK, used for *authentication only*. Firestore is never
+ * touched from the browser (Admin SDK on the server). Images/proofs use
+ * Supabase Storage on the server only — never a browser Supabase client.
  */
 let app: FirebaseApp | undefined;
 let auth: Auth | undefined;

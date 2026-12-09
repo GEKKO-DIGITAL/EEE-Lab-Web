@@ -37,7 +37,7 @@ function mkUser(overrides: Partial<User> = {}): User {
     personId: null,
     providers: ["password"],
     requestedRole: "student",
-    requestedStudentId: "C221022",
+    requestedStudentId: "E221022",
     requestedBatch: "2022",
     requestedGraduationYear: 2026,
     note: null,

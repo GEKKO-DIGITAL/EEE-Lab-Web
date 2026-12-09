@@ -1,14 +1,16 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
+import { z } from "zod";
 
 import { personToSearchDoc } from "@eee/search";
-import { personSelfUpdateInput, type Person } from "@eee/schemas";
+import { mediaIdSchema, personSelfUpdateInput, type Person } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import {
   getPersonById,
   getPrivateContact,
+  updatePerson,
   updatePersonWithPrivateContact,
 } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
@@ -19,6 +21,13 @@ import { safeAction } from "@/lib/errors/action-result";
 import { withCoverUpdate } from "@/lib/media/commit";
 
 const clean = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
+
+const photoOnlyInput = z
+  .object({
+    /** String commits a new upload; null removes the current photo. */
+    photoMediaId: mediaIdSchema.nullable(),
+  })
+  .strict();
 
 export async function updateMyProfileAction(input: unknown) {
   return safeAction("profile.update", async () => {
@@ -32,11 +41,28 @@ export async function updateMyProfileAction(input: unknown) {
     const links = Object.fromEntries(
       Object.entries(data.links ?? {}).filter(([, v]) => v && v.trim()),
     ) as Person["links"];
+    const contactEmails = (
+      data.contactEmails ??
+      (data.personalEmail?.trim() ? [data.personalEmail.trim()] : (person.contactEmails ?? []))
+    )
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 3);
+    const contactPhones = (
+      data.contactPhones ??
+      (data.phone?.trim() ? [data.phone.trim()] : (person.contactPhones ?? []))
+    )
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .slice(0, 3);
+
     const patch: Partial<Person> = {
       headline: clean(data.headline),
       bio: clean(data.bio),
       interests: (data.interests ?? []).map((i) => i.trim()).filter(Boolean),
       links,
+      contactEmails,
+      contactPhones,
     };
     if (person.type === "alumni") {
       patch.currentPosition = clean(data.currentPosition);
@@ -48,7 +74,11 @@ export async function updateMyProfileAction(input: unknown) {
       address: null,
       emergencyContact: null,
     };
-    const { coverPath: nextPhotoPath, result: now } = await withCoverUpdate(
+    const {
+      coverPath: nextPhotoPath,
+      change: photoChange,
+      result: now,
+    } = await withCoverUpdate(
       {
         kind: "person-photo",
         mediaId: data.photoMediaId,
@@ -61,8 +91,9 @@ export async function updateMyProfileAction(input: unknown) {
           { ...patch, photoPath: coverPath },
           {
             ...existing,
-            phone: clean(data.phone),
-            personalEmail: clean(data.personalEmail),
+            // Keep private first entries in sync for office-only tools that still read them.
+            phone: contactPhones[0] ?? null,
+            personalEmail: contactEmails[0] ?? null,
           },
         ),
     );
@@ -82,6 +113,7 @@ export async function updateMyProfileAction(input: unknown) {
       targetType: "person",
       targetId: person.id,
       targetLabel: person.fullName,
+      ...(photoChange !== "unchanged" ? { diff: { photo: photoChange } } : {}),
       ...(await requestMeta()),
     });
     revalidateTag(CACHE_TAGS.people);
@@ -89,5 +121,54 @@ export async function updateMyProfileAction(input: unknown) {
     revalidatePath("/portal/profile");
     revalidatePath("/portal");
     return { slug: person.slug };
+  });
+}
+
+/** Replace or remove only the directory profile photo (used by the My Profile avatar pencil). */
+export async function updateMyProfilePhotoAction(input: unknown) {
+  return safeAction("profile.updatePhoto", async () => {
+    const user = await requirePermission("profile:edit-own");
+    if (!user.personId)
+      throw new AppError("conflict", "Your account isn't linked to a directory profile yet");
+    const person = await getPersonById(user.personId);
+    if (!person || person.userUid !== user.uid) throw new AppError("forbidden");
+    const data = photoOnlyInput.parse(input);
+
+    const { coverPath: nextPhotoPath, change: photoChange } = await withCoverUpdate(
+      {
+        kind: "person-photo",
+        mediaId: data.photoMediaId,
+        previousPath: person.photoPath,
+        actor: user,
+      },
+      async ({ coverPath }) => {
+        await updatePerson(person.id, { photoPath: coverPath });
+      },
+    );
+
+    try {
+      const now = new Date().toISOString();
+      await upsertSearchDoc(
+        personToSearchDoc({ ...person, photoPath: nextPhotoPath, updatedAt: now }, now),
+        `person_${person.id}`,
+      );
+    } catch (err) {
+      console.error("[profile.updatePhoto] failed to refresh search doc", err);
+    }
+
+    await writeAudit({
+      actor: user,
+      action: "profile.update",
+      targetType: "person",
+      targetId: person.id,
+      targetLabel: person.fullName,
+      diff: { photo: photoChange },
+      ...(await requestMeta()),
+    });
+    revalidateTag(CACHE_TAGS.people);
+    revalidatePath(`/people/${person.slug}`);
+    revalidatePath("/portal/profile");
+    revalidatePath("/portal");
+    return { slug: person.slug, photoPath: nextPhotoPath };
   });
 }

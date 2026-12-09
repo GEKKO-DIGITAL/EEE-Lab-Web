@@ -68,6 +68,9 @@ export const notificationEventType = z.enum([
   "research.head_assigned",
   "account.approved",
   "account.role_changed",
+  "supervisor.allocated",
+  "supervisor.request_rejected",
+  "supervisor.cleared",
 ]);
 export type NotificationEventType = z.infer<typeof notificationEventType>;
 

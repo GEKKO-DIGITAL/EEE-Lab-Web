@@ -1,5 +1,5 @@
 import { buildPersonTokens, normalize, normalizeId } from "@eee/search";
-import type { Person, PersonAdminInput } from "@eee/schemas";
+import { normalizeStudentId, type Person, type PersonAdminInput } from "@eee/schemas";
 
 import { newId, slugWithSuffix } from "@/lib/ids";
 
@@ -40,7 +40,7 @@ export function buildPersonDoc(
   },
 ): Person {
   const id = ctx.id ?? ctx.existing?.id ?? newId();
-  const studentId = blank(input.studentId);
+  const studentId = blank(input.studentId ? normalizeStudentId(input.studentId) : input.studentId);
   const derived = derivePersonFields({
     firstName: input.firstName,
     lastName: input.lastName,
@@ -78,6 +78,14 @@ export function buildPersonDoc(
         ) as Person["links"])
       : (ctx.existing?.links ?? {}),
     publicEmail: blank(input.publicEmail),
+    contactEmails: (input.contactEmails ?? [])
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 3),
+    contactPhones: (input.contactPhones ?? [])
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .slice(0, 3),
     paperCount: ctx.existing?.paperCount ?? 0,
     projectCount: ctx.existing?.projectCount ?? 0,
     visibility: input.visibility,
@@ -87,6 +95,7 @@ export function buildPersonDoc(
     labRole: input.labRole ?? null,
     staffId: blank(input.staffId),
     supervisorKey: ctx.existing?.supervisorKey ?? null,
+    supervisorPersonId: ctx.existing?.supervisorPersonId ?? null,
     thesisTeam: ctx.existing?.thesisTeam ?? null,
     country: ctx.existing?.country ?? null,
     claimEmails: ctx.existing?.claimEmails ?? [],

@@ -14,8 +14,10 @@ import {
   LEADERSHIP_GROUP_LABEL,
   labRole,
   leadershipGroup,
+  optionalStudentIdInput,
   personType,
   personVisibility,
+  STUDENT_ID_PLACEHOLDER,
   teacherDesignations,
   type Person,
   type PersonType,
@@ -24,6 +26,7 @@ import {
 
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { FormSection } from "@/components/shared/form-section";
+import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -47,6 +50,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { savePersonAction } from "@/features/people/admin-actions";
+import { ContactListFields } from "@/features/people/components/contact-list-fields";
+import { PERSON_TYPE_LABEL } from "@/features/people/labels";
 import { applyFieldErrors } from "@/lib/forms";
 
 const optionalUrl = z
@@ -61,7 +66,7 @@ const schema = z.object({
   type: personType,
   firstName: z.string().trim().min(1, "Required").max(80),
   lastName: z.string().trim().min(1, "Required").max(80),
-  studentId: z.string().trim().max(40),
+  studentId: optionalStudentIdInput,
   batch: z.string().trim().max(20),
   session: z.string().trim().max(20),
   graduationYear: z
@@ -85,27 +90,29 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-const TYPE_LABEL: Record<PersonType, string> = {
-  student: "Student",
-  alumni: "Alumni",
-  teacher: "Teacher",
-  staff: "Staff",
-};
-
 export function PersonForm({
   person,
   areas,
   defaultType = "student",
   backHref,
+  photoPreviewUrl = null,
 }: {
   person: Person | null;
   areas: ResearchAreaPublic[];
   defaultType?: PersonType;
   backHref: string;
+  /** Resolved browser URL for the current photo (storage paths stay server-only). */
+  photoPreviewUrl?: string | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [areaIds, setAreaIds] = useState<string[]>(person?.researchAreaIds ?? []);
+  const [photo, setPhoto] = useState<CoverMediaValue>({
+    mediaId: undefined,
+    previewUrl: photoPreviewUrl,
+  });
+  const [contactEmails, setContactEmails] = useState<string[]>(person?.contactEmails ?? []);
+  const [contactPhones, setContactPhones] = useState<string[]>(person?.contactPhones ?? []);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -157,10 +164,20 @@ export function PersonForm({
             .map((s) => s.trim())
             .filter(Boolean)
             .slice(0, 20),
+          contactEmails: contactEmails
+            .map((e) => e.trim())
+            .filter(Boolean)
+            .slice(0, 3),
+          contactPhones: contactPhones
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .slice(0, 3),
+          photoMediaId: photo.mediaId,
         },
       });
       if (res.ok) {
         toast.success(person ? "Profile updated" : "Profile created");
+        setPhoto({ mediaId: undefined, previewUrl: photo.previewUrl });
         router.push(person ? backHref : `/portal/admin/people/${res.data.id}`);
         router.refresh();
       } else {
@@ -173,24 +190,38 @@ export function PersonForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
+        <FormSection title="Profile photo">
+          <ImageUploadField
+            kind="person-photo"
+            value={photo}
+            onChange={setPhoto}
+            label="Photo"
+            emptyTitle="Upload a profile photo"
+            description="JPG, PNG or WebP under 1 MB preferred. Larger photos are compressed automatically to 1 MB. Square crops work best. Replacing a photo removes the previous file."
+            alt={person ? `${person.fullName} profile photo` : "Profile photo"}
+            aspectClassName="aspect-square max-w-[12rem]"
+            disabled={pending}
+          />
+        </FormSection>
+
         <FormSection title="Identity">
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             <FormField
               control={form.control}
               name="type"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="min-w-0">
                   <FormLabel>Type</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {personType.options.map((t) => (
                         <SelectItem key={t} value={t}>
-                          {TYPE_LABEL[t]}
+                          {PERSON_TYPE_LABEL[t]}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -203,10 +234,10 @@ export function PersonForm({
               control={form.control}
               name="firstName"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="min-w-0">
                   <FormLabel>First name</FormLabel>
                   <FormControl>
-                    <Input autoComplete="off" {...field} />
+                    <Input className="w-full" autoComplete="off" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -216,10 +247,10 @@ export function PersonForm({
               control={form.control}
               name="lastName"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="min-w-0 sm:col-span-2 lg:col-span-1">
                   <FormLabel>Last name</FormLabel>
                   <FormControl>
-                    <Input autoComplete="off" {...field} />
+                    <Input className="w-full" autoComplete="off" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -227,15 +258,21 @@ export function PersonForm({
             />
           </div>
           {academic ? (
-            <div className="grid gap-5 sm:grid-cols-4">
+            <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
               <FormField
                 control={form.control}
                 name="studentId"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Student ID</FormLabel>
                     <FormControl>
-                      <Input className="num" placeholder="2019-1-80-001" {...field} />
+                      <Input
+                        className="num w-full"
+                        placeholder={STUDENT_ID_PLACEHOLDER}
+                        maxLength={7}
+                        autoCapitalize="characters"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -245,10 +282,10 @@ export function PersonForm({
                 control={form.control}
                 name="batch"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Batch</FormLabel>
                     <FormControl>
-                      <Input className="num" placeholder="2019" {...field} />
+                      <Input className="num w-full" placeholder="2019" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -258,10 +295,10 @@ export function PersonForm({
                 control={form.control}
                 name="session"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Session</FormLabel>
                     <FormControl>
-                      <Input className="num" placeholder="2019-20" {...field} />
+                      <Input className="num w-full" placeholder="2019-20" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -271,11 +308,11 @@ export function PersonForm({
                 control={form.control}
                 name="graduationYear"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Graduation year</FormLabel>
                     <FormControl>
                       <Input
-                        className="num"
+                        className="num w-full"
                         inputMode="numeric"
                         placeholder={type === "alumni" ? "2023" : "Expected"}
                         {...field}
@@ -287,16 +324,16 @@ export function PersonForm({
               />
             </div>
           ) : null}
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
             <FormField
               control={form.control}
               name="labRole"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="min-w-0">
                   <FormLabel>MRSL position</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                     </FormControl>
@@ -314,7 +351,7 @@ export function PersonForm({
                       ))}
                     </SelectContent>
                   </Select>
-                  <FormDescription>
+                  <FormDescription className="text-xs">
                     Coordination or research personnel role, listed on /leadership.
                   </FormDescription>
                   <FormMessage />
@@ -326,12 +363,14 @@ export function PersonForm({
                 control={form.control}
                 name="staffId"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Staff ID</FormLabel>
+                  <FormItem className="min-w-0">
+                    <FormLabel>ID</FormLabel>
                     <FormControl>
-                      <Input className="num" placeholder="2487" {...field} />
+                      <Input className="num w-full" placeholder="2487" {...field} />
                     </FormControl>
-                    <FormDescription>University employee ID, shown on /leadership.</FormDescription>
+                    <FormDescription className="text-xs">
+                      University employee ID, shown on /leadership.
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -339,16 +378,16 @@ export function PersonForm({
             ) : null}
           </div>
           {faculty ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
               <FormField
                 control={form.control}
                 name="leadershipGroup"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Leadership page</FormLabel>
                     <Select value={field.value} onValueChange={field.onChange}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                       </FormControl>
@@ -361,7 +400,7 @@ export function PersonForm({
                         ))}
                       </SelectContent>
                     </Select>
-                    <FormDescription>Shown on /leadership.</FormDescription>
+                    <FormDescription className="text-xs">Shown on /leadership.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -370,12 +409,12 @@ export function PersonForm({
                 control={form.control}
                 name="designation"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Designation</FormLabel>
                     {type === "teacher" ? (
                       <Select value={field.value} onValueChange={field.onChange}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="w-full">
                             <SelectValue placeholder="Select" />
                           </SelectTrigger>
                         </FormControl>
@@ -389,9 +428,14 @@ export function PersonForm({
                       </Select>
                     ) : (
                       <FormControl>
-                        <Input placeholder="Lab Technician" {...field} />
+                        <Input className="w-full" placeholder="Lab Technician" {...field} />
                       </FormControl>
                     )}
+                    <FormDescription className="text-xs">
+                      {type === "teacher"
+                        ? "Academic title shown on public pages."
+                        : "Role or title shown on public pages."}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -400,12 +444,14 @@ export function PersonForm({
                 control={form.control}
                 name="publicEmail"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Institutional email</FormLabel>
                     <FormControl>
-                      <Input type="email" {...field} />
+                      <Input className="w-full" type="email" {...field} />
                     </FormControl>
-                    <FormDescription>Shown on the public profile.</FormDescription>
+                    <FormDescription className="text-xs">
+                      Shown on the public profile.
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -414,28 +460,31 @@ export function PersonForm({
                 control={form.control}
                 name="rank"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Display order</FormLabel>
                     <FormControl>
-                      <Input type="number" className="num" min={0} max={999} {...field} />
+                      <Input type="number" className="num w-full" min={0} max={999} {...field} />
                     </FormControl>
-                    <FormDescription>Lower numbers appear first.</FormDescription>
+                    <FormDescription className="text-xs">
+                      Lower numbers appear first.
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
           ) : null}
+
           {type === "alumni" ? (
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
               <FormField
                 control={form.control}
                 name="currentPosition"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Current position</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input className="w-full" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -445,10 +494,10 @@ export function PersonForm({
                 control={form.control}
                 name="currentOrganization"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Organisation</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input className="w-full" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -458,15 +507,32 @@ export function PersonForm({
           ) : null}
         </FormSection>
 
+        <FormSection
+          title="Public contact"
+          description="Shown on the public profile. Institutional email stays above for faculty."
+        >
+          <ContactListFields
+            emails={contactEmails}
+            phones={contactPhones}
+            onEmailsChange={setContactEmails}
+            onPhonesChange={setContactPhones}
+            disabled={pending}
+          />
+        </FormSection>
+
         <FormSection title="Profile">
           <FormField
             control={form.control}
             name="headline"
             render={({ field }) => (
-              <FormItem>
+              <FormItem className="min-w-0">
                 <FormLabel>Headline</FormLabel>
                 <FormControl>
-                  <Input placeholder="Power electronics · renewable integration" {...field} />
+                  <Input
+                    className="w-full"
+                    placeholder="Power electronics · renewable integration"
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -476,10 +542,10 @@ export function PersonForm({
             control={form.control}
             name="bio"
             render={({ field }) => (
-              <FormItem>
+              <FormItem className="min-w-0">
                 <FormLabel>Bio</FormLabel>
                 <FormControl>
-                  <Textarea rows={6} {...field} />
+                  <Textarea className="w-full" rows={6} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -490,10 +556,11 @@ export function PersonForm({
               control={form.control}
               name="message"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="min-w-0">
                   <FormLabel>Message for the home page</FormLabel>
                   <FormControl>
                     <Textarea
+                      className="w-full"
                       rows={4}
                       placeholder="A short message from this leader to visitors (a few sentences)."
                       {...field}
@@ -508,25 +575,26 @@ export function PersonForm({
             control={form.control}
             name="interests"
             render={({ field }) => (
-              <FormItem>
+              <FormItem className="min-w-0">
                 <FormLabel>Interests</FormLabel>
                 <FormControl>
-                  <Input placeholder="microgrids, embedded systems" {...field} />
+                  <Input className="w-full" placeholder="microgrids, embedded systems" {...field} />
                 </FormControl>
-                <FormDescription>Comma-separated, up to 20.</FormDescription>
+                <FormDescription className="text-xs">Comma-separated, up to 20.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
-          <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <FormLabel>Research areas</FormLabel>
             <ul className="grid gap-2 sm:grid-cols-2">
               {areas.map((a) => {
                 const checked = areaIds.includes(a.id);
                 return (
-                  <li key={a.id}>
-                    <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                  <li key={a.id} className="min-w-0">
+                    <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex min-h-10 cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm">
                       <Checkbox
+                        className="mt-0.5"
                         checked={checked}
                         disabled={pending || (!checked && areaIds.length >= 6)}
                         onCheckedChange={(v) =>
@@ -535,7 +603,7 @@ export function PersonForm({
                           )
                         }
                       />
-                      {a.name}
+                      <span className="min-w-0 break-words">{a.name}</span>
                     </label>
                   </li>
                 );
@@ -545,19 +613,25 @@ export function PersonForm({
         </FormSection>
 
         <FormSection title="Links">
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
             {PROFILE_LINKS.map(({ key, label, Icon, placeholder }) => (
               <FormField
                 key={key}
                 control={form.control}
                 name={`links.${key}` as `links.${string}` as never}
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel className="flex items-center gap-2">
                       <Icon /> {label}
                     </FormLabel>
                     <FormControl>
-                      <Input type="url" inputMode="url" placeholder={placeholder} {...field} />
+                      <Input
+                        className="w-full"
+                        type="url"
+                        inputMode="url"
+                        placeholder={placeholder}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -572,11 +646,11 @@ export function PersonForm({
             control={form.control}
             name="visibility"
             render={({ field }) => (
-              <FormItem className="max-w-xs">
+              <FormItem className="min-w-0 sm:max-w-xs">
                 <FormLabel>Who can see this profile</FormLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                   </FormControl>
@@ -592,16 +666,17 @@ export function PersonForm({
           />
         </FormSection>
 
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
           <Button
             type="button"
             variant="ghost"
+            className="w-full sm:w-auto"
             onClick={() => router.push(backHref)}
             disabled={pending}
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={pending} className="press">
+          <Button type="submit" disabled={pending} className="press w-full sm:w-auto">
             {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
             {person ? "Save changes" : "Create profile"}
           </Button>

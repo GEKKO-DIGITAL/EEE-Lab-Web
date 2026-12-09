@@ -3,16 +3,19 @@ import { PAPER_TYPE_LABEL } from "@eee/schemas";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronRight, Globe2, Landmark } from "lucide-react";
 
+import { EVENT_TYPE_LABEL } from "@eee/schemas";
+import { isPublicRouteDisabled } from "@eee/rbac";
+
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
 import { LeaderCard, LeadershipTiers } from "@/components/cards/leader-card";
-import { EventCard } from "@/components/cards/event-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { MoleculeField } from "@/components/eee/molecule-field";
 import { CountUp } from "@/components/shared/count-up";
+import { MediaCarousel } from "@/components/shared/media-carousel";
 import { NewsTicker } from "@/components/shared/news-ticker";
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { Container, SectionHeader } from "@/components/shared/page-header";
@@ -23,14 +26,14 @@ import {
 } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
+import { listFeaturedEvents } from "@/features/events/events.repo";
+import { listLandingGallerySlides } from "@/features/gallery/gallery.repo";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
 import { listFeaturedPapers, listRecentPapers } from "@/features/papers/papers.repo";
-import { isPublicRouteDisabled } from "@eee/rbac";
-
-import { listEvents } from "@/features/events/events.repo";
 import { listAllAlumni, listLabStudents, listLeadership } from "@/features/people/people.repo";
 import { listResearchAreas } from "@/features/research/research.repo";
 import { getSiteSettings } from "@/features/site/site.repo";
+import { formatDate } from "@/lib/format";
 
 export const revalidate = 300;
 
@@ -54,8 +57,15 @@ export default function HomePage() {
         <Suspense fallback={<CardGridSkeleton count={3} />}>
           <HighlightsSection />
         </Suspense>
-        <Suspense fallback={<CardGridSkeleton count={3} />}>
-          <UpcomingSection />
+        <Suspense
+          fallback={
+            <div className="grid gap-10 lg:grid-cols-2 lg:gap-8">
+              <CardGridSkeleton count={2} cols="grid-cols-2" />
+              <CardGridSkeleton count={2} cols="grid-cols-2" />
+            </div>
+          }
+        >
+          <EventsAndGallerySection />
         </Suspense>
         <Suspense fallback={<PeopleGridSkeleton count={4} />}>
           <CommunitySection />
@@ -234,27 +244,67 @@ async function HighlightsSection() {
 }
 
 /**
- * Next public events (seminars, defences, workshops). Hidden when nothing is scheduled, and while
- * the events section is switched off in `@eee/rbac` (its pages would 404).
+ * Events + Gallery side by side on large screens, stacked on small ones.
+ * Each strip shows compact side-by-side cards (one on narrow phones) with auto + manual slide.
  */
-async function UpcomingSection() {
-  if (isPublicRouteDisabled("/events")) return null;
-  const { items } = await listEvents({ scope: "upcoming", limit: 3 });
-  if (items.length === 0) return null;
+async function EventsAndGallerySection() {
+  const showEvents = !isPublicRouteDisabled("/events");
+  const showGallery = !isPublicRouteDisabled("/gallery");
+  const [events, slides] = await Promise.all([
+    showEvents ? listFeaturedEvents(6) : Promise.resolve([]),
+    showGallery ? listLandingGallerySlides({ slideLimit: 18 }) : Promise.resolve([]),
+  ]);
+  if (events.length === 0 && slides.length === 0) return null;
+
+  const both = events.length > 0 && slides.length > 0;
   return (
-    <section className="flex flex-col gap-8">
-      <SectionHeader
-        eyebrow="Upcoming"
-        title="Seminars, defences and events"
-        action={<MoreLink href="/events">All events</MoreLink>}
-      />
-      <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {items.map((e) => (
-          <li key={e.id}>
-            <EventCard event={e} className="h-full" />
-          </li>
-        ))}
-      </ul>
+    <section className={`grid items-stretch gap-8 ${both ? "lg:grid-cols-2 lg:gap-8" : ""}`}>
+      {events.length > 0 ? (
+        <div className="flex min-w-0 flex-col gap-4">
+          <SectionHeader
+            eyebrow="Events"
+            title="Featured events"
+            action={<MoreLink href="/events">All events</MoreLink>}
+          />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <MediaCarousel
+              label="Featured events"
+              items={events.map((e) => ({
+                id: e.id,
+                href: `/events/${e.slug}`,
+                title: e.title,
+                imageUrl: e.coverUrl,
+                meta: `${EVENT_TYPE_LABEL[e.type]} · ${formatDate(e.startAt)}`,
+                summary: e.summary,
+                badge: e.featured ? "Featured" : null,
+              }))}
+            />
+          </div>
+        </div>
+      ) : null}
+      {slides.length > 0 ? (
+        <div className="flex min-w-0 flex-col gap-4">
+          <SectionHeader
+            eyebrow="Gallery"
+            title="Life in the lab"
+            action={<MoreLink href="/gallery">All albums</MoreLink>}
+          />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <MediaCarousel
+              label="Gallery photos"
+              variant="photo"
+              items={slides.map((s) => ({
+                id: s.id,
+                href: `/gallery/${s.albumSlug}`,
+                title: s.albumTitle,
+                imageUrl: s.url,
+                meta: "Album",
+                summary: s.caption,
+              }))}
+            />
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

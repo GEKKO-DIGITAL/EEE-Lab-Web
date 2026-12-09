@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Mail } from "lucide-react";
 
 import { isMember, isPublicRouteDisabled, isStaff } from "@eee/rbac";
+import { LAB_ROLE_LABEL } from "@eee/schemas";
 
 import { AchievementItem } from "@/components/cards/achievement-item";
 import { PaperRow } from "@/components/cards/paper-row";
@@ -113,36 +114,81 @@ export default async function PersonPage({ params }: Props) {
                 <span className="num">{person.studentId}</span>
               </Row>
             ) : null}
+            {person.designation ? <Row label="Designation">{person.designation}</Row> : null}
+            {person.labRole ? (
+              <Row label="Lab position">{LAB_ROLE_LABEL[person.labRole]}</Row>
+            ) : null}
+            {person.staffId ? (
+              <Row label="Staff ID">
+                <span className="num">{person.staffId}</span>
+              </Row>
+            ) : null}
             {person.batch ? (
               <Row label="Batch">
                 <span className="num">{person.batch}</span>
               </Row>
             ) : null}
+            {person.session ? (
+              <Row label="Session">
+                <span className="num">{person.session}</span>
+              </Row>
+            ) : null}
             {person.graduationYear ? (
-              <Row label="Graduated">
+              <Row label={person.type === "alumni" ? "Graduated" : "Expected graduation"}>
                 <span className="num">{person.graduationYear}</span>
               </Row>
             ) : null}
+            {person.thesisTeam ? (
+              <Row label="Thesis team">
+                <span className="num">{person.thesisTeam}</span>
+              </Row>
+            ) : null}
+            {person.currentPosition ? <Row label="Position">{person.currentPosition}</Row> : null}
+            {person.currentOrganization ? (
+              <Row label="Organisation">{person.currentOrganization}</Row>
+            ) : null}
+            {person.country ? <Row label="Country">{person.country}</Row> : null}
             {person.publicEmail ? (
-              <Row label="Email">
+              <Row label="Institutional email">
                 <a href={`mailto:${person.publicEmail}`} className="text-primary hover:underline">
                   {person.publicEmail}
                 </a>
               </Row>
             ) : null}
+            {(person.contactEmails ?? []).map((e) => (
+              <Row key={e} label="Email">
+                <a href={`mailto:${e}`} className="text-primary hover:underline">
+                  {e}
+                </a>
+              </Row>
+            ))}
+            {(person.contactPhones ?? []).map((p) => (
+              <Row key={p} label="Phone">
+                <a href={`tel:${p.replace(/\s+/g, "")}`} className="text-primary hover:underline">
+                  {p}
+                </a>
+              </Row>
+            ))}
             {person.paperCount > 0 ? (
               <Row label="Publications">
                 <span className="num">{person.paperCount}</span>
               </Row>
             ) : null}
+            {person.projectCount > 0 ? (
+              <Row label="Projects">
+                <span className="num">{person.projectCount}</span>
+              </Row>
+            ) : null}
           </dl>
-          <div className="flex flex-wrap gap-2">
-            {person.researchAreaNames.map((n, i) => (
-              <Badge key={n} variant="secondary" asChild>
-                <Link href={`/research?area=${person.researchAreaIds[i] ?? ""}`}>{n}</Link>
-              </Badge>
-            ))}
-          </div>
+          {person.researchAreaNames.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {person.researchAreaNames.map((n, i) => (
+                <Badge key={n} variant="secondary" asChild>
+                  <Link href={`/research?area=${person.researchAreaIds[i] ?? ""}`}>{n}</Link>
+                </Badge>
+              ))}
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {PROFILE_LINKS.map(({ key, label, Icon }) =>
               person.links[key] ? (
@@ -152,6 +198,13 @@ export default async function PersonPage({ params }: Props) {
             {person.publicEmail ? (
               <LinkButton href={`mailto:${person.publicEmail}`} icon={MailIcon} label="Email" />
             ) : null}
+            {(person.contactEmails ?? [])
+              .slice(0, 1)
+              .map((e) =>
+                e !== person.publicEmail ? (
+                  <LinkButton key={e} href={`mailto:${e}`} icon={MailIcon} label="Email" />
+                ) : null,
+              )}
           </div>
         </div>
       </header>
@@ -176,15 +229,21 @@ export default async function PersonPage({ params }: Props) {
             {person.bio.split(/\n{2,}/).map((para, i) => (
               <p key={i}>{para}</p>
             ))}
-            {person.interests.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5 pt-2">
-                {person.interests.map((t) => (
-                  <Badge key={t} variant="outline" className="font-normal">
-                    {t}
-                  </Badge>
-                ))}
-              </div>
-            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {person.interests.length > 0 ? (
+        <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
+          <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
+            Interests
+          </h2>
+          <div className="flex max-w-3xl flex-wrap gap-1.5">
+            {person.interests.map((t) => (
+              <Badge key={t} variant="outline" className="font-normal">
+                {t}
+              </Badge>
+            ))}
           </div>
         </section>
       ) : null}

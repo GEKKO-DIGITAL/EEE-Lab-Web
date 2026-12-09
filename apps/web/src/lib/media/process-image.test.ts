@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 
-import { MEDIA_MAX_BYTES } from "@eee/schemas";
+import { MEDIA_MAX_BYTES, PERSON_PHOTO_MAX_BYTES } from "@eee/schemas";
 
 import { AppError } from "@/lib/errors/app-error";
 
@@ -28,6 +28,23 @@ describe("processImage", () => {
     expect(out.bytes.length).toBeLessThanOrEqual(MEDIA_MAX_BYTES);
     expect(sniffImageType(out.bytes)).toBe("image/webp");
     expect(Math.max(out.width, out.height)).toBeLessThanOrEqual(1920);
+  }, 30_000);
+
+  it("compresses a large portrait down to the 1 MiB person-photo ceiling", async () => {
+    const width = 3000;
+    const height = 3000;
+    const raw = randomBytes(width * height * 3);
+    const largeJpeg = await sharp(raw, { raw: { width, height, channels: 3 } })
+      .jpeg({ quality: 95 })
+      .toBuffer();
+    expect(largeJpeg.length).toBeGreaterThan(PERSON_PHOTO_MAX_BYTES);
+
+    const out = await processImage(new Uint8Array(largeJpeg), {
+      maxEdge: 1024,
+      maxBytes: PERSON_PHOTO_MAX_BYTES,
+    });
+    expect(out.bytes.length).toBeLessThanOrEqual(PERSON_PHOTO_MAX_BYTES);
+    expect(Math.max(out.width, out.height)).toBeLessThanOrEqual(1024);
   }, 30_000);
 
   it("applies EXIF orientation and strips EXIF metadata", async () => {

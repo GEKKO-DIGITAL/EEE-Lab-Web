@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { signUpFields, validateStudentIdAndBatch } from "@eee/schemas";
+import { signUpFields, STUDENT_ID_PLACEHOLDER, validateStudentIdAndBatch } from "@eee/schemas";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -183,7 +183,13 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
                 <FormItem>
                   <FormLabel>Student ID (optional)</FormLabel>
                   <FormControl>
-                    <Input className="num" {...field} />
+                    <Input
+                      className="num"
+                      placeholder={STUDENT_ID_PLACEHOLDER}
+                      maxLength={7}
+                      autoCapitalize="characters"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

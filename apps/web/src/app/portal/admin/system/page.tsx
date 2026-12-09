@@ -13,13 +13,13 @@ import {
   StatsPanel,
 } from "@/features/system/components/system-panel";
 import { EXPORT_KEYS, EXPORTABLE } from "@/features/system/export";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { formatRelative } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Data & export" };
 
 export default async function SystemPage() {
-  const viewer = await requireRole("masteradmin");
+  const viewer = await requirePermission("data:export");
   const [stats, transitionPreview] = await Promise.all([
     getPublicStats(),
     previewAlumniTransition(),
@@ -35,7 +35,7 @@ export default async function SystemPage() {
         stats={[
           { label: "Students", value: stats.students },
           { label: "Alumni", value: stats.alumni },
-          { label: "Faculty", value: stats.teachers },
+          { label: "Supervisors", value: stats.teachers },
           { label: "Papers", value: stats.papers },
           { label: "Events", value: stats.events },
           { label: "Projects", value: stats.projects },

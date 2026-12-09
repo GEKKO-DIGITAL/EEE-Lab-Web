@@ -73,15 +73,15 @@ export function PrivateContactForm({
           title="Private contact"
           description="Visible to staff only. Never shown on the public site."
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
             <FormField
               control={form.control}
               name="phone"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="min-w-0">
                   <FormLabel>Phone</FormLabel>
                   <FormControl>
-                    <Input className="num" {...field} />
+                    <Input className="num w-full" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -91,10 +91,10 @@ export function PrivateContactForm({
               control={form.control}
               name="personalEmail"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="min-w-0">
                   <FormLabel>Personal email</FormLabel>
                   <FormControl>
-                    <Input type="email" {...field} />
+                    <Input className="w-full" type="email" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -104,10 +104,10 @@ export function PrivateContactForm({
               control={form.control}
               name="address"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormItem className="min-w-0 sm:col-span-2">
                   <FormLabel>Address</FormLabel>
                   <FormControl>
-                    <Input {...field} />
+                    <Input className="w-full" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -117,18 +117,24 @@ export function PrivateContactForm({
               control={form.control}
               name="emergencyContact"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormItem className="min-w-0 sm:col-span-2">
                   <FormLabel>Emergency contact</FormLabel>
                   <FormControl>
-                    <Input placeholder="Name · relation · phone" {...field} />
+                    <Input className="w-full" placeholder="Name · relation · phone" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
           </div>
-          <div className="flex justify-end">
-            <Button type="submit" variant="outline" size="sm" disabled={pending}>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="submit"
+              variant="outline"
+              size="sm"
+              className="w-full sm:w-auto"
+              disabled={pending}
+            >
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}{" "}
               Save private contact
             </Button>

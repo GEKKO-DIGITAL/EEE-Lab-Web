@@ -8,7 +8,8 @@ alwaysApply: false
 
 ## The rule
 
-- CRUD happens **only on the server** (Server Components, Server Actions, Route Handlers, scripts, Cloud Functions) through `firebase-admin`.
+- Structured CRUD happens **only on the server** (Server Components, Server Actions, Route Handlers, scripts, Cloud Functions) through `firebase-admin` → Firestore.
+- Binary objects (covers, gallery, registration proofs) go through `lib/storage.ts` → **Supabase Storage** with the server service-role key (ADR 0009). Never import `@supabase/supabase-js` in client components.
 - Never import `firebase/firestore` or `firebase/storage` anywhere. The only client Firebase import allowed is `firebase/auth` (sign-in and ID token), in `lib/firebase/client.ts` and `features/auth/**`.
 - `firebase/firestore.rules` and `storage.rules` stay **deny-all**. CI fails on `allow ... if true`.
 - Client components never receive Firestore data directly: they call a Server Action or a `/api/*` list route that returns `ActionResult` / `{ ok, data: { items, nextCursor } }`.

@@ -19,17 +19,20 @@ export const MEMBER_ROLES = ["student", "alumni", "teacher"] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 /**
- * Roles in use for the first MRSL release: students, alumni and staff. The `teacher` role
- * stays in the type system (so it is easy to bring back) but cannot be assigned or demoed.
+ * Product roles for this release: student, alumni, admin (+ pending for signup).
+ * `teacher`, `superadmin` and `masteradmin` stay in the type system / ladder (existing
+ * data, bootstrap CLI, and dormant features) but cannot be assigned or demoed.
+ * Uncomment them here (and remove matching DISABLED_ROUTE_PREFIXES) to bring them back.
  */
 export const ENABLED_MEMBER_ROLES = ["student", "alumni"] as const;
 export const ENABLED_ROLES: readonly Role[] = [
   "pending",
   "student",
   "alumni",
+  // "teacher",
   "admin",
-  "superadmin",
-  "masteradmin",
+  // "superadmin",
+  // "masteradmin",
 ];
 
 /** Roles with access to the admin area. */
@@ -79,18 +82,19 @@ export function isMember(role: Role | null | undefined): boolean {
 
 /**
  * Which roles may `actor` assign to someone else?
- * - admin: enabled member roles only (`student`, `alumni`)
- * - superadmin: enabled member roles + `admin`
- * - masteradmin: enabled member roles + `admin` + `superadmin` (`masteradmin` itself is bootstrapped via CLI)
+ * - admin: enabled member roles + `admin` (no separate superadmin in this release)
+ * - superadmin / masteradmin: kept for dormant elevated accounts (bootstrap / legacy)
  */
 export function assignableRoles(actor: Role): Role[] {
   switch (actor) {
     case "admin":
-      return [...ENABLED_MEMBER_ROLES];
+      return [...ENABLED_MEMBER_ROLES, "admin"];
     case "superadmin":
+      // Dormant role: same surface as admin for this release.
       return [...ENABLED_MEMBER_ROLES, "admin"];
     case "masteradmin":
-      return [...ENABLED_MEMBER_ROLES, "admin", "superadmin"];
+      // Dormant role: bootstrap / ops only. Do not re-enable `superadmin` in product UI.
+      return [...ENABLED_MEMBER_ROLES, "admin" /*, "superadmin" */];
     default:
       return [];
   }

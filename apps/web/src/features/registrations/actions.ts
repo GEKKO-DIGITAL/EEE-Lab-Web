@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
-import { MEMBER_ROLES } from "@eee/rbac";
+import { ENABLED_MEMBER_ROLES } from "@eee/rbac";
 import { personToSearchDoc } from "@eee/search";
 import {
   COLLECTIONS,
@@ -33,7 +33,8 @@ const uidSchema = z.string().min(1).max(128);
 
 const approveInput = z.object({
   uid: uidSchema,
-  role: z.enum(MEMBER_ROLES),
+  // Product roles only; teacher stays in MEMBER_ROLES types but is not assignable here.
+  role: z.enum(ENABLED_MEMBER_ROLES),
   /** Optional reviewer override for Expected Graduation Year / Graduation Year. */
   graduationYear: yearSchema.nullable().optional(),
   /** Link to an existing directory profile, or create one from the request. */
@@ -59,10 +60,10 @@ function resolveApprovalGraduationYear(
     User,
     "requestedRole" | "requestedGraduationYear" | "requestedStudentId" | "requestedBatch"
   >,
-  role: (typeof MEMBER_ROLES)[number],
+  role: (typeof ENABLED_MEMBER_ROLES)[number],
   override?: number | null,
 ): number | null {
-  if (role === "teacher") return null;
+  // if (role === "teacher") return null;
   if (override !== undefined) return override;
   if (role === user.requestedRole && user.requestedGraduationYear !== null) {
     return user.requestedGraduationYear;
@@ -86,7 +87,7 @@ function assertStudentApprovalYearNotPast(graduationYear: number | null, current
 
 async function personFromRequest(
   user: User,
-  role: (typeof MEMBER_ROLES)[number],
+  role: (typeof ENABLED_MEMBER_ROLES)[number],
   graduationYear: number | null,
   now: string,
   by: string,
@@ -96,10 +97,10 @@ async function personFromRequest(
     type: role,
     firstName,
     lastName,
-    studentId: role === "teacher" ? "" : (user.requestedStudentId ?? ""),
-    batch: role === "teacher" ? "" : (user.requestedBatch ?? ""),
+    studentId: user.requestedStudentId ?? "",
+    batch: user.requestedBatch ?? "",
     graduationYear,
-    publicEmail: role === "teacher" ? user.email : "",
+    publicEmail: "",
     visibility: "public",
   });
   return buildPersonDoc(input, { now, by, researchAreaNames: [] });
@@ -138,7 +139,6 @@ export async function approveRegistrationAction(raw: unknown) {
           "That profile is already linked to another account. Pick a different one or create a new profile.",
         );
       const shouldSetGradYear =
-        input.role !== "teacher" &&
         resolvedGraduationYear !== null &&
         (person.graduationYear === null ||
           (input.graduationYear !== undefined && input.graduationYear !== person.graduationYear));

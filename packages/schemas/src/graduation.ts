@@ -159,10 +159,10 @@ export function getExtensionPauseDeadline(graduationYear: number): Date {
 }
 
 /**
- * Extract the 4-digit admission year from an IIUC Student ID (`C221022` -> 2022,
- * `ET241322` -> 2024) or legacy hyphenated format (`2019-1-60-042` -> 2019).
- * Returns `null` when the string doesn't match a known format or falls outside
- * `[MIN_AUTO_PARSE_ADMISSION_YEAR, currentYear + 1]`.
+ * Extract an admission year from legacy ID formats only.
+ * Canonical IDs (`E` + 6 digits, e.g. `E112233`) do not encode a year — returns `null`.
+ * Older IIUC-style (`C221022`, `ET241322`) and hyphenated (`2019-1-60-042`) IDs still parse
+ * when present in historical data. Out-of-range years return `null`.
  */
 export function parseStudentIdAdmissionYear(
   studentId: string,
@@ -170,6 +170,8 @@ export function parseStudentIdAdmissionYear(
 ): number | null {
   const raw = studentId.trim();
   if (!raw) return null;
+  // Canonical department IDs: E + 6 digits — no embedded admission year.
+  if (/^E\d{6}$/i.test(raw)) return null;
 
   let year: number | null = null;
   const iiuc = /^[A-Za-z]{1,3}(\d{2})\d{3,}$/.exec(raw);

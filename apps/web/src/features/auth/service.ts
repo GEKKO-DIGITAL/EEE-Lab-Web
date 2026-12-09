@@ -3,6 +3,7 @@ import "server-only";
 import { homeFor, isRole } from "@eee/rbac";
 import {
   deriveGraduationYearFromSignUp,
+  normalizeStudentId,
   signUpInput,
   type SignUpInput,
   type User,
@@ -92,7 +93,9 @@ export async function signInWithIdToken(
       personId: null,
       providers: [identity.provider],
       requestedRole: parsed?.requestedRole ?? null,
-      requestedStudentId: parsed?.requestedStudentId || null,
+      requestedStudentId: parsed?.requestedStudentId
+        ? normalizeStudentId(parsed.requestedStudentId) || null
+        : null,
       requestedBatch: parsed?.requestedBatch || null,
       requestedGraduationYear: parsed ? deriveGraduationYearFromSignUp(parsed) : null,
       note: parsed?.note ?? null,
@@ -175,7 +178,9 @@ export async function completeSignUp(uid: string, input: SignUpInput) {
     ...user,
     displayName: input.displayName,
     requestedRole: input.requestedRole,
-    requestedStudentId: input.requestedStudentId || null,
+    requestedStudentId: input.requestedStudentId
+      ? normalizeStudentId(input.requestedStudentId) || null
+      : null,
     requestedBatch: input.requestedBatch || null,
     requestedGraduationYear: deriveGraduationYearFromSignUp(input),
     note: input.note ?? null,

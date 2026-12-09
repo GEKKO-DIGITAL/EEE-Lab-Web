@@ -40,9 +40,10 @@ async function peopleCol() {
   return db.collection<Person>(COLLECTIONS.people);
 }
 
+/** Public `/…` fixture paths and absolute URLs pass through; storage paths resolve for the browser. */
 async function resolvePhotoUrl(id: string, photoPath: string | null): Promise<string | null> {
   if (!photoPath) return null;
-  if (photoPath.startsWith("/") || photoPath.startsWith("https://")) return photoPath;
+  if (photoPath.startsWith("/") || /^https?:\/\//i.test(photoPath)) return photoPath;
   return resolveUrl(photoPath).catch((err) => {
     console.error("[people] failed to resolve photo url", { id, err });
     return null;
@@ -72,6 +73,8 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     message: p.message ?? null,
     links: p.links ?? {},
     publicEmail: p.publicEmail,
+    contactEmails: p.contactEmails ?? [],
+    contactPhones: p.contactPhones ?? [],
     paperCount: p.paperCount,
     projectCount: p.projectCount,
     rank: p.rank,
@@ -80,6 +83,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     staffId: p.staffId ?? null,
     photoPath,
     supervisorKey: p.supervisorKey,
+    supervisorPersonId: p.supervisorPersonId ?? null,
     thesisTeam: p.thesisTeam,
     country: p.country,
   };

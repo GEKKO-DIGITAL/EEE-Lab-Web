@@ -80,14 +80,14 @@ describe("auth guards", () => {
 
     getCurrentUser.mockResolvedValue({ ...base, role: "admin" });
     expect(await code(requirePermission("registrations:review"))).toBe("ok");
-    expect(await code(requirePermission("data:export"))).toBe("forbidden");
-
-    getCurrentUser.mockResolvedValue({ ...base, role: "masteradmin" });
     expect(await code(requirePermission("data:export"))).toBe("ok");
+
+    getCurrentUser.mockResolvedValue({ ...base, role: "student" });
+    expect(await code(requirePermission("data:export"))).toBe("forbidden");
   });
 
   it("assertPermission is a pure check on an already-loaded user", () => {
-    expect(() => assertPermission({ ...base, role: "superadmin" }, "settings:edit")).not.toThrow();
-    expect(() => assertPermission({ ...base, role: "admin" }, "settings:edit")).toThrow(AppError);
+    expect(() => assertPermission({ ...base, role: "admin" }, "settings:edit")).not.toThrow();
+    expect(() => assertPermission({ ...base, role: "student" }, "settings:edit")).toThrow(AppError);
   });
 });

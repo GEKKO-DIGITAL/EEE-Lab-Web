@@ -3,9 +3,9 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
-import { ExternalLink, Link2, Plus } from "lucide-react";
+import { Link2, Plus } from "lucide-react";
 
-import { personType, type PersonType } from "@eee/schemas";
+import { LAB_ROLE_LABEL, personType, type PersonType } from "@eee/schemas";
 
 import { AdminTable } from "@/components/admin/admin-table";
 import type { ColumnDef } from "@/components/admin/data-table";
@@ -13,16 +13,15 @@ import { FilterChips } from "@/components/shared/filter-chips";
 import { SearchInput } from "@/components/shared/search-input";
 import { StatusPill } from "@/components/shared/status-pill";
 import { Button } from "@/components/ui/button";
+import { PERSON_TYPE_LABEL, PERSON_TYPE_LABEL_PLURAL } from "@/features/people/labels";
+import {
+  PeopleSupervisorActions,
+  type PeopleSupervisorActionRow,
+} from "@/features/supervisor-requests/components/people-supervisor-actions";
 import { formatRelative } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
 import type { PersonAdminRow } from "@/app/api/admin/people/route";
 
-const TYPE_LABEL: Record<PersonType, string> = {
-  student: "Students",
-  alumni: "Alumni",
-  teacher: "Faculty",
-  staff: "Staff",
-};
 const VIS_TONE: Record<string, string> = {
   public: "published",
   members: "submitted",
@@ -42,28 +41,51 @@ export function PeopleAdminTable() {
         id: "name",
         header: "Name",
         accessorFn: (r) => r.fullName,
-        cell: ({ row }) => (
-          <div className="min-w-0">
-            <p className="truncate font-medium">{row.original.fullName}</p>
-            <p className="text-muted-foreground truncate text-xs">
-              {row.original.type === "teacher" || row.original.type === "staff"
-                ? (row.original.designation ?? "—")
-                : [
-                    row.original.studentId,
-                    row.original.batch ? `Batch ${row.original.batch}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || "—"}
-            </p>
-          </div>
-        ),
+        cell: ({ row }) => {
+          const typeLabel = PERSON_TYPE_LABEL[row.original.type as PersonType];
+          const sub =
+            row.original.type === "teacher" || row.original.type === "staff"
+              ? (row.original.designation ?? "—")
+              : [row.original.studentId, row.original.batch ? `Batch ${row.original.batch}` : null]
+                  .filter(Boolean)
+                  .join(" · ") || "—";
+          return (
+            <div className="min-w-0 max-w-[16rem] sm:max-w-xs md:max-w-sm">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="truncate font-medium">{row.original.fullName}</p>
+                {row.original.pendingSupervisorRequest ? (
+                  <StatusPill status="pending" label="Pending" className="max-sm:text-[9px]" />
+                ) : null}
+              </div>
+              <p className="text-muted-foreground truncate text-xs">
+                <span className="sm:hidden">{typeLabel} · </span>
+                {sub}
+              </p>
+            </div>
+          );
+        },
       },
       {
         id: "type",
         header: "Type",
         accessorFn: (r) => r.type,
-        cell: ({ row }) => <span className="capitalize">{row.original.type}</span>,
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap text-sm">
+            {PERSON_TYPE_LABEL[row.original.type as PersonType]}
+          </span>
+        ),
         meta: { className: "hidden sm:table-cell" },
+      },
+      {
+        id: "position",
+        header: "Position",
+        accessorFn: (r) => r.labRole,
+        cell: ({ row }) => (
+          <span className="text-muted-foreground line-clamp-2 max-w-[12rem] text-xs sm:max-w-[14rem]">
+            {row.original.labRole ? LAB_ROLE_LABEL[row.original.labRole] : "—"}
+          </span>
+        ),
+        meta: { className: "hidden md:table-cell" },
       },
       {
         id: "visibility",
@@ -75,6 +97,7 @@ export function PeopleAdminTable() {
             label={row.original.visibility}
           />
         ),
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "counts",
@@ -82,7 +105,7 @@ export function PeopleAdminTable() {
         enableSorting: false,
         meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => (
-          <span className="num text-muted-foreground text-xs">
+          <span className="num text-muted-foreground whitespace-nowrap text-xs">
             {row.original.paperCount} papers · {row.original.projectCount} projects
           </span>
         ),
@@ -94,8 +117,8 @@ export function PeopleAdminTable() {
         meta: { className: "hidden md:table-cell" },
         cell: ({ row }) =>
           row.original.linked ? (
-            <span className="text-success inline-flex items-center gap-1 text-xs">
-              <Link2 className="size-3" /> Linked
+            <span className="text-success inline-flex items-center gap-1 whitespace-nowrap text-xs">
+              <Link2 className="size-3 shrink-0" /> Linked
             </span>
           ) : (
             <span className="text-muted-foreground text-xs">—</span>
@@ -106,29 +129,34 @@ export function PeopleAdminTable() {
         header: "Updated",
         accessorFn: (r) => r.updatedAt,
         cell: ({ row }) => (
-          <span className="num text-muted-foreground text-xs">
+          <span className="num text-muted-foreground whitespace-nowrap text-xs">
             {formatRelative(row.original.updatedAt)}
           </span>
         ),
         meta: { className: "hidden lg:table-cell" },
       },
       {
-        id: "open",
-        header: "",
+        id: "actions",
+        header: "Actions",
         enableSorting: false,
-        meta: { align: "right" as const },
-        cell: ({ row }) => (
-          <Button variant="ghost" size="icon-sm" asChild data-no-row>
-            <a
-              href={`/people/${row.original.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="View public profile"
-            >
-              <ExternalLink className="size-4" />
-            </a>
-          </Button>
-        ),
+        meta: { align: "right" as const, className: "w-12" },
+        cell: ({ row }) => {
+          const actionRow: PeopleSupervisorActionRow = {
+            id: row.original.id,
+            slug: row.original.slug,
+            type: row.original.type,
+            fullName: row.original.fullName,
+            supervisorPersonId: row.original.supervisorPersonId,
+            pendingSupervisorRequest: row.original.pendingSupervisorRequest,
+            preferredSupervisorId: row.original.preferredSupervisorId,
+            preferredSupervisorName: row.original.preferredSupervisorName,
+          };
+          return (
+            <div className="flex justify-end" data-no-row>
+              <PeopleSupervisorActions row={actionRow} />
+            </div>
+          );
+        },
       },
     ],
     [],
@@ -144,14 +172,14 @@ export function PeopleAdminTable() {
       emptyMessage="No profiles match."
       toolbar={
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <SearchInput
               value={filters.q}
               onChange={(v) => void setFilters({ q: v || null })}
               placeholder="Search name or student ID"
-              className="w-full sm:w-80"
+              className="w-full sm:max-w-80 sm:flex-1"
             />
-            <Button asChild className="press sm:ml-auto">
+            <Button asChild className="press w-full sm:ml-auto sm:w-auto">
               <Link href="/portal/admin/people/new">
                 <Plus className="size-4" /> Add person
               </Link>
@@ -160,7 +188,10 @@ export function PeopleAdminTable() {
           <FilterChips
             value={filters.type ?? ""}
             onChange={(v) => void setFilters({ type: v ? (v as PersonType) : null })}
-            options={personType.options.map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
+            options={personType.options.map((t) => ({
+              value: t,
+              label: PERSON_TYPE_LABEL_PLURAL[t],
+            }))}
             allLabel="Everyone"
           />
         </div>

@@ -76,35 +76,32 @@ describe("middleware security & RBAC enforcement", () => {
 
   it("rewrites forbidden HTML routes to /forbidden with 403 and strict CSP header", async () => {
     for (const role of ["student", "alumni", "teacher"] as const) {
-      const res = await middleware(makeReq("/portal/admin/graduations", await cookieFor(role)));
-      expect(res.status).toBe(403);
-      expect(res.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/forbidden");
-      expect(res.headers.get("content-security-policy")).toMatch(/default-src 'self'/);
-    }
-
-    for (const role of ["admin", "superadmin"] as const) {
-      const res = await middleware(makeReq("/portal/admin/system", await cookieFor(role)));
+      const res = await middleware(makeReq("/portal/admin/people", await cookieFor(role)));
       expect(res.status).toBe(403);
       expect(res.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/forbidden");
       expect(res.headers.get("content-security-policy")).toMatch(/default-src 'self'/);
     }
   });
 
-  it("blocks switched-off sections even for admins", async () => {
-    const res = await middleware(makeReq("/portal/admin/graduations", await cookieFor("admin")));
+  it("blocks switched-off member sections even for admins", async () => {
+    const res = await middleware(makeReq("/portal/events", await cookieFor("admin")));
     expect(res.status).toBe(403);
   });
 
-  it("allows admin+ on /portal/admin/people and masteradmin on /portal/admin/system with nonce CSP", async () => {
+  it("allows admin on people, accounts, settings and system with nonce CSP", async () => {
     const rAdmin = await middleware(makeReq("/portal/admin/people", await cookieFor("admin")));
     expect(rAdmin.status).toBe(200);
     expect(rAdmin.headers.get("content-security-policy")).toMatch(/nonce-/);
 
-    const rMaster = await middleware(
-      makeReq("/portal/admin/system", await cookieFor("masteradmin")),
-    );
-    expect(rMaster.status).toBe(200);
-    expect(rMaster.headers.get("content-security-policy")).toMatch(/nonce-/);
+    const rAccounts = await middleware(makeReq("/portal/admin/accounts", await cookieFor("admin")));
+    expect(rAccounts.status).toBe(200);
+
+    const rSettings = await middleware(makeReq("/portal/admin/settings", await cookieFor("admin")));
+    expect(rSettings.status).toBe(200);
+
+    const rSystem = await middleware(makeReq("/portal/admin/system", await cookieFor("admin")));
+    expect(rSystem.status).toBe(200);
+    expect(rSystem.headers.get("content-security-policy")).toMatch(/nonce-/);
   });
 
   it("returns structured JSON 401/403 envelopes on protected /api/* routes (never HTML)", async () => {

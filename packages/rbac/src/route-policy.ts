@@ -14,11 +14,11 @@ export type RoutePolicy = {
  * Used by Next.js middleware (cheap JWT check) and mirrored in server guards.
  */
 export const ROUTE_POLICIES: RoutePolicy[] = [
-  { prefix: "/portal/admin/system", min: "masteradmin" },
-  { prefix: "/portal/admin/settings", min: "superadmin" },
+  { prefix: "/portal/admin/system", min: "admin" },
+  { prefix: "/portal/admin/settings", min: "admin" },
   { prefix: "/portal/admin/accounts", min: "admin" },
-  { prefix: "/portal/admin/invites", min: "superadmin" },
-  { prefix: "/portal/admin/research-areas", min: "superadmin" },
+  { prefix: "/portal/admin/invites", min: "admin" },
+  { prefix: "/portal/admin/research-areas", min: "admin" },
   { prefix: "/portal/admin", min: "admin" },
   { prefix: "/portal/teach", min: "teacher" },
   { prefix: "/portal/notifications", min: "student", roles: [...ENABLED_MEMBER_ROLES] },
@@ -52,36 +52,23 @@ export function findRoutePolicy(pathname: string): RoutePolicy | undefined {
  * from the dashboard by the roles in `@eee/rbac`.
  */
 export const DISABLED_ROUTE_PREFIXES: readonly string[] = [
-  // member portal
+  // Member-portal sections stay off for students and alumni.
+  // Admin CMS routes are not listed here so the admin sidebar keeps them.
   "/portal/teach",
   "/portal/projects",
   "/portal/opportunities",
   "/portal/events",
   "/portal/gallery",
-  // admin dashboard
-  "/portal/admin/projects",
-  "/portal/admin/opportunities",
-  "/portal/admin/graduations",
-  "/portal/admin/invites",
-  "/portal/admin/events",
-  "/portal/admin/achievements",
-  "/portal/admin/gallery",
 ];
 
 export const DISABLED_PUBLIC_PREFIXES: readonly string[] = [
-  "/events",
   "/projects",
   "/achievements",
-  "/gallery",
-  "/api/events",
   "/api/projects",
   "/api/achievements",
   "/api/opportunities",
-  "/api/admin/events",
-  "/api/admin/projects",
-  "/api/admin/achievements",
-  "/api/admin/gallery",
-  "/api/admin/opportunities",
+  // Admin CMS pages stay live (`/portal/admin/gallery`, events, …); do not disable their
+  // `/api/admin/*` list routes or the dashboard tables cannot load.
 ];
 
 function underAny(pathname: string, prefixes: readonly string[]) {
