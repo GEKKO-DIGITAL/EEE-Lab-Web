@@ -37,7 +37,12 @@ import {
   savePerson,
   toPublic,
 } from "@/features/people/people.repo";
+import {
+  serializePublicationDrafts,
+  toPublicationDrafts,
+} from "@/features/people/components/profile-publications-editor";
 import { canManageLinkedPerson } from "@/lib/auth/admin-profile-guard";
+import { buildPersonDoc } from "@/lib/domain/person";
 import { mediaPathOf, putObject } from "@/lib/storage";
 
 const NOW = "2026-12-09T00:00:00.000Z";
@@ -424,5 +429,206 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
     });
     expect(editOwn.ok).toBe(true);
     expect((await getPersonById("person-admin-a"))?.headline).toBe("Joint Director");
+  });
+
+  it("lets leaders and teachers edit academic profile sections and landing message in their own portal", async () => {
+    const leader = mkAlumniUser({
+      uid: "leader-1",
+      role: "admin",
+      personId: "person-leader-1",
+    });
+    await upsertUser(leader);
+    await savePerson(
+      mkAlumniPerson({
+        id: "person-leader-1",
+        slug: "prof-azadi",
+        type: "teacher",
+        leadershipGroup: "advisory",
+        firstName: "Mohammad",
+        lastName: "Azadi",
+        fullName: "Mohammad Azadi",
+        userUid: "leader-1",
+      }),
+    );
+
+    sessionState.user = leader;
+
+    const res = await updateMyProfileAction({
+      headline: "Vice-Chancellor, IIUC",
+      bio: "Academic leader and researcher.",
+      message: "Welcome to MRSL.",
+      teachingExpertise: ["Power Systems", "Control Engineering"],
+      researchPublications: [
+        {
+          title: "First-principles study of double perovskites",
+          year: 2025,
+          type: "journal",
+          venue: "Journal of Materials Science",
+          doi: "10.1000/example",
+          authors: ["M. A. Azadi", "M. Z. Hasan"],
+          abstract: "DFT investigation of structural and optical properties.",
+          tags: ["DFT", "Perovskites"],
+          url: "https://doi.org/10.1000/example",
+        },
+      ],
+      projectsAndAwards: ["Best Researcher Award 2024"],
+      books: ["Fundamentals of Materials Simulation"],
+      otherInfo: "Fellow, IEB",
+      interests: ["Materials modeling"],
+    });
+    expect(res.ok).toBe(true);
+
+    const saved = await getPersonById("person-leader-1");
+    expect(saved).not.toBeNull();
+    const pub = await toPublic(saved!);
+    expect(pub.message).toBe("Welcome to MRSL.");
+    expect(pub.teachingExpertise).toEqual(["Power Systems", "Control Engineering"]);
+    expect(pub.researchPublications).toEqual([
+      {
+        title: "First-principles study of double perovskites",
+        year: 2025,
+        type: "journal",
+        venue: "Journal of Materials Science",
+        doi: "10.1000/example",
+        authors: ["M. A. Azadi", "M. Z. Hasan"],
+        abstract: "DFT investigation of structural and optical properties.",
+        tags: ["DFT", "Perovskites"],
+        url: "https://doi.org/10.1000/example",
+      },
+    ]);
+    expect(pub.projectsAndAwards).toEqual(["Best Researcher Award 2024"]);
+    expect(pub.books).toEqual(["Fundamentals of Materials Simulation"]);
+    expect(pub.otherInfo).toBe("Fellow, IEB");
+  });
+
+  it("ignores academic-only fields and landing message when edited by a non-academic student/alumni", async () => {
+    const alumni = mkAlumniUser();
+    await upsertUser(alumni);
+    await savePerson(mkAlumniPerson());
+    sessionState.user = alumni;
+
+    const res = await updateMyProfileAction({
+      headline: "Engineer",
+      message: "Should be ignored",
+      teachingExpertise: ["Should be ignored"],
+      researchPublications: [{ title: "Ignored", year: 2025, type: "journal" }],
+      projectsAndAwards: ["Should be ignored"],
+      books: ["Should be ignored"],
+      otherInfo: "Should be ignored",
+    });
+    expect(res.ok).toBe(true);
+
+    const saved = await getPersonById("person-alumni-1");
+    expect(saved?.message).toBeNull();
+    expect(saved?.teachingExpertise).toEqual([]);
+    expect(saved?.researchPublications).toEqual([]);
+    expect(saved?.projectsAndAwards).toEqual([]);
+    expect(saved?.books).toEqual([]);
+    expect(saved?.otherInfo).toBeUndefined();
+  });
+
+  it("preserves existing academic fields and otherInfo when omitted in buildPersonDoc", () => {
+    const existing = mkAlumniPerson({
+      id: "person-acad-1",
+      type: "teacher",
+      teachingExpertise: ["VLSI Design"],
+      researchPublications: [
+        {
+          title: "Saved Paper",
+          year: 2025,
+          type: "journal",
+          venue: "IEEE Access",
+          doi: "10.1109/test",
+          authors: ["A. Author"],
+          abstract: "",
+          tags: ["VLSI"],
+          url: "https://example.com/paper",
+        },
+      ],
+      projectsAndAwards: ["Grant 2025"],
+      books: ["Book 2024"],
+      otherInfo: "Fellow, IEB",
+    });
+
+    const updated = buildPersonDoc(
+      {
+        type: "staff",
+        firstName: existing.firstName,
+        lastName: existing.lastName,
+        studentId: "",
+        researchAreaIds: [],
+        interests: [],
+        contactEmails: [],
+        contactPhones: [],
+        visibility: "public",
+        rank: 100,
+        leadershipGroup: null,
+        labRole: null,
+      },
+      { now: NOW, by: "admin-1", researchAreaNames: [], existing },
+    );
+
+    expect(updated.teachingExpertise).toEqual(["VLSI Design"]);
+    expect(updated.researchPublications).toHaveLength(1);
+    expect(updated.projectsAndAwards).toEqual(["Grant 2025"]);
+    expect(updated.books).toEqual(["Book 2024"]);
+    expect(updated.otherInfo).toBe("Fellow, IEB");
+  });
+
+  it("sanitizes unknown publication types and unsafe URLs in toPublic", async () => {
+    const raw = mkAlumniPerson({
+      id: "person-pub-raw",
+      type: "teacher",
+      researchPublications: [
+        {
+          title: "Legacy Paper",
+          year: 2024,
+          type: "unknown-type" as never,
+          venue: "Some Venue",
+          doi: "https://doi.org/10.1000/abc",
+          authors: "Alice, Bob" as never,
+          abstract: "Summary",
+          tags: ["DFT"],
+          url: "javascript:alert(1)",
+        },
+      ],
+    });
+
+    const pub = await toPublic(raw);
+    expect(pub.researchPublications).toEqual([
+      {
+        title: "Legacy Paper",
+        year: 2024,
+        type: "other",
+        venue: "Some Venue",
+        doi: "https://doi.org/10.1000/abc",
+        authors: ["Alice", "Bob"],
+        abstract: "Summary",
+        tags: ["DFT"],
+        url: "",
+      },
+    ]);
+  });
+
+  it("validates 40-char tag limit and assigns stable draft ids in ProfilePublicationsEditor helpers", () => {
+    const drafts = toPublicationDrafts([
+      {
+        title: "Paper One",
+        year: 2025,
+        type: "journal",
+        venue: "",
+        doi: "",
+        authors: ["M. A. Azadi"],
+        abstract: "",
+        tags: ["DFT"],
+        url: "",
+      },
+    ]);
+    expect(drafts[0]?.id).toBeTruthy();
+
+    const tooLongTag = "x".repeat(41);
+    const bad = serializePublicationDrafts([{ ...drafts[0]!, tags: `DFT, ${tooLongTag}` }]);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.error).toContain("40 characters");
   });
 });
