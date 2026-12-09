@@ -264,7 +264,8 @@ export const personAdminInput = z.object({
   type: personType,
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
-  studentId: optionalStudentIdInput,
+  /** Default empty so server parses stay resilient; forms always send the field. */
+  studentId: optionalStudentIdInput.default(""),
   batch: z.string().trim().max(20).optional().or(z.literal("")),
   session: z.string().trim().max(20).optional().or(z.literal("")),
   graduationYear: yearSchema.optional().nullable(),

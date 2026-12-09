@@ -33,6 +33,8 @@ import { safeAction } from "@/lib/errors/action-result";
 import { dropMediaObject, withCoverUpdate } from "@/lib/media/commit";
 
 const saveInput = z.object({ id: z.string().min(1).optional(), data: personAdminInput });
+/** Auth gate first — full body validation runs only after peer-admin checks. */
+const saveAuthInput = z.object({ id: z.string().min(1).optional(), data: z.unknown() });
 
 async function assertCanManagePerson(
   actor: { uid: string; role: Role },
@@ -57,11 +59,13 @@ function invalidate(slug?: string) {
 
 export async function savePersonAction(raw: unknown) {
   return safeAction("people.save", async () => {
-    const input = saveInput.parse(raw);
-    const actor = await requirePermission(input.id ? "people:edit" : "people:create");
-    const existing = input.id ? await getPersonById(input.id) : undefined;
-    if (input.id && !existing) throw new AppError("not-found", "Profile");
+    const gate = saveAuthInput.parse(raw);
+    const actor = await requirePermission(gate.id ? "people:edit" : "people:create");
+    const existing = gate.id ? await getPersonById(gate.id) : undefined;
+    if (gate.id && !existing) throw new AppError("not-found", "Profile");
     if (existing) await assertCanManagePerson(actor, existing);
+
+    const input = saveInput.parse(raw);
     const now = new Date().toISOString();
 
     const areas = await getResearchAreasByIds(input.data.researchAreaIds);

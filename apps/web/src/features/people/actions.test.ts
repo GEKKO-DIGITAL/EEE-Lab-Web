@@ -378,19 +378,23 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
 
     sessionState.user = adminA;
 
+    const teacherPayload = {
+      type: "teacher" as const,
+      firstName: "Admin",
+      lastName: "B",
+      studentId: "",
+      contactEmails: [] as string[],
+      contactPhones: [] as string[],
+      visibility: "public" as const,
+      rank: 10,
+      researchAreaIds: [] as string[],
+      interests: [] as string[],
+      links: {},
+    };
+
     const editB = await savePersonAction({
       id: "person-admin-b",
-      data: {
-        type: "teacher",
-        firstName: "Hacked",
-        lastName: "B",
-        visibility: "public",
-        rank: 10,
-        researchAreaIds: [],
-        interests: [],
-        links: {},
-        claimEmails: [],
-      },
+      data: { ...teacherPayload, firstName: "Hacked" },
     });
     expect(editB.ok).toBe(false);
     if (!editB.ok) expect(editB.error.code).toBe("forbidden");
@@ -412,16 +416,10 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
     const editOwn = await savePersonAction({
       id: "person-admin-a",
       data: {
-        type: "teacher",
+        ...teacherPayload,
         firstName: "Admin",
         lastName: "A",
         headline: "Joint Director",
-        visibility: "public",
-        rank: 10,
-        researchAreaIds: [],
-        interests: [],
-        links: {},
-        claimEmails: [],
       },
     });
     expect(editOwn.ok).toBe(true);
