@@ -526,34 +526,40 @@ async function CommunitySection() {
         />
       </Reveal>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Reveal className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
+        <Reveal className="glow-card bg-card flex min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-4 sm:p-6">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
               <h3 className="font-display text-xl font-semibold">Running students</h3>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-muted-foreground text-pretty text-sm">
                 Thesis teams grouped by supervisor, newest batches first.
               </p>
             </div>
-            <span className="font-display text-primary text-4xl font-semibold leading-none">
+            <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
               {students.length}
             </span>
           </div>
           {bySupervisor.length ? (
-            <ul className="flex flex-col gap-2.5">
+            <ul className="flex min-w-0 flex-col gap-2.5">
               {bySupervisor.map(({ person, count }) => (
-                <li key={person.id} className="flex items-center gap-3">
-                  <span className="relative block aspect-[4/5] w-10 shrink-0">
+                <li key={person.id} className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                  <span className="relative block aspect-[4/5] w-9 shrink-0 sm:w-10">
                     <PersonPhoto person={person} fill rounded="rounded-md" sizes="40px" />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="flex justify-between gap-2 text-sm">
+                  <span className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
+                    <span className="flex min-w-0 items-baseline justify-between gap-2 text-sm">
                       <Link
                         href={`/people/${person.slug}`}
-                        className="truncate font-medium hover:underline"
+                        className="min-w-0 truncate font-medium hover:underline"
                       >
                         {person.fullName}
                       </Link>
-                      <span className="num text-muted-foreground shrink-0">{count} students</span>
+                      <span
+                        className="num text-muted-foreground shrink-0 whitespace-nowrap text-xs sm:text-sm"
+                        title={`${count} students`}
+                      >
+                        {count}
+                        <span className="hidden sm:inline"> students</span>
+                      </span>
                     </span>
                     <span className="bg-surface-2 h-1.5 overflow-hidden rounded-full">
                       <span
