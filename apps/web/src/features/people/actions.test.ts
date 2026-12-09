@@ -425,4 +425,100 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
     expect(editOwn.ok).toBe(true);
     expect((await getPersonById("person-admin-a"))?.headline).toBe("Joint Director");
   });
+
+  it("lets leaders and teachers edit academic profile sections and landing message in their own portal", async () => {
+    const leader = mkAlumniUser({
+      uid: "leader-1",
+      role: "admin",
+      personId: "person-leader-1",
+    });
+    await upsertUser(leader);
+    await savePerson(
+      mkAlumniPerson({
+        id: "person-leader-1",
+        slug: "prof-azadi",
+        type: "teacher",
+        leadershipGroup: "advisory",
+        firstName: "Mohammad",
+        lastName: "Azadi",
+        fullName: "Mohammad Azadi",
+        userUid: "leader-1",
+      }),
+    );
+
+    sessionState.user = leader;
+
+    const res = await updateMyProfileAction({
+      headline: "Vice-Chancellor, IIUC",
+      bio: "Academic leader and researcher.",
+      message: "Welcome to MRSL.",
+      teachingExpertise: ["Power Systems", "Control Engineering"],
+      researchPublications: [
+        {
+          title: "First-principles study of double perovskites",
+          year: 2025,
+          type: "journal",
+          venue: "Journal of Materials Science",
+          doi: "10.1000/example",
+          authors: ["M. A. Azadi", "M. Z. Hasan"],
+          abstract: "DFT investigation of structural and optical properties.",
+          tags: ["DFT", "Perovskites"],
+          url: "https://doi.org/10.1000/example",
+        },
+      ],
+      projectsAndAwards: ["Best Researcher Award 2024"],
+      books: ["Fundamentals of Materials Simulation"],
+      otherInfo: "Fellow, IEB",
+      interests: ["Materials modeling"],
+    });
+    expect(res.ok).toBe(true);
+
+    const saved = await getPersonById("person-leader-1");
+    expect(saved).not.toBeNull();
+    const pub = await toPublic(saved!);
+    expect(pub.message).toBe("Welcome to MRSL.");
+    expect(pub.teachingExpertise).toEqual(["Power Systems", "Control Engineering"]);
+    expect(pub.researchPublications).toEqual([
+      {
+        title: "First-principles study of double perovskites",
+        year: 2025,
+        type: "journal",
+        venue: "Journal of Materials Science",
+        doi: "10.1000/example",
+        authors: ["M. A. Azadi", "M. Z. Hasan"],
+        abstract: "DFT investigation of structural and optical properties.",
+        tags: ["DFT", "Perovskites"],
+        url: "https://doi.org/10.1000/example",
+      },
+    ]);
+    expect(pub.projectsAndAwards).toEqual(["Best Researcher Award 2024"]);
+    expect(pub.books).toEqual(["Fundamentals of Materials Simulation"]);
+    expect(pub.otherInfo).toBe("Fellow, IEB");
+  });
+
+  it("ignores academic-only fields and landing message when edited by a non-academic student/alumni", async () => {
+    const alumni = mkAlumniUser();
+    await upsertUser(alumni);
+    await savePerson(mkAlumniPerson());
+    sessionState.user = alumni;
+
+    const res = await updateMyProfileAction({
+      headline: "Engineer",
+      message: "Should be ignored",
+      teachingExpertise: ["Should be ignored"],
+      researchPublications: [{ title: "Ignored", year: 2025, type: "journal" }],
+      projectsAndAwards: ["Should be ignored"],
+      books: ["Should be ignored"],
+      otherInfo: "Should be ignored",
+    });
+    expect(res.ok).toBe(true);
+
+    const saved = await getPersonById("person-alumni-1");
+    expect(saved?.message).toBeNull();
+    expect(saved?.teachingExpertise).toEqual([]);
+    expect(saved?.researchPublications).toEqual([]);
+    expect(saved?.projectsAndAwards).toEqual([]);
+    expect(saved?.books).toEqual([]);
+    expect(saved?.otherInfo).toBeUndefined();
+  });
 });

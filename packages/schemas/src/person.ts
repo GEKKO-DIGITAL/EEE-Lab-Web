@@ -136,6 +136,48 @@ export const teacherDesignations = [
   "Joint Director, MRSL",
 ] as const;
 
+export const profilePublicationType = z.enum([
+  "journal",
+  "conference",
+  "book-chapter",
+  "thesis",
+  "preprint",
+  "patent",
+  "other",
+]);
+export type ProfilePublicationType = z.infer<typeof profilePublicationType>;
+
+export const PROFILE_PUBLICATION_TYPE_LABEL: Record<ProfilePublicationType, string> = {
+  journal: "Journal",
+  conference: "Conference",
+  "book-chapter": "Book chapter",
+  thesis: "Thesis",
+  preprint: "Preprint",
+  patent: "Patent",
+  other: "Other",
+};
+
+export const profilePublicationSchema = z.object({
+  title: z.string().trim().min(1, "Enter a publication title").max(400),
+  year: z.coerce.number().int().min(1950).max(2100),
+  type: profilePublicationType.default("journal"),
+  venue: z.string().trim().max(240).optional().or(z.literal("")),
+  doi: z.string().trim().max(120).optional().or(z.literal("")),
+  authors: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
+  abstract: z.string().trim().max(5000).optional().or(z.literal("")),
+  tags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || /^https?:\/\//i.test(v), "Must start with https://")
+    .optional()
+    .or(z.literal("")),
+});
+export type ProfilePublication = z.infer<typeof profilePublicationSchema>;
+
+const profileListItem = z.string().trim().min(1).max(300);
+
 /** `people/{personId}` — unified directory for students, alumni, teachers, staff. */
 export const personSchema = baseDoc.extend({
   slug,
@@ -166,6 +208,12 @@ export const personSchema = baseDoc.extend({
   bio: longText.nullable().default(null),
   /** Leadership: a short message to visitors, shown on the home page. Entered by an admin. */
   message: z.string().trim().max(1500).nullable().default(null),
+  /** Academic profile sections (Advisory Board, Joint Directors, and teachers). */
+  teachingExpertise: z.array(profileListItem).max(50).optional(),
+  researchPublications: z.array(profilePublicationSchema).max(100).optional(),
+  projectsAndAwards: z.array(profileListItem).max(50).optional(),
+  books: z.array(profileListItem).max(50).optional(),
+  otherInfo: longText.nullable().optional(),
   photoPath: storagePath.nullable().default(null),
   links: linksSchema.default({}),
   /** Institutional email shown publicly for teachers only. */
@@ -244,6 +292,12 @@ const contactPhonesInput = z.array(phoneEntrySchema).max(3).default([]);
 export const personSelfUpdateInput = z.object({
   headline: mediumText.optional(),
   bio: longText.optional(),
+  message: z.string().trim().max(1500).optional(),
+  teachingExpertise: z.array(profileListItem).max(50).optional(),
+  researchPublications: z.array(profilePublicationSchema).max(100).optional(),
+  projectsAndAwards: z.array(profileListItem).max(50).optional(),
+  books: z.array(profileListItem).max(50).optional(),
+  otherInfo: longText.optional(),
   interests: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
   links: linksSchema.optional(),
   currentPosition: z.string().trim().max(160).optional(),
@@ -277,6 +331,11 @@ export const personAdminInput = z.object({
   headline: mediumText.optional().or(z.literal("")),
   bio: longText.optional().or(z.literal("")),
   message: z.string().trim().max(1500).optional().or(z.literal("")),
+  teachingExpertise: z.array(profileListItem).max(50).optional(),
+  researchPublications: z.array(profilePublicationSchema).max(100).optional(),
+  projectsAndAwards: z.array(profileListItem).max(50).optional(),
+  books: z.array(profileListItem).max(50).optional(),
+  otherInfo: longText.optional().or(z.literal("")),
   publicEmail: email.optional().or(z.literal("")),
   contactEmails: contactEmailsInput,
   contactPhones: contactPhonesInput,
@@ -311,6 +370,11 @@ export const personPublicSchema = personSchema.pick({
   headline: true,
   bio: true,
   message: true,
+  teachingExpertise: true,
+  researchPublications: true,
+  projectsAndAwards: true,
+  books: true,
+  otherInfo: true,
   links: true,
   publicEmail: true,
   contactEmails: true,
@@ -331,3 +395,8 @@ export type PersonPublic = z.infer<typeof personPublicSchema>;
 
 /** Members see student ids; public does not. */
 export type PersonMember = PersonPublic & { studentId: string | null };
+
+/** Whether a profile uses the academic/leadership section set (Advisory Board, Joint Directors, teachers). */
+export function isAcademicProfile(p: Pick<Person, "type" | "leadershipGroup">): boolean {
+  return p.type === "teacher" || p.leadershipGroup !== null;
+}

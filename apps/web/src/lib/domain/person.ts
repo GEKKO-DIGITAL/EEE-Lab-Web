@@ -1,5 +1,10 @@
 import { buildPersonTokens, normalize, normalizeId } from "@eee/search";
-import { normalizeStudentId, type Person, type PersonAdminInput } from "@eee/schemas";
+import {
+  normalizeStudentId,
+  type Person,
+  type PersonAdminInput,
+  type ProfilePublication,
+} from "@eee/schemas";
 
 import { newId, slugWithSuffix } from "@/lib/ids";
 
@@ -27,6 +32,38 @@ export function derivePersonFields(
 }
 
 const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+
+function cleanList(items: string[] | undefined, max = 50): string[] {
+  if (!items) return [];
+  return items
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+function cleanPublications(items: ProfilePublication[] | undefined): ProfilePublication[] {
+  if (!items) return [];
+  return items
+    .map((p) => ({
+      title: p.title.trim(),
+      year: p.year,
+      type: p.type,
+      venue: p.venue?.trim() || "",
+      doi: p.doi?.trim() || "",
+      authors: (p.authors ?? [])
+        .map((a) => a.trim())
+        .filter(Boolean)
+        .slice(0, 30),
+      abstract: p.abstract?.trim() || "",
+      tags: (p.tags ?? [])
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .slice(0, 12),
+      url: p.url?.trim() || "",
+    }))
+    .filter((p) => p.title.length > 0)
+    .slice(0, 100);
+}
 
 /** Build a complete Person document from an admin input payload. */
 export function buildPersonDoc(
@@ -71,6 +108,20 @@ export function buildPersonDoc(
     headline: blank(input.headline),
     bio: blank(input.bio),
     message: blank(input.message),
+    teachingExpertise:
+      input.teachingExpertise !== undefined
+        ? cleanList(input.teachingExpertise)
+        : (ctx.existing?.teachingExpertise ?? []),
+    researchPublications:
+      input.researchPublications !== undefined
+        ? cleanPublications(input.researchPublications)
+        : (ctx.existing?.researchPublications ?? []),
+    projectsAndAwards:
+      input.projectsAndAwards !== undefined
+        ? cleanList(input.projectsAndAwards)
+        : (ctx.existing?.projectsAndAwards ?? []),
+    books: input.books !== undefined ? cleanList(input.books) : (ctx.existing?.books ?? []),
+    otherInfo: blank(input.otherInfo),
     photoPath: ctx.existing?.photoPath ?? null,
     links: input.links
       ? (Object.fromEntries(

@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Mail } from "lucide-react";
 
 import { isMember, isPublicRouteDisabled, isStaff } from "@eee/rbac";
-import { LAB_ROLE_LABEL } from "@eee/schemas";
+import {
+  isAcademicProfile,
+  LAB_ROLE_LABEL,
+  PROFILE_PUBLICATION_TYPE_LABEL,
+  type ProfilePublication,
+} from "@eee/schemas";
 
 import { AchievementItem } from "@/components/cards/achievement-item";
 import { PaperRow } from "@/components/cards/paper-row";
@@ -18,6 +23,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { listAchievementsForPerson } from "@/features/achievements/achievements.repo";
 import { listPapersByAuthor } from "@/features/papers/papers.repo";
+import {
+  AcademicProfileTabs,
+  type AcademicProfileTab,
+} from "@/features/people/components/academic-profile-tabs";
 import { getPersonById, getPersonBySlug, toMember, toPublic } from "@/features/people/people.repo";
 import { listProjects } from "@/features/projects/projects.repo";
 import { getViewer } from "@/lib/auth/session";
@@ -58,6 +67,13 @@ export default async function PersonPage({ params }: Props) {
   const person =
     member || isOwnerOrStaff ? await toMember(raw) : { ...(await toPublic(raw)), studentId: null };
   const isTeacher = person.type === "teacher";
+  const isAcademic = isAcademicProfile(person);
+  const teachingList = person.teachingExpertise ?? [];
+  const projectsList = person.projectsAndAwards ?? [];
+  const booksList = person.books ?? [];
+  const manualPublications = [...(person.researchPublications ?? [])].sort(
+    (a, b) => b.year - a.year,
+  );
   const [papers, projects, achievements, supervisor] = await Promise.all([
     listPapersByAuthor(person.id, 30).catch((err) => {
       console.error("[people/slug] failed to load papers", err);
@@ -85,6 +101,132 @@ export default async function PersonPage({ params }: Props) {
       : Promise.resolve(null),
   ]);
   const role = personRole(person);
+  const totalAcademicPubs = papers.length + (isAcademic ? manualPublications.length : 0);
+
+  const academicTabs: AcademicProfileTab[] = [];
+  if (isAcademic) {
+    if (person.bio) {
+      academicTabs.push({
+        id: "description",
+        label: "Description",
+        content: <FormattedParagraphs content={person.bio} />,
+      });
+    }
+    if (teachingList.length > 0) {
+      academicTabs.push({
+        id: "teaching",
+        label: "Teaching expertise",
+        content: <BulletList items={teachingList} />,
+      });
+    }
+    if (person.researchAreaNames.length > 0 || person.interests.length > 0) {
+      academicTabs.push({
+        id: "interests",
+        label: "Research interests",
+        content: (
+          <div className="flex max-w-3xl flex-wrap gap-2">
+            {person.researchAreaNames.map((n, i) => (
+              <Badge key={`area-${n}`} variant="secondary" asChild>
+                <Link href={`/research?area=${person.researchAreaIds[i] ?? ""}`}>{n}</Link>
+              </Badge>
+            ))}
+            {person.interests.map((t) => (
+              <Badge key={`int-${t}`} variant="outline" className="font-normal">
+                {t}
+              </Badge>
+            ))}
+          </div>
+        ),
+      });
+    }
+    if (totalAcademicPubs > 0) {
+      academicTabs.push({
+        id: "publications",
+        label: "Research publications",
+        count: totalAcademicPubs,
+        content: (
+          <div className="flex flex-col gap-6">
+            <SectionHeader
+              eyebrow="Research publications"
+              title={`${totalAcademicPubs} publication${totalAcademicPubs === 1 ? "" : "s"}`}
+              action={
+                papers.length > 0 ? (
+                  <Link
+                    href={`/papers?author=${person.id}`}
+                    className="text-primary text-sm font-medium hover:underline"
+                  >
+                    Filter publications
+                  </Link>
+                ) : undefined
+              }
+            />
+            {papers.length > 0 ? (
+              <div className="flex flex-col gap-6">
+                {[...new Set(papers.map((p) => p.year))].map((year) => (
+                  <div key={year} className="grid gap-3 md:grid-cols-[80px_1fr] md:gap-6">
+                    <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
+                      {year}
+                    </h3>
+                    <div className="bg-card rounded-xl border px-4">
+                      {papers
+                        .filter((p) => p.year === year)
+                        .map((p) => (
+                          <PaperRow key={p.id} paper={p} />
+                        ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {manualPublications.length > 0 ? (
+              <div className="flex flex-col gap-6">
+                {papers.length > 0 ? (
+                  <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+                    Selected publications
+                  </h3>
+                ) : null}
+                {[...new Set(manualPublications.map((p) => p.year))].map((year) => (
+                  <div key={`pub-${year}`} className="grid gap-3 md:grid-cols-[80px_1fr] md:gap-6">
+                    <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
+                      {year}
+                    </h3>
+                    <div className="bg-card divide-y rounded-xl border px-4">
+                      {manualPublications
+                        .filter((p) => p.year === year)
+                        .map((pub, idx) => (
+                          <ProfilePublicationRow key={`${year}-${idx}`} pub={pub} />
+                        ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ),
+      });
+    }
+    if (projectsList.length > 0) {
+      academicTabs.push({
+        id: "projects",
+        label: "Projects & awards",
+        content: <BulletList items={projectsList} />,
+      });
+    }
+    if (booksList.length > 0) {
+      academicTabs.push({
+        id: "books",
+        label: "Books",
+        content: <BulletList items={booksList} />,
+      });
+    }
+    if (person.otherInfo) {
+      academicTabs.push({
+        id: "others",
+        label: "Others",
+        content: <FormattedParagraphs content={person.otherInfo} />,
+      });
+    }
+  }
 
   return (
     <Container className="flex flex-col gap-12 py-10 sm:py-14">
@@ -179,9 +321,12 @@ export default async function PersonPage({ params }: Props) {
                 </a>
               </Row>
             ))}
-            {person.paperCount > 0 ? (
+            {person.paperCount > 0 || (isAcademic && manualPublications.length > 0) ? (
               <Row label="Publications">
-                <span className="num">{person.paperCount}</span>
+                <span className="num">
+                  {Math.max(person.paperCount, papers.length) +
+                    (isAcademic ? manualPublications.length : 0)}
+                </span>
               </Row>
             ) : null}
             {person.projectCount > 0 ? (
@@ -219,77 +364,61 @@ export default async function PersonPage({ params }: Props) {
         </div>
       </header>
 
-      {person.message?.trim() ? (
-        <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
-          <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
-            Message
-          </h2>
-          <blockquote className="border-primary/40 max-w-3xl text-pretty border-l-2 pl-4 text-[15px] italic leading-relaxed">
-            {person.message}
-          </blockquote>
-        </section>
-      ) : null}
+      {isAcademic ? (
+        <AcademicProfileTabs tabs={academicTabs} />
+      ) : (
+        <>
+          {person.bio ? <TextSection title="About" content={person.bio} /> : null}
 
-      {person.bio ? (
-        <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
-          <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
-            About
-          </h2>
-          <div className="max-w-3xl space-y-4 text-pretty text-[15px] leading-relaxed">
-            {person.bio.split(/\n{2,}/).map((para, i) => (
-              <p key={i}>{para}</p>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {person.interests.length > 0 ? (
-        <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
-          <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
-            Interests
-          </h2>
-          <div className="flex max-w-3xl flex-wrap gap-1.5">
-            {person.interests.map((t) => (
-              <Badge key={t} variant="outline" className="font-normal">
-                {t}
-              </Badge>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {papers.length > 0 ? (
-        <section className="flex flex-col gap-6">
-          <SectionHeader
-            eyebrow="Publications"
-            title={`${papers.length} publication${papers.length === 1 ? "" : "s"}`}
-            action={
-              <Link
-                href={`/papers?author=${person.id}`}
-                className="text-primary text-sm font-medium hover:underline"
-              >
-                Filter publications
-              </Link>
-            }
-          />
-          <div className="flex flex-col gap-6">
-            {[...new Set(papers.map((p) => p.year))].map((year) => (
-              <div key={year} className="grid gap-3 md:grid-cols-[80px_1fr] md:gap-6">
-                <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
-                  {year}
-                </h3>
-                <div className="bg-card rounded-xl border px-4">
-                  {papers
-                    .filter((p) => p.year === year)
-                    .map((p) => (
-                      <PaperRow key={p.id} paper={p} />
-                    ))}
-                </div>
+          {person.interests.length > 0 ? (
+            <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
+              <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
+                Interests
+              </h2>
+              <div className="flex max-w-3xl flex-wrap gap-1.5">
+                {person.interests.map((t) => (
+                  <Badge key={t} variant="outline" className="font-normal">
+                    {t}
+                  </Badge>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
+            </section>
+          ) : null}
+
+          {papers.length > 0 ? (
+            <section className="flex flex-col gap-6">
+              <SectionHeader
+                eyebrow="Publications"
+                title={`${papers.length} publication${papers.length === 1 ? "" : "s"}`}
+                action={
+                  <Link
+                    href={`/papers?author=${person.id}`}
+                    className="text-primary text-sm font-medium hover:underline"
+                  >
+                    Filter publications
+                  </Link>
+                }
+              />
+              <div className="flex flex-col gap-6">
+                {[...new Set(papers.map((p) => p.year))].map((year) => (
+                  <div key={year} className="grid gap-3 md:grid-cols-[80px_1fr] md:gap-6">
+                    <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
+                      {year}
+                    </h3>
+                    <div className="bg-card rounded-xl border px-4">
+                      {papers
+                        .filter((p) => p.year === year)
+                        .map((p) => (
+                          <PaperRow key={p.id} paper={p} />
+                        ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
 
       {showProjects && projects.items.length > 0 ? (
         <section className="flex flex-col gap-6">
@@ -320,6 +449,104 @@ export default async function PersonPage({ params }: Props) {
 }
 
 const MailIcon = (p: { className?: string }) => <Mail className={p.className} aria-hidden="true" />;
+
+function FormattedParagraphs({ content }: { content: string }) {
+  return (
+    <div className="max-w-3xl space-y-4 text-pretty text-[15px] leading-relaxed">
+      {content.split(/\n{2,}/).map((para, i) => (
+        <p key={i} className="whitespace-pre-line">
+          {para}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function TextSection({ title, content }: { title: string; content: string }) {
+  return (
+    <section className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
+      <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
+        {title}
+      </h2>
+      <FormattedParagraphs content={content} />
+    </section>
+  );
+}
+
+function BulletList({ items }: { items: string[] }) {
+  return (
+    <ul className="max-w-3xl list-disc space-y-2.5 text-pretty pl-5 text-[15px] leading-relaxed">
+      {items.map((item, i) => (
+        <li key={i}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
+  const doiHref = pub.doi
+    ? /^https?:\/\//i.test(pub.doi)
+      ? pub.doi
+      : `https://doi.org/${pub.doi}`
+    : null;
+  const href = pub.url || doiHref;
+  const tags = pub.tags ?? [];
+  const authorsText = Array.isArray(pub.authors) ? pub.authors.join(", ") : (pub.authors ?? "");
+
+  return (
+    <article className="flex flex-col gap-2 py-4">
+      <div className="flex flex-col gap-1">
+        {href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-primary group inline-flex items-start gap-1.5 text-[15px] font-medium leading-snug"
+          >
+            <span>{pub.title}</span>
+            <ArrowUpRight className="text-muted-foreground group-hover:text-primary mt-0.5 size-4 shrink-0" />
+          </a>
+        ) : (
+          <h4 className="text-[15px] font-medium leading-snug">{pub.title}</h4>
+        )}
+        {authorsText ? <p className="text-muted-foreground text-xs">{authorsText}</p> : null}
+        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
+          {pub.venue ? <span className="text-muted-foreground italic">{pub.venue}</span> : null}
+          <Badge
+            variant="outline"
+            className="num text-[10px] font-semibold uppercase tracking-wider"
+          >
+            {PROFILE_PUBLICATION_TYPE_LABEL[pub.type]}
+          </Badge>
+          {pub.doi && doiHref ? (
+            <a
+              href={doiHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="num text-primary hover:underline"
+            >
+              DOI: {pub.doi}
+            </a>
+          ) : null}
+        </div>
+      </div>
+      {pub.abstract ? (
+        <p className="text-muted-foreground max-w-3xl whitespace-pre-line text-pretty text-sm leading-relaxed">
+          {pub.abstract}
+        </p>
+      ) : null}
+      {tags.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {tags.map((tag) => (
+            <Badge key={tag} variant="secondary" className="text-[11px] font-normal">
+              {tag}
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+    </article>
+  );
+}
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (

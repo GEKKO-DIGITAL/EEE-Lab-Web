@@ -40,6 +40,50 @@ async function peopleCol() {
   return db.collection<Person>(COLLECTIONS.people);
 }
 
+/** Normalize array fields safely, including any legacy newline-separated string values. */
+function asStringList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((v) => String(v ?? "").trim()).filter(Boolean);
+  }
+  if (typeof value === "string" && value.trim()) {
+    return value
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function asPublications(value: unknown): NonNullable<PersonPublic["researchPublications"]> {
+  if (!Array.isArray(value)) return [];
+  const out: NonNullable<PersonPublic["researchPublications"]> = [];
+  for (const item of value) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      typeof (item as { title?: unknown }).title !== "string" ||
+      !(item as { title: string }).title.trim() ||
+      typeof (item as { year?: unknown }).year !== "number"
+    ) {
+      continue;
+    }
+    const raw = item as Record<string, unknown>;
+    const authors = Array.isArray(raw.authors)
+      ? raw.authors.map((a) => String(a ?? "").trim()).filter(Boolean)
+      : typeof raw.authors === "string" && raw.authors.trim()
+        ? raw.authors
+            .split(",")
+            .map((a) => a.trim())
+            .filter(Boolean)
+        : [];
+    out.push({
+      ...(item as NonNullable<PersonPublic["researchPublications"]>[number]),
+      authors,
+    });
+  }
+  return out;
+}
+
 /**
  * Fill array/object defaults missing on older Firestore docs so SSR never
  * crashes on `.map` / `.join` / Select values.
@@ -51,7 +95,11 @@ function hydratePersonDefaults(p: Person): Person {
     ...p,
     researchAreaIds: p.researchAreaIds ?? [],
     researchAreaNames: p.researchAreaNames ?? [],
-    interests: p.interests ?? [],
+    interests: asStringList(p.interests),
+    teachingExpertise: asStringList(p.teachingExpertise),
+    researchPublications: asPublications(p.researchPublications),
+    projectsAndAwards: asStringList(p.projectsAndAwards),
+    books: asStringList(p.books),
     links: p.links ?? {},
     contactEmails: p.contactEmails ?? [],
     contactPhones: p.contactPhones ?? [],
@@ -93,6 +141,11 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     headline: person.headline ?? null,
     bio: person.bio ?? null,
     message: person.message ?? null,
+    teachingExpertise: asStringList(person.teachingExpertise),
+    researchPublications: asPublications(person.researchPublications),
+    projectsAndAwards: asStringList(person.projectsAndAwards),
+    books: asStringList(person.books),
+    otherInfo: person.otherInfo ?? null,
     links: person.links,
     publicEmail: person.publicEmail,
     contactEmails: person.contactEmails,
