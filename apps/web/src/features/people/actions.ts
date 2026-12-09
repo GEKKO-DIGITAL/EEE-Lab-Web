@@ -4,7 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { personToSearchDoc } from "@eee/search";
-import { mediaIdSchema, personSelfUpdateInput, type Person } from "@eee/schemas";
+import { isAcademicProfile, mediaIdSchema, personSelfUpdateInput, type Person } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import {
@@ -68,6 +68,52 @@ export async function updateMyProfileAction(input: unknown) {
       patch.currentPosition = clean(data.currentPosition);
       patch.currentOrganization = clean(data.currentOrganization);
     }
+    if (isAcademicProfile(person)) {
+      if (data.teachingExpertise !== undefined) {
+        patch.teachingExpertise = data.teachingExpertise
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 50);
+      }
+      if (data.researchPublications !== undefined) {
+        patch.researchPublications = data.researchPublications
+          .map((p) => ({
+            title: p.title.trim(),
+            year: p.year,
+            type: p.type,
+            venue: p.venue?.trim() || "",
+            doi: p.doi?.trim() || "",
+            authors: (p.authors ?? [])
+              .map((a) => a.trim())
+              .filter(Boolean)
+              .slice(0, 30),
+            abstract: p.abstract?.trim() || "",
+            tags: (p.tags ?? [])
+              .map((t) => t.trim())
+              .filter(Boolean)
+              .slice(0, 12),
+            url: p.url?.trim() || "",
+          }))
+          .filter((p) => p.title.length > 0)
+          .slice(0, 100);
+      }
+      if (data.projectsAndAwards !== undefined) {
+        patch.projectsAndAwards = data.projectsAndAwards
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 50);
+      }
+      if (data.books !== undefined) {
+        patch.books = data.books
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 50);
+      }
+      if (data.otherInfo !== undefined) patch.otherInfo = clean(data.otherInfo);
+    }
+    if (person.leadershipGroup !== null && data.message !== undefined) {
+      patch.message = clean(data.message);
+    }
     const existing = (await getPrivateContact(person.id)) ?? {
       phone: null,
       personalEmail: null,
@@ -120,6 +166,10 @@ export async function updateMyProfileAction(input: unknown) {
     revalidatePath(`/people/${person.slug}`);
     revalidatePath("/portal/profile");
     revalidatePath("/portal");
+    if (person.leadershipGroup !== null) {
+      revalidatePath("/");
+      revalidatePath("/leadership");
+    }
     return { slug: person.slug };
   });
 }
@@ -169,6 +219,10 @@ export async function updateMyProfilePhotoAction(input: unknown) {
     revalidatePath(`/people/${person.slug}`);
     revalidatePath("/portal/profile");
     revalidatePath("/portal");
+    if (person.leadershipGroup !== null) {
+      revalidatePath("/");
+      revalidatePath("/leadership");
+    }
     return { slug: person.slug, photoPath: nextPhotoPath };
   });
 }

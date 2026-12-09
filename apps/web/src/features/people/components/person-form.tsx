@@ -51,6 +51,13 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { savePersonAction } from "@/features/people/admin-actions";
 import { ContactListFields } from "@/features/people/components/contact-list-fields";
+import {
+  ProfilePublicationsEditor,
+  serializePublicationDrafts,
+  toPublicationDrafts,
+  type PublicationDraft,
+} from "@/features/people/components/profile-publications-editor";
+import { StringListField } from "@/features/people/components/string-list-field";
 import { PERSON_TYPE_LABEL } from "@/features/people/labels";
 import { applyFieldErrors } from "@/lib/forms";
 
@@ -80,6 +87,7 @@ const schema = z.object({
   headline: z.string().trim().max(600),
   bio: z.string().trim().max(20_000),
   message: z.string().trim().max(1500),
+  otherInfo: z.string().trim().max(20_000),
   publicEmail: z.string().trim().email("Enter a valid email").or(z.literal("")),
   visibility: personVisibility,
   rank: z.coerce.number().int().min(0).max(999),
@@ -113,6 +121,18 @@ export function PersonForm({
   });
   const [contactEmails, setContactEmails] = useState<string[]>(person?.contactEmails ?? []);
   const [contactPhones, setContactPhones] = useState<string[]>(person?.contactPhones ?? []);
+  const [academicInterests, setAcademicInterests] = useState<string[]>(person?.interests ?? []);
+  const [teachingExpertise, setTeachingExpertise] = useState<string[]>(
+    person?.teachingExpertise ?? [],
+  );
+  const [projectsAndAwards, setProjectsAndAwards] = useState<string[]>(
+    person?.projectsAndAwards ?? [],
+  );
+  const [books, setBooks] = useState<string[]>(person?.books ?? []);
+  const [publications, setPublications] = useState<PublicationDraft[]>(() =>
+    toPublicationDrafts(person?.researchPublications),
+  );
+  const [pubError, setPubError] = useState<string | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -131,6 +151,7 @@ export function PersonForm({
       headline: person?.headline ?? "",
       bio: person?.bio ?? "",
       message: person?.message ?? "",
+      otherInfo: person?.otherInfo ?? "",
       publicEmail: person?.publicEmail ?? "",
       visibility: person?.visibility ?? "public",
       rank: person?.rank ?? 100,
@@ -153,8 +174,26 @@ export function PersonForm({
   const leadership = form.watch("leadershipGroup");
   const academic = type === "student" || type === "alumni";
   const faculty = type === "teacher" || type === "staff";
+  const academicProfile = type === "teacher" || leadership !== "none";
 
   function onSubmit(v: Values) {
+    setPubError(null);
+    const isAcademicSubmit = v.type === "teacher" || v.leadershipGroup !== "none";
+    let parsedPubs: ReturnType<typeof serializePublicationDrafts> | null = null;
+    if (isAcademicSubmit) {
+      parsedPubs = serializePublicationDrafts(publications);
+      if (!parsedPubs.ok) {
+        setPubError(parsedPubs.error);
+        toast.error("Check research publications", { description: parsedPubs.error });
+        return;
+      }
+    }
+    const cleanItems = (list: string[], max = 50) =>
+      list
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, max);
+
     start(async () => {
       const res = await savePersonAction({
         id: person?.id,
@@ -167,19 +206,20 @@ export function PersonForm({
           links: Object.fromEntries(
             Object.entries(v.links).filter(([, u]) => u),
           ) as Person["links"],
-          interests: v.interests
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-            .slice(0, 20),
-          contactEmails: contactEmails
-            .map((e) => e.trim())
-            .filter(Boolean)
-            .slice(0, 3),
-          contactPhones: contactPhones
-            .map((p) => p.trim())
-            .filter(Boolean)
-            .slice(0, 3),
+          interests: isAcademicSubmit
+            ? cleanItems(academicInterests, 20)
+            : v.interests
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean)
+                .slice(0, 20),
+          teachingExpertise: isAcademicSubmit ? cleanItems(teachingExpertise, 50) : undefined,
+          researchPublications: isAcademicSubmit && parsedPubs?.ok ? parsedPubs.items : undefined,
+          projectsAndAwards: isAcademicSubmit ? cleanItems(projectsAndAwards, 50) : undefined,
+          books: isAcademicSubmit ? cleanItems(books, 50) : undefined,
+          otherInfo: isAcademicSubmit ? v.otherInfo : undefined,
+          contactEmails: cleanItems(contactEmails, 3),
+          contactPhones: cleanItems(contactPhones, 3),
           photoMediaId: photo.mediaId,
         },
       });
@@ -574,25 +614,35 @@ export function PersonForm({
                       {...field}
                     />
                   </FormControl>
+                  <FormDescription className="text-xs">
+                    Shown on the Leadership page and Executive cards on the home page — not on the
+                    profile page.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
           ) : null}
-          <FormField
-            control={form.control}
-            name="interests"
-            render={({ field }) => (
-              <FormItem className="min-w-0">
-                <FormLabel>Interests</FormLabel>
-                <FormControl>
-                  <Input className="w-full" placeholder="microgrids, embedded systems" {...field} />
-                </FormControl>
-                <FormDescription className="text-xs">Comma-separated, up to 20.</FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          {!academicProfile ? (
+            <FormField
+              control={form.control}
+              name="interests"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel>Interests</FormLabel>
+                  <FormControl>
+                    <Input
+                      className="w-full"
+                      placeholder="microgrids, embedded systems"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription className="text-xs">Comma-separated, up to 20.</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : null}
           <div className="flex min-w-0 flex-col gap-2">
             <FormLabel>Research areas</FormLabel>
             <ul className="grid gap-2 sm:grid-cols-2">
@@ -619,6 +669,87 @@ export function PersonForm({
             </ul>
           </div>
         </FormSection>
+
+        {academicProfile ? (
+          <>
+            <FormSection
+              title="Academic & research details"
+              description="Add items one by one — displayed as lists on Advisory Board, Joint Director, and faculty profiles."
+            >
+              <StringListField
+                label="Teaching expertise"
+                description="Courses taught, academic specializations, or supervision areas."
+                values={teachingExpertise}
+                onChange={setTeachingExpertise}
+                placeholder="e.g. Solid State Electronic Devices"
+                addLabel="Add teaching expertise"
+                disabled={pending}
+              />
+              <StringListField
+                label="Research interests"
+                description="Up to 20 research topics."
+                values={academicInterests}
+                onChange={setAcademicInterests}
+                placeholder="e.g. Perovskite solar cells"
+                addLabel="Add research interest"
+                max={20}
+                maxLength={60}
+                disabled={pending}
+              />
+              <StringListField
+                label="Projects & awards"
+                description="Funded research projects, grants, honours, and awards."
+                values={projectsAndAwards}
+                onChange={setProjectsAndAwards}
+                placeholder="e.g. University Research Grant (2025)"
+                addLabel="Add project or award"
+                disabled={pending}
+              />
+              <StringListField
+                label="Books"
+                description="Authored or edited books and book chapters."
+                values={books}
+                onChange={setBooks}
+                placeholder="e.g. Computational Materials Science (2024)"
+                addLabel="Add book"
+                disabled={pending}
+              />
+              <FormField
+                control={form.control}
+                name="otherInfo"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Others</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        className="w-full"
+                        rows={4}
+                        placeholder="Professional memberships, editorial boards, committees, certifications"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </FormSection>
+
+            <FormSection
+              title="Research publications"
+              description="Structured journal articles, conference papers, and book chapters displayed alongside linked lab papers."
+            >
+              <ProfilePublicationsEditor
+                items={publications}
+                onChange={(next) => {
+                  setPublications(next);
+                  setPubError(null);
+                }}
+                disabled={pending}
+                error={pubError}
+              />
+            </FormSection>
+          </>
+        ) : null}
 
         <FormSection title="Links">
           <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
