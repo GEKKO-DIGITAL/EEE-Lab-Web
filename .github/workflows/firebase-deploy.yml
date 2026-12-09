@@ -69,7 +69,7 @@ jobs:
         with:
           credentials_json: ${{ steps.target.outputs.using_prod == 'true' && secrets.FIREBASE_SERVICE_ACCOUNT_PROD || secrets.FIREBASE_SERVICE_ACCOUNT_DEV }}
 
-      - name: Deploy Firestore rules, indexes and Storage rules
+      - name: Deploy Firestore rules and indexes
         env:
           PROJECT_ID: ${{ steps.target.outputs.project }}
         run: |
@@ -77,6 +77,6 @@ jobs:
           echo "Deploying firebase rules/indexes to ${{ steps.target.outputs.label }} ($PROJECT_ID)"
           npx --yes firebase-tools@14 deploy \
             --config firebase/firebase.json \
-            --only firestore:rules,firestore:indexes,storage \
+            --only firestore:rules,firestore:indexes \
             --project "$PROJECT_ID" \
             --non-interactive
