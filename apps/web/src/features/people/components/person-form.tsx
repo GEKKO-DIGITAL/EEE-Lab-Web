@@ -213,10 +213,11 @@ export function PersonForm({
                 .map((s) => s.trim())
                 .filter(Boolean)
                 .slice(0, 20),
-          teachingExpertise: isAcademicSubmit ? cleanItems(teachingExpertise, 50) : [],
-          researchPublications: isAcademicSubmit && parsedPubs?.ok ? parsedPubs.items : [],
-          projectsAndAwards: isAcademicSubmit ? cleanItems(projectsAndAwards, 50) : [],
-          books: isAcademicSubmit ? cleanItems(books, 50) : [],
+          teachingExpertise: isAcademicSubmit ? cleanItems(teachingExpertise, 50) : undefined,
+          researchPublications: isAcademicSubmit && parsedPubs?.ok ? parsedPubs.items : undefined,
+          projectsAndAwards: isAcademicSubmit ? cleanItems(projectsAndAwards, 50) : undefined,
+          books: isAcademicSubmit ? cleanItems(books, 50) : undefined,
+          otherInfo: isAcademicSubmit ? v.otherInfo : undefined,
           contactEmails: cleanItems(contactEmails, 3),
           contactPhones: cleanItems(contactPhones, 3),
           photoMediaId: photo.mediaId,
@@ -614,7 +615,8 @@ export function PersonForm({
                     />
                   </FormControl>
                   <FormDescription className="text-xs">
-                    Shown on the landing page leadership cards only — not on the profile page.
+                    Shown on the Leadership page and Executive cards on the home page — not on the
+                    profile page.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

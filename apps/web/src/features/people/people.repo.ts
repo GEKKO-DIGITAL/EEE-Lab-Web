@@ -4,6 +4,7 @@ import { queryTokens } from "@eee/search";
 import {
   COLLECTIONS,
   labRole,
+  profilePublicationType,
   type LabRole,
   type LeadershipGroup,
   type Page,
@@ -69,6 +70,9 @@ function asPublications(value: unknown): NonNullable<PersonPublic["researchPubli
       continue;
     }
     const raw = item as Record<string, unknown>;
+    const parsedType = profilePublicationType.safeParse(raw.type);
+    const rawUrl = typeof raw.url === "string" ? raw.url.trim() : "";
+    const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
     const authors = Array.isArray(raw.authors)
       ? raw.authors.map((a) => String(a ?? "").trim()).filter(Boolean)
       : typeof raw.authors === "string" && raw.authors.trim()
@@ -77,9 +81,19 @@ function asPublications(value: unknown): NonNullable<PersonPublic["researchPubli
             .map((a) => a.trim())
             .filter(Boolean)
         : [];
+    const tags = Array.isArray(raw.tags)
+      ? raw.tags.map((t) => String(t ?? "").trim()).filter(Boolean)
+      : [];
     out.push({
-      ...(item as NonNullable<PersonPublic["researchPublications"]>[number]),
+      title: (raw.title as string).trim(),
+      year: raw.year as number,
+      type: parsedType.success ? parsedType.data : "other",
+      venue: typeof raw.venue === "string" ? raw.venue.trim() : "",
+      doi: typeof raw.doi === "string" ? raw.doi.trim() : "",
       authors,
+      abstract: typeof raw.abstract === "string" ? raw.abstract.trim() : "",
+      tags,
+      url,
     });
   }
   return out;

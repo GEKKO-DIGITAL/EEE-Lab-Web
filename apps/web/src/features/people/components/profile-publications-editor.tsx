@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { StringListField } from "@/features/people/components/string-list-field";
 
 export type PublicationDraft = {
+  id: string;
   title: string;
   year: string;
   type: ProfilePublicationType;
@@ -35,10 +36,17 @@ export type PublicationDraft = {
 };
 
 const MAX_PUBLICATIONS = 100;
+let draftCounter = 0;
+
+function nextDraftId(): string {
+  draftCounter += 1;
+  return `pub-new-${draftCounter}`;
+}
 
 export function toPublicationDrafts(items: ProfilePublication[] | undefined): PublicationDraft[] {
   if (!Array.isArray(items)) return [];
-  return items.map((p) => ({
+  return items.map((p, i) => ({
+    id: `pub-init-${i}`,
     title: p.title,
     year: String(p.year),
     type: p.type,
@@ -101,6 +109,12 @@ export function serializePublicationDrafts(
     if (url && !/^https?:\/\//i.test(url)) {
       return { ok: false, error: `Publication #${i + 1} publisher link must start with https://.` };
     }
+    if (tags.some((t) => t.length > 40)) {
+      return {
+        ok: false,
+        error: `Publication #${i + 1} has a keyword/tag longer than 40 characters.`,
+      };
+    }
     items.push({
       title,
       year,
@@ -140,6 +154,7 @@ export function ProfilePublicationsEditor({
     onChange([
       ...items,
       {
+        id: nextDraftId(),
         title: "",
         year: String(new Date().getFullYear()),
         type: "journal",
@@ -164,7 +179,10 @@ export function ProfilePublicationsEditor({
       ) : (
         <ul className="flex flex-col gap-4">
           {items.map((pub, i) => (
-            <li key={i} className="bg-surface/60 flex flex-col gap-4 rounded-xl border p-4 sm:p-5">
+            <li
+              key={pub.id}
+              className="bg-surface/60 flex flex-col gap-4 rounded-xl border p-4 sm:p-5"
+            >
               <div className="flex items-center justify-between gap-2 border-b pb-2.5">
                 <span className="num text-muted-foreground text-xs font-semibold uppercase tracking-wider">
                   Publication #{i + 1}
@@ -182,9 +200,9 @@ export function ProfilePublicationsEditor({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`pub-title-${i}`}>Title</Label>
+                <Label htmlFor={`pub-title-${pub.id}`}>Title</Label>
                 <Input
-                  id={`pub-title-${i}`}
+                  id={`pub-title-${pub.id}`}
                   value={pub.title}
                   maxLength={400}
                   disabled={disabled}
@@ -195,13 +213,13 @@ export function ProfilePublicationsEditor({
 
               <div className="grid gap-3 sm:grid-cols-[150px_110px_1fr]">
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`pub-type-${i}`}>Type</Label>
+                  <Label htmlFor={`pub-type-${pub.id}`}>Type</Label>
                   <Select
                     value={pub.type}
                     disabled={disabled}
                     onValueChange={(v) => updateAt(i, { type: v as ProfilePublicationType })}
                   >
-                    <SelectTrigger id={`pub-type-${i}`} className="w-full">
+                    <SelectTrigger id={`pub-type-${pub.id}`} className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -214,9 +232,9 @@ export function ProfilePublicationsEditor({
                   </Select>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`pub-year-${i}`}>Year</Label>
+                  <Label htmlFor={`pub-year-${pub.id}`}>Year</Label>
                   <Input
-                    id={`pub-year-${i}`}
+                    id={`pub-year-${pub.id}`}
                     type="text"
                     inputMode="numeric"
                     maxLength={4}
@@ -230,9 +248,9 @@ export function ProfilePublicationsEditor({
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`pub-venue-${i}`}>Venue (Journal / Conference)</Label>
+                  <Label htmlFor={`pub-venue-${pub.id}`}>Venue (Journal / Conference)</Label>
                   <Input
-                    id={`pub-venue-${i}`}
+                    id={`pub-venue-${pub.id}`}
                     value={pub.venue}
                     maxLength={240}
                     disabled={disabled}
@@ -244,9 +262,9 @@ export function ProfilePublicationsEditor({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`pub-doi-${i}`}>DOI (optional)</Label>
+                  <Label htmlFor={`pub-doi-${pub.id}`}>DOI (optional)</Label>
                   <Input
-                    id={`pub-doi-${i}`}
+                    id={`pub-doi-${pub.id}`}
                     className="num"
                     value={pub.doi}
                     maxLength={120}
@@ -256,9 +274,9 @@ export function ProfilePublicationsEditor({
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`pub-url-${i}`}>Publisher link (optional)</Label>
+                  <Label htmlFor={`pub-url-${pub.id}`}>Publisher link (optional)</Label>
                   <Input
-                    id={`pub-url-${i}`}
+                    id={`pub-url-${pub.id}`}
                     type="url"
                     inputMode="url"
                     value={pub.url}
@@ -283,9 +301,9 @@ export function ProfilePublicationsEditor({
               />
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`pub-tags-${i}`}>Keywords / tags (optional)</Label>
+                <Label htmlFor={`pub-tags-${pub.id}`}>Keywords / tags (optional)</Label>
                 <Input
-                  id={`pub-tags-${i}`}
+                  id={`pub-tags-${pub.id}`}
                   value={pub.tags}
                   maxLength={600}
                   disabled={disabled}
@@ -295,9 +313,9 @@ export function ProfilePublicationsEditor({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`pub-abstract-${i}`}>Abstract (optional)</Label>
+                <Label htmlFor={`pub-abstract-${pub.id}`}>Abstract (optional)</Label>
                 <Textarea
-                  id={`pub-abstract-${i}`}
+                  id={`pub-abstract-${pub.id}`}
                   rows={3}
                   maxLength={5000}
                   value={pub.abstract}

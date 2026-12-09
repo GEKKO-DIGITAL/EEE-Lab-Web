@@ -121,7 +121,8 @@ export function buildPersonDoc(
         ? cleanList(input.projectsAndAwards)
         : (ctx.existing?.projectsAndAwards ?? []),
     books: input.books !== undefined ? cleanList(input.books) : (ctx.existing?.books ?? []),
-    otherInfo: blank(input.otherInfo),
+    otherInfo:
+      input.otherInfo !== undefined ? blank(input.otherInfo) : (ctx.existing?.otherInfo ?? null),
     photoPath: ctx.existing?.photoPath ?? null,
     links: input.links
       ? (Object.fromEntries(

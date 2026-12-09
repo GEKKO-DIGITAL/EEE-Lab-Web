@@ -275,7 +275,7 @@ export function ProfileForm({
         {isLeader ? (
           <Fieldset
             title="Landing page message"
-            description="Shown on the home page leadership cards only — not displayed when viewing your profile page."
+            description="Shown on the Leadership page and Executive cards on the home page — not on the profile page."
           >
             <FormField
               control={form.control}

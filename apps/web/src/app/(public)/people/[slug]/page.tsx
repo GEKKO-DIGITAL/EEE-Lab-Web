@@ -29,6 +29,7 @@ import {
 } from "@/features/people/components/academic-profile-tabs";
 import { getPersonById, getPersonBySlug, toMember, toPublic } from "@/features/people/people.repo";
 import { listProjects } from "@/features/projects/projects.repo";
+import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { getViewer } from "@/lib/auth/session";
 
 // Sections that are switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
@@ -74,7 +75,7 @@ export default async function PersonPage({ params }: Props) {
   const manualPublications = [...(person.researchPublications ?? [])].sort(
     (a, b) => b.year - a.year,
   );
-  const [papers, projects, achievements, supervisor] = await Promise.all([
+  const [papers, projects, achievements, supervisor, researchAreas] = await Promise.all([
     listPapersByAuthor(person.id, 30).catch((err) => {
       console.error("[people/slug] failed to load papers", err);
       return [];
@@ -99,9 +100,22 @@ export default async function PersonPage({ params }: Props) {
           return null;
         })
       : Promise.resolve(null),
+    person.researchAreaIds.length > 0
+      ? getResearchAreasByIds(person.researchAreaIds).catch((err) => {
+          console.error("[people/slug] failed to load research areas", err);
+          return [];
+        })
+      : Promise.resolve([]),
   ]);
   const role = personRole(person);
-  const totalAcademicPubs = papers.length + (isAcademic ? manualPublications.length : 0);
+  const areaSlugById = new Map(researchAreas.map((a) => [a.id, a.slug]));
+  const researchAreaHref = (id: string | undefined) => {
+    const areaSlug = id ? areaSlugById.get(id) : undefined;
+    return areaSlug ? `/research/${areaSlug}` : "/research";
+  };
+  const linkedLabPaperCount = Math.max(person.paperCount, papers.length);
+  const totalPublications = linkedLabPaperCount + (isAcademic ? manualPublications.length : 0);
+  const hasMoreLabPapers = person.paperCount > papers.length;
 
   const academicTabs: AcademicProfileTab[] = [];
   if (isAcademic) {
@@ -127,7 +141,7 @@ export default async function PersonPage({ params }: Props) {
           <div className="flex max-w-3xl flex-wrap gap-2">
             {person.researchAreaNames.map((n, i) => (
               <Badge key={`area-${n}`} variant="secondary" asChild>
-                <Link href={`/research?area=${person.researchAreaIds[i] ?? ""}`}>{n}</Link>
+                <Link href={researchAreaHref(person.researchAreaIds[i])}>{n}</Link>
               </Badge>
             ))}
             {person.interests.map((t) => (
@@ -139,23 +153,28 @@ export default async function PersonPage({ params }: Props) {
         ),
       });
     }
-    if (totalAcademicPubs > 0) {
+    if (totalPublications > 0) {
       academicTabs.push({
         id: "publications",
         label: "Research publications",
-        count: totalAcademicPubs,
+        count: totalPublications,
         content: (
           <div className="flex flex-col gap-6">
             <SectionHeader
               eyebrow="Research publications"
-              title={`${totalAcademicPubs} publication${totalAcademicPubs === 1 ? "" : "s"}`}
+              title={`${totalPublications} publication${totalPublications === 1 ? "" : "s"}`}
+              description={
+                hasMoreLabPapers
+                  ? `Showing the latest ${papers.length} of ${person.paperCount} linked lab papers.`
+                  : undefined
+              }
               action={
-                papers.length > 0 ? (
+                linkedLabPaperCount > 0 ? (
                   <Link
                     href={`/papers?author=${person.id}`}
                     className="text-primary text-sm font-medium hover:underline"
                   >
-                    Filter publications
+                    {hasMoreLabPapers ? "View all linked lab papers" : "Filter publications"}
                   </Link>
                 ) : undefined
               }
@@ -321,12 +340,9 @@ export default async function PersonPage({ params }: Props) {
                 </a>
               </Row>
             ))}
-            {person.paperCount > 0 || (isAcademic && manualPublications.length > 0) ? (
+            {totalPublications > 0 ? (
               <Row label="Publications">
-                <span className="num">
-                  {Math.max(person.paperCount, papers.length) +
-                    (isAcademic ? manualPublications.length : 0)}
-                </span>
+                <span className="num">{totalPublications}</span>
               </Row>
             ) : null}
             {person.projectCount > 0 ? (
@@ -339,7 +355,7 @@ export default async function PersonPage({ params }: Props) {
             <div className="flex flex-wrap gap-2">
               {person.researchAreaNames.map((n, i) => (
                 <Badge key={n} variant="secondary" asChild>
-                  <Link href={`/research?area=${person.researchAreaIds[i] ?? ""}`}>{n}</Link>
+                  <Link href={researchAreaHref(person.researchAreaIds[i])}>{n}</Link>
                 </Badge>
               ))}
             </div>
@@ -484,12 +500,16 @@ function BulletList({ items }: { items: string[] }) {
 }
 
 function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
-  const doiHref = pub.doi
-    ? /^https?:\/\//i.test(pub.doi)
-      ? pub.doi
-      : `https://doi.org/${pub.doi}`
-    : null;
-  const href = pub.url || doiHref;
+  const cleanDoi = pub.doi
+    ? pub.doi
+        .trim()
+        .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
+        .replace(/^doi:\s*/i, "")
+        .trim()
+    : "";
+  const doiHref = cleanDoi ? `https://doi.org/${encodeURI(cleanDoi)}` : null;
+  const safeUrl = pub.url && /^https?:\/\//i.test(pub.url) ? pub.url : null;
+  const href = safeUrl || doiHref;
   const tags = pub.tags ?? [];
   const authorsText = Array.isArray(pub.authors) ? pub.authors.join(", ") : (pub.authors ?? "");
 
@@ -516,16 +536,16 @@ function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
             variant="outline"
             className="num text-[10px] font-semibold uppercase tracking-wider"
           >
-            {PROFILE_PUBLICATION_TYPE_LABEL[pub.type]}
+            {PROFILE_PUBLICATION_TYPE_LABEL[pub.type] ?? PROFILE_PUBLICATION_TYPE_LABEL.other}
           </Badge>
-          {pub.doi && doiHref ? (
+          {cleanDoi && doiHref ? (
             <a
               href={doiHref}
               target="_blank"
               rel="noopener noreferrer"
               className="num text-primary hover:underline"
             >
-              DOI: {pub.doi}
+              DOI: {cleanDoi}
             </a>
           ) : null}
         </div>
