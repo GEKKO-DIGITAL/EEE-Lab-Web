@@ -15,7 +15,6 @@ env:
   AUTH_MODE: demo
   NEXT_PUBLIC_AUTH_MODE: demo
   NEXT_PUBLIC_REALTIME_ENABLED: "true"
-  NEXT_PUBLIC_SITE_URL: http://localhost:3100
   E2E_DEMO_AUTH: "1"
   SESSION_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
   NEXT_TELEMETRY_DISABLED: "1"
@@ -38,6 +37,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+        env:
+          NEXT_PUBLIC_SITE_URL: http://localhost:3100
       - name: Upload Next.js build for E2E
         uses: actions/upload-artifact@v7
         with:
