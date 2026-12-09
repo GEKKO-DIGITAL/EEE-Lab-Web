@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
+import { parseAsBoolean, parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
 import { Link2, Plus } from "lucide-react";
 
 import { LAB_ROLE_LABEL, personType, type PersonType } from "@eee/schemas";
@@ -18,9 +18,10 @@ import {
   PeopleSupervisorActions,
   type PeopleSupervisorActionRow,
 } from "@/features/supervisor-requests/components/people-supervisor-actions";
+import type { PersonAdminRow } from "@/app/api/admin/people/route";
 import { formatRelative } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
-import type { PersonAdminRow } from "@/app/api/admin/people/route";
+import { cn } from "@/lib/utils";
 
 const VIS_TONE: Record<string, string> = {
   public: "published",
@@ -32,8 +33,16 @@ export function PeopleAdminTable() {
   const [filters, setFilters] = useQueryStates({
     type: parseAsStringEnum([...personType.options]),
     q: parseAsString.withDefault(""),
+    supervisorPending: parseAsBoolean.withDefault(false),
   });
-  const params = useMemo(() => ({ type: filters.type, q: filters.q || null }), [filters]);
+  const params = useMemo(
+    () => ({
+      type: filters.type,
+      q: filters.q || null,
+      supervisorPending: filters.supervisorPending || null,
+    }),
+    [filters],
+  );
 
   const columns = useMemo<ColumnDef<PersonAdminRow, unknown>[]>(
     () => [
@@ -185,15 +194,39 @@ export function PeopleAdminTable() {
               </Link>
             </Button>
           </div>
-          <FilterChips
-            value={filters.type ?? ""}
-            onChange={(v) => void setFilters({ type: v ? (v as PersonType) : null })}
-            options={personType.options.map((t) => ({
-              value: t,
-              label: PERSON_TYPE_LABEL_PLURAL[t],
-            }))}
-            allLabel="Everyone"
-          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <FilterChips
+              value={filters.type ?? ""}
+              onChange={(v) => void setFilters({ type: v ? (v as PersonType) : null })}
+              options={personType.options.map((t) => ({
+                value: t,
+                label: PERSON_TYPE_LABEL_PLURAL[t],
+              }))}
+              allLabel="Everyone"
+            />
+            <button
+              type="button"
+              aria-pressed={filters.supervisorPending}
+              onClick={() =>
+                void setFilters({ supervisorPending: filters.supervisorPending ? null : true })
+              }
+              className={cn(
+                "press inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] font-medium transition-colors sm:ml-auto",
+                filters.supervisorPending
+                  ? "border-amber-600 bg-amber-500 text-white"
+                  : "border-border bg-card text-foreground/80 hover:border-foreground/30 hover:text-foreground",
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "size-2 rounded-full",
+                  filters.supervisorPending ? "bg-white" : "bg-amber-400",
+                )}
+              />
+              Pending
+            </button>
+          </div>
         </div>
       }
     />

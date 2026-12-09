@@ -36,8 +36,7 @@ export type Dataset = {
 };
 
 /**
- * Starting site settings. Contact details are IIUC's public ones until the lab has its own; an
- * admin changes all of this in Site settings.
+ * Starting site settings for the lab. An admin can still change these in Site settings.
  */
 export function initialSettings(now: string): SiteSettings {
   return {
@@ -47,8 +46,8 @@ export function initialSettings(now: string): SiteSettings {
     heroTitle: "Materials Research and Simulation Lab",
     heroSubtitle:
       "A research group of the Department of EEE at IIUC, directed by Dr. Md. Zahid Hasan and Md. Rasheduzzaman, where students study and simulate materials from thesis project to graduate school.",
-    contactEmail: "info@iiuc.ac.bd",
-    contactPhone: "+880 9613-230505",
+    contactEmail: "mrsl.eee@iiuc.ac.bd",
+    contactPhone: "",
     address:
       "Department of Electrical and Electronic Engineering, International Islamic University Chittagong, Kumira, Chattogram-4318, Bangladesh",
     social: {

@@ -29,6 +29,8 @@ const ORDER: OrderBy[] = [
   ["year", "desc"],
   ["createdAt", "desc"],
 ];
+/** Admin "All" (no status equality) — single-field order avoids a missing year+createdAt composite. */
+const ORDER_ALL: OrderBy[] = [["createdAt", "desc"]];
 
 async function col() {
   const db = await getDb();
@@ -48,13 +50,14 @@ export async function listPapers(params: PapersListParams): Promise<Page<PaperPu
   if (params.year) where.push(["year", "==", params.year]);
   if (params.type) where.push(["type", "==", params.type]);
   if (params.createdBy) where.push(["createdBy", "==", params.createdBy]);
+  const order = status === "all" ? ORDER_ALL : ORDER;
 
   // Only one array-contains per query: search > author > research area.
   if (params.q && params.q.trim()) {
     const { primary, fallback } = queryTokens(params.q);
     let rows = await c.query(
       pageSpec(
-        { where: [...where, ["searchTokens", "array-contains", primary]], orderBy: ORDER },
+        { where: [...where, ["searchTokens", "array-contains", primary]], orderBy: order },
         params.limit,
         params.cursor,
       ),
@@ -62,20 +65,20 @@ export async function listPapers(params: PapersListParams): Promise<Page<PaperPu
     if (rows.length === 0 && fallback && !params.cursor) {
       rows = await c.query(
         pageSpec(
-          { where: [...where, ["searchTokens", "array-contains", fallback]], orderBy: ORDER },
+          { where: [...where, ["searchTokens", "array-contains", fallback]], orderBy: order },
           params.limit,
           null,
         ),
       );
     }
-    return toPage(rows, params.limit, ORDER, toPaperPublic);
+    return toPage(rows, params.limit, order, toPaperPublic);
   }
   if (params.authorId) where.push(["authorIds", "array-contains", params.authorId]);
   else if (params.researchAreaId)
     where.push(["researchAreaIds", "array-contains", params.researchAreaId]);
 
-  const rows = await c.query(pageSpec({ where, orderBy: ORDER }, params.limit, params.cursor));
-  return toPage(rows, params.limit, ORDER, toPaperPublic);
+  const rows = await c.query(pageSpec({ where, orderBy: order }, params.limit, params.cursor));
+  return toPage(rows, params.limit, order, toPaperPublic);
 }
 
 export async function getPaper(id: string): Promise<Paper | null> {

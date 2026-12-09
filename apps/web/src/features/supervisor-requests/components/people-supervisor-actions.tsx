@@ -138,7 +138,22 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
       </DropdownMenu>
 
       <Dialog open={mode !== null} onOpenChange={(o) => !o && close()}>
-        <DialogContent className="gap-4 sm:max-w-md" data-no-row>
+        <DialogContent
+          className="gap-4 sm:max-w-md"
+          data-no-row
+          onPointerDownOutside={(e) => {
+            const t = e.target as HTMLElement | null;
+            if (t?.closest?.("[data-radix-popper-content-wrapper],[data-slot=popover-content]")) {
+              e.preventDefault();
+            }
+          }}
+          onInteractOutside={(e) => {
+            const t = e.target as HTMLElement | null;
+            if (t?.closest?.("[data-radix-popper-content-wrapper],[data-slot=popover-content]")) {
+              e.preventDefault();
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle className="pr-6 text-left">
               {mode === "allocate"

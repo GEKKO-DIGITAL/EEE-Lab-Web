@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { listAchievementsForPerson } from "@/features/achievements/achievements.repo";
 import { listPapersByAuthor } from "@/features/papers/papers.repo";
-import { getPersonBySlug, toMember, toPublic } from "@/features/people/people.repo";
+import { getPersonById, getPersonBySlug, toMember, toPublic } from "@/features/people/people.repo";
 import { listProjects } from "@/features/projects/projects.repo";
 import { getViewer } from "@/lib/auth/session";
 
@@ -58,7 +58,7 @@ export default async function PersonPage({ params }: Props) {
   const person =
     member || isOwnerOrStaff ? await toMember(raw) : { ...(await toPublic(raw)), studentId: null };
   const isTeacher = person.type === "teacher";
-  const [papers, projects, achievements] = await Promise.all([
+  const [papers, projects, achievements, supervisor] = await Promise.all([
     listPapersByAuthor(person.id, 30).catch((err) => {
       console.error("[people/slug] failed to load papers", err);
       return [];
@@ -77,6 +77,12 @@ export default async function PersonPage({ params }: Props) {
           return [];
         })
       : Promise.resolve([]),
+    person.supervisorPersonId
+      ? getPersonById(person.supervisorPersonId).catch((err) => {
+          console.error("[people/slug] failed to load supervisor", err);
+          return null;
+        })
+      : Promise.resolve(null),
   ]);
   const role = personRole(person);
 
@@ -127,6 +133,13 @@ export default async function PersonPage({ params }: Props) {
             {person.batch ? (
               <Row label="Batch">
                 <span className="num">{person.batch}</span>
+              </Row>
+            ) : null}
+            {supervisor ? (
+              <Row label="Supervisor">
+                <Link href={`/people/${supervisor.slug}`} className="text-primary hover:underline">
+                  {supervisor.fullName}
+                </Link>
               </Row>
             ) : null}
             {person.session ? (

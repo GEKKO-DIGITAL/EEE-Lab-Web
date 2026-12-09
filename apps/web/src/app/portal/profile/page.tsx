@@ -124,7 +124,14 @@ export default async function ProfilePage() {
             <div className="min-w-0">
               <dt className="inline">Supervisor </dt>
               <dd className="text-foreground inline break-words font-medium">
-                {allocatedSupervisor.fullName}
+                <Link
+                  href={`/people/${allocatedSupervisor.slug}`}
+                  className="text-primary hover:underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {allocatedSupervisor.fullName}
+                </Link>
               </dd>
             </div>
           ) : null}

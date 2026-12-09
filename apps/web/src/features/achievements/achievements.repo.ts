@@ -14,6 +14,8 @@ const ORDER: OrderBy[] = [
   ["year", "desc"],
   ["createdAt", "desc"],
 ];
+/** Admin list with drafts (no status equality) — avoids a missing year+createdAt composite. */
+const ORDER_ALL: OrderBy[] = [["createdAt", "desc"]];
 
 async function col() {
   const db = await getDb();
@@ -34,8 +36,10 @@ export async function listAchievements(params: {
   const c = await col();
   const where: Where[] = params.includeDrafts ? [] : [["status", "==", "published"]];
   if (params.kind) where.push(["kind", "==", params.kind]);
-  const rows = await c.query(pageSpec({ where, orderBy: ORDER }, params.limit, params.cursor));
-  return toPage(rows, params.limit, ORDER, toAchievementPublic);
+  // Admin includeDrafts drops the status equality; use createdAt-only order until composites deploy.
+  const order = params.includeDrafts ? ORDER_ALL : ORDER;
+  const rows = await c.query(pageSpec({ where, orderBy: order }, params.limit, params.cursor));
+  return toPage(rows, params.limit, order, toAchievementPublic);
 }
 
 export async function listAchievementsForPerson(personId: string): Promise<AchievementPublic[]> {

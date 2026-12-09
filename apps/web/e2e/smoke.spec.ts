@@ -86,10 +86,16 @@ test.describe("public site", () => {
   });
 
   test("sections the lab does not use yet return 404", async ({ page }) => {
-    for (const url of ["/projects", "/achievements"]) {
+    for (const url of ["/projects"]) {
       const res = await page.request.get(url);
       expect(res.status(), url).toBe(404);
     }
+  });
+
+  test("achievements is publicly reachable", async ({ page }) => {
+    test.setTimeout(120_000);
+    const res = await page.goto("/achievements", { waitUntil: "domcontentloaded" });
+    expect(res?.status()).toBe(200);
   });
 
   test("unknown routes show the friendly 404", async ({ page }) => {

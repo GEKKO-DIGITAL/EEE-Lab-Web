@@ -91,7 +91,10 @@ describe("middleware security & RBAC enforcement", () => {
   it("allows admin on people, accounts, settings and system with nonce CSP", async () => {
     const rAdmin = await middleware(makeReq("/portal/admin/people", await cookieFor("admin")));
     expect(rAdmin.status).toBe(200);
-    expect(rAdmin.headers.get("content-security-policy")).toMatch(/nonce-/);
+    const csp = rAdmin.headers.get("content-security-policy") ?? "";
+    expect(csp).toMatch(/nonce-/);
+    // Non-production CSP must not upgrade http://localhost refresh redirects to https.
+    expect(csp).not.toMatch(/upgrade-insecure-requests/);
 
     const rAccounts = await middleware(makeReq("/portal/admin/accounts", await cookieFor("admin")));
     expect(rAccounts.status).toBe(200);

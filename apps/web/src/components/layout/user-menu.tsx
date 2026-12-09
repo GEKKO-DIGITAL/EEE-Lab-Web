@@ -60,7 +60,7 @@ export function UserMenu({ viewer }: { viewer: ViewerChip }) {
       />
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="ring-offset-background focus-visible:ring-ring ml-1 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+          className="ring-offset-background focus-visible:ring-ring ml-1 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
           aria-label="Account menu"
           disabled={signingOut}
         >

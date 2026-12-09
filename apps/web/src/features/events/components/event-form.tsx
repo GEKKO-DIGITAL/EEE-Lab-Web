@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -34,6 +35,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { saveEventAction } from "@/features/events/actions";
 import { applyFieldErrors } from "@/lib/forms";
+import { keys } from "@/lib/query/keys";
 
 const AUDIENCE: { value: Event["audience"]; label: string; hint: string }[] = [
   { value: "public", label: "Public", hint: "Listed on the website" },
@@ -84,6 +86,7 @@ export function EventForm({
   backHref: string;
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const [pending, start] = useTransition();
   const [organizers, setOrganizers] = useState<PickedPerson[]>(initialOrganizers);
   const [cover, setCover] = useState<CoverMediaValue>({
@@ -138,6 +141,8 @@ export function EventForm({
         });
         if (res.ok) {
           toast.success(status === "published" ? "Event published" : "Saved as draft");
+          void qc.invalidateQueries({ queryKey: ["admin", "table", "events"] });
+          void qc.invalidateQueries({ queryKey: keys.events.all });
           router.push(backHref);
           router.refresh();
         } else {

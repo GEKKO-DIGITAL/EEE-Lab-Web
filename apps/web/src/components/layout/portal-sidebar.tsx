@@ -68,7 +68,14 @@ export function PortalSidebar({
                 <Icon name={item.icon} className="size-4 shrink-0" />
                 <span className="truncate">{item.label}</span>
                 {badge ? (
-                  <span className="num bg-copper/15 text-copper ml-auto rounded-full px-1.5 py-px text-[10px] font-semibold">
+                  <span
+                    className="num bg-copper/15 text-copper ml-auto rounded-full px-1.5 py-px text-[10px] font-semibold"
+                    aria-label={
+                      item.badgeKey === "pendingSupervisorRequests"
+                        ? `${badge} pending supervisor ${badge === 1 ? "request" : "requests"}`
+                        : undefined
+                    }
+                  >
                     {badge > 99 ? "99+" : badge}
                   </span>
                 ) : null}

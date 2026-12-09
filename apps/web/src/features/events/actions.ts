@@ -173,7 +173,7 @@ export async function saveEventAction(raw: unknown) {
           body:
             merged.summary ||
             `Scheduled for ${merged.location ?? (merged.isOnline ? "Online" : "EEE Department")}.`,
-          href: `/portal/events/${existing.slug}`,
+          href: `/events/${existing.slug}`,
           actorName: user.displayName,
           dedupeKey: `event:publish:${existing.id}`,
         });
@@ -190,7 +190,7 @@ export async function saveEventAction(raw: unknown) {
             category: "event",
             title: `Event cancelled: ${merged.title}`,
             body: "An event you registered for has been unpublished or cancelled.",
-            href: "/portal/events",
+            href: "/events",
             actorName: user.displayName,
             dedupeKey: `event:cancel:${existing.id}:${now}`,
           });
@@ -202,7 +202,7 @@ export async function saveEventAction(raw: unknown) {
             category: "event",
             title: `Event updated: ${merged.title}`,
             body: "The schedule or location for an event you registered for has changed.",
-            href: `/portal/events/${existing.slug}`,
+            href: `/events/${existing.slug}`,
             actorName: user.displayName,
             dedupeKey: `event:update:${existing.id}:${now}`,
           });
@@ -269,7 +269,7 @@ export async function saveEventAction(raw: unknown) {
         body:
           ev.summary ||
           `Scheduled for ${ev.location ?? (ev.isOnline ? "Online" : "EEE Department")}.`,
-        href: `/portal/events/${ev.slug}`,
+        href: `/events/${ev.slug}`,
         actorName: user.displayName,
         dedupeKey: `event:publish:${ev.id}`,
       });
@@ -307,7 +307,7 @@ export async function deleteEventAction(eventId: string) {
         category: "event",
         title: `Event cancelled: ${ev.title}`,
         body: "An event you registered for has been removed.",
-        href: "/portal/events",
+        href: "/events",
         actorName: user.displayName,
         dedupeKey: `event:delete:${ev.id}`,
       });
