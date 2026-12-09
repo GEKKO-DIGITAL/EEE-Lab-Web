@@ -24,12 +24,15 @@ export function MediaCarousel({
   items,
   label,
   className,
+  mediaClassName,
   variant = "card",
 }: {
   items: MediaCarouselItem[];
   /** Accessible name for the carousel region. */
   label: string;
   className?: string;
+  /** Optional classes applied to the slide media container (e.g. to cap banner height). */
+  mediaClassName?: string;
   /** `photo` = image slide with a small caption under it (gallery). */
   variant?: "card" | "photo";
 }) {
@@ -126,7 +129,12 @@ export function MediaCarousel({
               href={item.href}
               className="glow-card bg-card ease-out-quart hover:border-foreground/20 group flex h-full flex-col overflow-hidden rounded-lg border transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md"
             >
-              <div className="bg-surface-2 relative aspect-[2/1] w-full shrink-0 overflow-hidden">
+              <div
+                className={cn(
+                  "bg-surface-2 relative aspect-[2/1] w-full shrink-0 overflow-hidden",
+                  mediaClassName,
+                )}
+              >
                 {item.imageUrl ? (
                   <Image
                     src={item.imageUrl}

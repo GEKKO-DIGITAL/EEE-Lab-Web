@@ -320,17 +320,15 @@ export function HomeSkeleton() {
       <Container className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-20 2xl:gap-28 2xl:py-24">
         <div className="flex flex-col gap-8">
           <SectionHeaderSkeleton />
-          <div className="flex flex-col items-center gap-4">
-            <Skeleton className="h-44 w-full max-w-3xl rounded-xl" />
-            <div className="grid w-full gap-4 md:grid-cols-2">
-              <Skeleton className="h-36 rounded-xl" />
-              <Skeleton className="h-36 rounded-xl" />
-            </div>
-          </div>
+          <CardGridSkeleton count={4} cols="sm:grid-cols-2 lg:grid-cols-4" />
         </div>
         <div className="flex flex-col gap-8">
           <SectionHeaderSkeleton />
           <CardGridSkeleton count={3} cols="sm:grid-cols-2 lg:grid-cols-3" />
+        </div>
+        <div className="flex flex-col gap-8">
+          <SectionHeaderSkeleton />
+          <RowListSkeleton count={5} />
         </div>
       </Container>
       <span className="sr-only">Loading…</span>
