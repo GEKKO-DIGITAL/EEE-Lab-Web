@@ -1,10 +1,12 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
 
 import { contactInput, type Message } from "@eee/schemas";
 
 import { createMessage } from "@/features/inbox/messages.repo";
+import { CACHE_TAGS } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId } from "@/lib/ids";
@@ -45,6 +47,7 @@ export async function sendContactMessageAction(input: unknown, appCheckToken?: s
       ip,
     };
     await createMessage(message);
+    revalidateTag(CACHE_TAGS.badges);
     return { ok: true as const };
   });
 }

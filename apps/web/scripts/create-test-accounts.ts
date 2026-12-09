@@ -3,7 +3,7 @@
  *
  *   pnpm test-accounts --out ../../secrets/dev-test-accounts.md --yes
  *
- * - Refuses any project whose id does not end in `-dev`: never run this against production.
+ * - Refuses any project whose id does not end in `-dev` or `-demo`: never run this against production.
  * - Admin gets full access (masteradmin) so the team can check every screen.
  * - Student and alumni each get a hidden test profile, so editing a profile never touches a real
  *   member's page.
@@ -53,8 +53,10 @@ function password(): string {
 
 async function main() {
   const projectId = process.env.FIREBASE_PROJECT_ID ?? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  if (!projectId?.endsWith("-dev")) {
-    console.error(`Refusing to run: project "${projectId ?? "(unset)"}" is not a -dev project.`);
+  if (!projectId || !(projectId.endsWith("-dev") || projectId.endsWith("-demo"))) {
+    console.error(
+      `Refusing to run: project "${projectId ?? "(unset)"}" is not a -dev or -demo project.`,
+    );
     process.exit(1);
   }
   const out = arg("out");

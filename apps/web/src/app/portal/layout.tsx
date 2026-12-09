@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { isNotificationRole, toViewerChip } from "@eee/schemas";
 
-import { PortalSidebar, type PortalBadges } from "@/components/layout/portal-sidebar";
+import { PortalSidebar } from "@/components/layout/portal-sidebar";
 import { PortalTopbar } from "@/components/layout/portal-topbar";
 import { NotificationsProvider } from "@/features/notifications/client/notifications-provider";
 import {
@@ -30,10 +30,10 @@ export default async function PortalLayout({ children }: { children: React.React
     redirect("/api/auth/refresh?next=/portal");
   }
   const viewer = toSessionUser(currentUser);
-  const directoryPhotoUrl = await viewerPhotoUrl(viewer.personId);
 
   // Pending users get a minimal shell without the sidebar.
   if (viewer.role === "pending") {
+    const directoryPhotoUrl = await viewerPhotoUrl(viewer.personId);
     return (
       <div className="flex min-h-dvh flex-col">
         <PortalTopbar viewer={toViewerChip(viewer, { photoUrl: directoryPhotoUrl })} badges={{}} />
@@ -42,7 +42,10 @@ export default async function PortalLayout({ children }: { children: React.React
     );
   }
 
-  const badges: PortalBadges = await getPortalBadges(viewer);
+  const [directoryPhotoUrl, badges] = await Promise.all([
+    viewerPhotoUrl(viewer.personId),
+    getPortalBadges(viewer),
+  ]);
   const chip = toViewerChip(viewer, { photoUrl: directoryPhotoUrl });
 
   const shell = (

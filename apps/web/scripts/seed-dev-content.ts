@@ -3,7 +3,7 @@
  *
  *   pnpm seed:dev-content --yes
  *
- * - Refuses any project whose id does not end in `-dev`.
+ * - Refuses any project whose id does not end in `-dev` or `-demo`.
  * - Publications are real: the Joint Directors' works from their public ORCID records, with
  *   authors, venue and abstract from Crossref. Lab members are linked when their name matches.
  * - Research areas are derived from those publications' topics.
@@ -153,8 +153,10 @@ const AREAS: Array<{
 
 async function main() {
   const projectId = process.env.FIREBASE_PROJECT_ID ?? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  if (!projectId?.endsWith("-dev")) {
-    console.error(`Refusing to run: project "${projectId ?? "(unset)"}" is not a -dev project.`);
+  if (!projectId || !(projectId.endsWith("-dev") || projectId.endsWith("-demo"))) {
+    console.error(
+      `Refusing to run: project "${projectId ?? "(unset)"}" is not a -dev or -demo project.`,
+    );
     process.exit(1);
   }
   requireConfirm(`About to write real publications, areas and news to ${projectId}.`);

@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
+import { CACHE_TAGS } from "@/lib/cache";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 
@@ -13,6 +14,7 @@ import { getMessage, updateMessage } from "./messages.repo";
 const id = z.string().min(1).max(128);
 
 function bust() {
+  revalidateTag(CACHE_TAGS.badges);
   revalidatePath("/portal/admin");
   revalidatePath("/portal/admin/inbox");
 }

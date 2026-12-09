@@ -8,7 +8,7 @@ import { isPublicRouteDisabled } from "@eee/rbac";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
 import { Spotlight } from "@/components/astryx/spotlight";
-import { LeaderCard, LeadershipTiers } from "@/components/cards/leader-card";
+import { LeaderCard } from "@/components/cards/leader-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
@@ -36,6 +36,7 @@ import { listAllAlumni, listLabStudents, listLeadership } from "@/features/peopl
 import { listResearchAreas } from "@/features/research/research.repo";
 import { getSiteSettings } from "@/features/site/site.repo";
 import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const revalidate = 300;
 
@@ -50,39 +51,34 @@ export default function HomePage() {
         <Suspense fallback={null}>
           <AboutSection />
         </Suspense>
-        <Suspense fallback={<PeopleGridSkeleton count={2} />}>
-          <LeadershipSection />
-        </Suspense>
-        <Suspense fallback={<CardGridSkeleton count={4} />}>
+        <Suspense fallback={<CardGridSkeleton count={4} cols="sm:grid-cols-2 lg:grid-cols-4" />}>
           <ResearchSection />
         </Suspense>
         <Suspense fallback={<CardGridSkeleton count={3} />}>
           <HighlightsSection />
         </Suspense>
+        <Suspense fallback={<RowListSkeleton count={5} />}>
+          <PapersSection />
+        </Suspense>
         <Suspense fallback={<RowListSkeleton count={3} />}>
           <AchievementsSection />
         </Suspense>
+        <Suspense fallback={<PeopleGridSkeleton count={2} />}>
+          <LeadershipSection />
+        </Suspense>
+        <Suspense fallback={<CardGridSkeleton count={2} cols="lg:grid-cols-2" />}>
+          <CommunitySection />
+        </Suspense>
         <Suspense
           fallback={
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-8">
-              <CardGridSkeleton count={2} cols="grid-cols-2" />
-              <CardGridSkeleton count={2} cols="grid-cols-2" />
+            <div className="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
+              <RowListSkeleton count={4} lines={1} />
+              <CardGridSkeleton count={1} cols="grid-cols-1" />
             </div>
           }
         >
-          <EventsAndGallerySection />
+          <UpdatesSection />
         </Suspense>
-        <Suspense fallback={<PeopleGridSkeleton count={4} />}>
-          <CommunitySection />
-        </Suspense>
-        <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr] lg:gap-16">
-          <Suspense fallback={<RowListSkeleton count={5} />}>
-            <PapersSection />
-          </Suspense>
-          <Suspense fallback={<RowListSkeleton count={4} lines={1} />}>
-            <NewsSection />
-          </Suspense>
-        </div>
         <Suspense fallback={<CardGridSkeleton count={2} cols="lg:grid-cols-2" />}>
           <CollaborationSection />
         </Suspense>
@@ -270,69 +266,118 @@ async function AchievementsSection() {
 }
 
 /**
- * Events + Gallery side by side on large screens, stacked on small ones.
- * Each strip shows compact side-by-side cards (one on narrow phones) with auto + manual slide.
+ * Time-sensitive lab updates grouped together: Latest news alongside a compact Featured events
+ * carousel (with Gallery paired cleanly when present, and solo carousels capped so they never
+ * stretch into an oversized full-width banner).
  */
-async function EventsAndGallerySection() {
+async function UpdatesSection() {
   const showEvents = !isPublicRouteDisabled("/events");
   const showGallery = !isPublicRouteDisabled("/gallery");
-  const [events, slides] = await Promise.all([
+  const [pinned, latest, events, slides] = await Promise.all([
+    listPinnedNews(null, 1),
+    listNews({ role: null, limit: 4 }),
     showEvents ? listFeaturedEvents(6) : Promise.resolve([]),
     showGallery ? listLandingGallerySlides({ slideLimit: 18 }) : Promise.resolve([]),
   ]);
-  if (events.length === 0 && slides.length === 0) return null;
+  const newsItems = [
+    ...pinned,
+    ...latest.items.filter((n) => !pinned.some((p) => p.id === n.id)),
+  ].slice(0, 4);
 
-  const both = events.length > 0 && slides.length > 0;
-  return (
-    <section className={`grid items-stretch gap-8 ${both ? "lg:grid-cols-2 lg:gap-8" : ""}`}>
-      {events.length > 0 ? (
-        <div className="flex min-w-0 flex-col gap-4">
-          <SectionHeader
-            eyebrow="Events"
-            title="Featured events"
-            action={<MoreLink href="/events">All events</MoreLink>}
-          />
-          <div className="flex min-h-0 flex-1 flex-col">
-            <MediaCarousel
-              label="Featured events"
-              items={events.map((e) => ({
-                id: e.id,
-                href: `/events/${e.slug}`,
-                title: e.title,
-                imageUrl: e.coverUrl,
-                meta: `${EVENT_TYPE_LABEL[e.type]} · ${formatDate(e.startAt)}`,
-                summary: e.summary,
-                badge: e.featured ? "Featured" : null,
-              }))}
-            />
-          </div>
+  if (newsItems.length === 0 && events.length === 0 && slides.length === 0) return null;
+
+  const hasNews = newsItems.length > 0;
+  const hasEvents = events.length > 0;
+  const hasGallery = slides.length > 0;
+
+  const eventsBlock = hasEvents ? (
+    <div className="flex min-w-0 flex-col gap-5">
+      <SectionHeader
+        eyebrow="Events"
+        title="Featured events"
+        action={<MoreLink href="/events">All events</MoreLink>}
+      />
+      <MediaCarousel
+        label="Featured events"
+        mediaClassName="aspect-[16/9] max-h-60 sm:max-h-64"
+        items={events.map((e) => ({
+          id: e.id,
+          href: `/events/${e.slug}`,
+          title: e.title,
+          imageUrl: e.coverUrl,
+          meta: `${EVENT_TYPE_LABEL[e.type]} · ${formatDate(e.startAt)}`,
+          summary: e.summary,
+          badge: e.featured ? "Featured" : null,
+        }))}
+      />
+    </div>
+  ) : null;
+
+  const galleryBlock = hasGallery ? (
+    <div className="flex min-w-0 flex-col gap-5">
+      <SectionHeader
+        eyebrow="Gallery"
+        title="Life in the lab"
+        action={<MoreLink href="/gallery">All albums</MoreLink>}
+      />
+      <MediaCarousel
+        label="Gallery photos"
+        variant="photo"
+        mediaClassName="aspect-[16/9] max-h-60 sm:max-h-64"
+        items={slides.map((s) => ({
+          id: s.id,
+          href: `/gallery/${s.albumSlug}`,
+          title: s.albumTitle,
+          imageUrl: s.url,
+          meta: "Album",
+          summary: s.caption,
+        }))}
+      />
+    </div>
+  ) : null;
+
+  const newsBlock = hasNews ? (
+    <Reveal as="div" className="flex min-w-0 flex-col gap-5">
+      <SectionHeader
+        eyebrow="News"
+        title="Latest from the lab"
+        action={<MoreLink href="/news">All news</MoreLink>}
+      />
+      <div className={cn("grid gap-3", !hasEvents && !hasGallery && "md:grid-cols-2")}>
+        {newsItems.map((n) => (
+          <NewsCard key={n.id} item={n} compact />
+        ))}
+      </div>
+    </Reveal>
+  ) : null;
+
+  // Pair News with Events (or Gallery when there are no events); render Gallery below if all 3 exist.
+  if (hasNews && (hasEvents || hasGallery)) {
+    return (
+      <section className="flex flex-col gap-12">
+        <div className="grid items-start gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
+          {newsBlock}
+          {hasEvents ? eventsBlock : galleryBlock}
         </div>
-      ) : null}
-      {slides.length > 0 ? (
-        <div className="flex min-w-0 flex-col gap-4">
-          <SectionHeader
-            eyebrow="Gallery"
-            title="Life in the lab"
-            action={<MoreLink href="/gallery">All albums</MoreLink>}
-          />
-          <div className="flex min-h-0 flex-1 flex-col">
-            <MediaCarousel
-              label="Gallery photos"
-              variant="photo"
-              items={slides.map((s) => ({
-                id: s.id,
-                href: `/gallery/${s.albumSlug}`,
-                title: s.albumTitle,
-                imageUrl: s.url,
-                meta: "Album",
-                summary: s.caption,
-              }))}
-            />
-          </div>
-        </div>
-      ) : null}
-    </section>
-  );
+        {hasEvents && hasGallery ? <div className="max-w-2xl">{galleryBlock}</div> : null}
+      </section>
+    );
+  }
+
+  if (hasNews) {
+    return <section>{newsBlock}</section>;
+  }
+
+  if (hasEvents && hasGallery) {
+    return (
+      <section className="grid items-stretch gap-8 lg:grid-cols-2">
+        {eventsBlock}
+        {galleryBlock}
+      </section>
+    );
+  }
+
+  return <section className="max-w-2xl">{eventsBlock ?? galleryBlock}</section>;
 }
 
 /**
@@ -435,21 +480,14 @@ async function LeadershipSection() {
       <Reveal>
         <SectionHeader
           eyebrow="Leadership"
-          title="Guided by university leadership, directed by two Joint Directors"
-          action={<MoreLink href="/leadership">Full structure</MoreLink>}
+          title="Directed by two Joint Directors, guided by university leadership"
+          description="Executive leadership guides day-to-day research and thesis supervision, backed by an Advisory Board across the university."
+          action={<MoreLink href="/leadership">Full leadership &amp; structure</MoreLink>}
         />
       </Reveal>
-      {board.length > 0 ? (
-        <div className="flex flex-col gap-4">
-          <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
-            Advisory Board
-          </h3>
-          <LeadershipTiers board={board} />
-        </div>
-      ) : null}
       {directors.length > 0 ? (
-        <div className="flex flex-col gap-4">
-          <h3 className="text-muted-foreground text-center text-xs font-semibold uppercase tracking-wider">
+        <div className="flex flex-col gap-3">
+          <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             Executive Leadership · Joint Directors
           </h3>
           <ul className="grid w-full gap-4 md:grid-cols-2">
@@ -461,6 +499,45 @@ async function LeadershipSection() {
           </ul>
         </div>
       ) : null}
+      {board.length > 0 ? (
+        <Reveal className="bg-card flex flex-col gap-4 rounded-xl border p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+              Advisory Board
+            </h3>
+            <MoreLink href="/leadership">Messages &amp; full board</MoreLink>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {board.map((member, i) => (
+              <li key={member.id}>
+                <Link
+                  href={`/people/${member.slug}`}
+                  className="hover:bg-accent/50 group flex items-center gap-3 rounded-lg p-2 transition-colors"
+                >
+                  <span className="relative block aspect-[4/5] w-10 shrink-0">
+                    <PersonPhoto
+                      person={member}
+                      fill
+                      rounded="rounded-md"
+                      sizes="40px"
+                      className="ring-border ring-1"
+                    />
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="group-hover:text-primary truncate text-sm font-semibold leading-snug">
+                      {member.fullName}
+                    </span>
+                    <span className="text-muted-foreground truncate text-xs">
+                      {i === 0 ? "Chairman" : "Member"}
+                      {member.designation ? ` · ${member.designation}` : ""}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Reveal>
+      ) : null}
     </section>
   );
 }
@@ -468,6 +545,14 @@ async function LeadershipSection() {
 async function ResearchSection() {
   const areas = await listResearchAreas();
   if (areas.length === 0) return null;
+  const gridCols =
+    areas.length <= 2
+      ? "sm:grid-cols-2"
+      : areas.length === 3
+        ? "sm:grid-cols-2 lg:grid-cols-3"
+        : areas.length === 4
+          ? "sm:grid-cols-2 lg:grid-cols-4"
+          : "sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6";
   return (
     <section className="flex flex-col gap-8">
       <Reveal>
@@ -478,7 +563,7 @@ async function ResearchSection() {
           action={<MoreLink href="/research">All research areas</MoreLink>}
         />
       </Reveal>
-      <RevealGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+      <RevealGroup className={cn("grid gap-4", gridCols)}>
         {areas.map((a) => (
           <RevealItem key={a.id} className="h-full">
             <Spotlight className="h-full rounded-xl">
@@ -641,7 +726,7 @@ async function CommunitySection() {
 
 async function PapersSection() {
   const papers = await listRecentPapers(6);
-  if (papers.length === 0) return <div />;
+  if (papers.length === 0) return null;
   return (
     <Reveal as="section" className="flex flex-col gap-6">
       <SectionHeader
@@ -652,32 +737,6 @@ async function PapersSection() {
       <div className="bg-card rounded-xl border px-4">
         {papers.map((p) => (
           <PaperRow key={p.id} paper={p} />
-        ))}
-      </div>
-    </Reveal>
-  );
-}
-
-async function NewsSection() {
-  const [pinned, latest] = await Promise.all([
-    listPinnedNews(null, 1),
-    listNews({ role: null, limit: 4 }),
-  ]);
-  const items = [
-    ...pinned,
-    ...latest.items.filter((n) => !pinned.some((p) => p.id === n.id)),
-  ].slice(0, 4);
-  if (items.length === 0) return <div />;
-  return (
-    <Reveal as="section" delay={0.1} className="flex flex-col gap-6">
-      <SectionHeader
-        eyebrow="News"
-        title="Latest from the lab"
-        action={<MoreLink href="/news">All news</MoreLink>}
-      />
-      <div className="flex flex-col gap-3">
-        {items.map((n) => (
-          <NewsCard key={n.id} item={n} compact />
         ))}
       </div>
     </Reveal>

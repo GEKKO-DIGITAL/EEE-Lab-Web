@@ -10,6 +10,7 @@ import {
   type PublishStatus,
 } from "@eee/schemas";
 
+import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
 import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
 
 export type PapersListParams = {
@@ -42,7 +43,7 @@ export function toPaperPublic(p: Paper): PaperPublic {
   return { ...rest, hasPdf: !!pdfPath };
 }
 
-export async function listPapers(params: PapersListParams): Promise<Page<PaperPublic>> {
+async function runListPapers(params: PapersListParams): Promise<Page<PaperPublic>> {
   const c = await col();
   const where: Where[] = [];
   const status = params.status ?? "published";
@@ -81,40 +82,115 @@ export async function listPapers(params: PapersListParams): Promise<Page<PaperPu
   return toPage(rows, params.limit, order, toPaperPublic);
 }
 
+const listPublishedPapersCached = cachedRead(
+  ["papers-list-published"],
+  async (
+    year: number,
+    type: string,
+    researchAreaId: string,
+    authorId: string,
+    q: string,
+    limit: number,
+    cursor: string,
+  ): Promise<Page<PaperPublic>> =>
+    runListPapers({
+      status: "published",
+      year: year || null,
+      type: (type || null) as PaperType | null,
+      researchAreaId: researchAreaId || null,
+      authorId: authorId || null,
+      q: q || null,
+      limit,
+      cursor: cursor || null,
+    }),
+  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+);
+
+export async function listPapers(params: PapersListParams): Promise<Page<PaperPublic>> {
+  const status = params.status ?? "published";
+  if (status === "published" && !params.createdBy) {
+    return listPublishedPapersCached(
+      params.year ?? 0,
+      params.type ?? "",
+      params.researchAreaId ?? "",
+      params.authorId ?? "",
+      params.q?.trim() ?? "",
+      params.limit,
+      params.cursor ?? "",
+    );
+  }
+  return runListPapers(params);
+}
+
 export async function getPaper(id: string): Promise<Paper | null> {
   return (await col()).get(id);
 }
 
-export async function listFeaturedPapers(limit = 4): Promise<PaperPublic[]> {
-  const c = await col();
-  const rows = await c.query({
-    where: [
-      ["status", "==", "published"],
-      ["featured", "==", true],
-    ],
-    orderBy: ORDER,
-    limit,
-  });
-  return rows.map(toPaperPublic);
+const getPaperCachedById = cachedRead(
+  ["papers-by-id"],
+  async (id: string): Promise<Paper | null> => (await col()).get(id),
+  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+);
+
+/** Cached single-paper lookup for public detail pages (admin editors use uncached `getPaper`). */
+export async function getPaperCached(id: string): Promise<Paper | null> {
+  return getPaperCachedById(id);
 }
+
+const listFeaturedPapersCached = cachedRead(
+  ["papers-featured"],
+  async (limit: number): Promise<PaperPublic[]> => {
+    const c = await col();
+    const rows = await c.query({
+      where: [
+        ["status", "==", "published"],
+        ["featured", "==", true],
+      ],
+      orderBy: ORDER,
+      limit,
+    });
+    return rows.map(toPaperPublic);
+  },
+  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+);
+
+export async function listFeaturedPapers(limit = 4): Promise<PaperPublic[]> {
+  return listFeaturedPapersCached(limit);
+}
+
+const listRecentPapersCached = cachedRead(
+  ["papers-recent"],
+  async (limit: number): Promise<PaperPublic[]> => {
+    const c = await col();
+    const rows = await c.query({ where: [["status", "==", "published"]], orderBy: ORDER, limit });
+    return rows.map(toPaperPublic);
+  },
+  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+);
 
 export async function listRecentPapers(limit = 6): Promise<PaperPublic[]> {
-  const c = await col();
-  const rows = await c.query({ where: [["status", "==", "published"]], orderBy: ORDER, limit });
-  return rows.map(toPaperPublic);
+  return listRecentPapersCached(limit);
 }
 
+const listPapersByAuthorCached = cachedRead(
+  ["papers-by-author"],
+  async (personId: string, limit: number): Promise<PaperPublic[]> => {
+    const c = await col();
+    const rows = await c.query({
+      where: [
+        ["status", "==", "published"],
+        ["authorIds", "array-contains", personId],
+      ],
+      orderBy: ORDER,
+      limit,
+    });
+    return rows.map(toPaperPublic);
+  },
+  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+);
+
 export async function listPapersByAuthor(personId: string, limit = 50): Promise<PaperPublic[]> {
-  const c = await col();
-  const rows = await c.query({
-    where: [
-      ["status", "==", "published"],
-      ["authorIds", "array-contains", personId],
-    ],
-    orderBy: ORDER,
-    limit,
-  });
-  return rows.map(toPaperPublic);
+  return listPapersByAuthorCached(personId, limit);
 }
 
 /** Staff view: every paper a person co-authored, any status. */
@@ -123,15 +199,23 @@ export async function listPapersForAuthorAll(personId: string, limit = 100): Pro
   return c.query({ where: [["authorIds", "array-contains", personId]], orderBy: ORDER, limit });
 }
 
-/** Distinct years present among published papers (bounded scan, cached upstream). */
+const listPaperYearsCached = cachedRead(
+  ["papers-years"],
+  async (): Promise<number[]> => {
+    const c = await col();
+    const rows = await c.query({
+      where: [["status", "==", "published"]],
+      orderBy: [["year", "desc"]],
+      limit: 400,
+    });
+    return [...new Set(rows.map((r) => r.year))];
+  },
+  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+);
+
+/** Distinct years present among published papers (bounded scan, cached across requests). */
 export async function listPaperYears(): Promise<number[]> {
-  const c = await col();
-  const rows = await c.query({
-    where: [["status", "==", "published"]],
-    orderBy: [["year", "desc"]],
-    limit: 400,
-  });
-  return [...new Set(rows.map((r) => r.year))];
+  return listPaperYearsCached();
 }
 
 export async function savePaper(p: Paper) {

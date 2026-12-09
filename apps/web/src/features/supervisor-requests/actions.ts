@@ -77,6 +77,7 @@ async function clearAllocationFields(person: Person, now: string) {
 
 function revalidatePeople(personId: string, slug: string) {
   revalidateTag(CACHE_TAGS.people);
+  revalidateTag(CACHE_TAGS.badges);
   revalidatePath("/portal/admin/people");
   revalidatePath(`/portal/admin/people/${personId}`);
   revalidatePath("/portal/profile");
@@ -128,6 +129,7 @@ export async function submitSupervisorRequestAction(raw: unknown) {
       updatedAt: now,
     };
     await saveSupervisorRequest(req);
+    revalidateTag(CACHE_TAGS.badges);
     revalidatePath("/portal/profile");
     revalidatePath("/portal/admin/people");
     return { ok: true as const };
@@ -148,6 +150,7 @@ export async function cancelSupervisorRequestAction() {
       reviewedAt: db.now(),
       reviewNote: "Cancelled by student",
     });
+    revalidateTag(CACHE_TAGS.badges);
     revalidatePath("/portal/profile");
     revalidatePath("/portal/admin/people");
     return { ok: true as const };

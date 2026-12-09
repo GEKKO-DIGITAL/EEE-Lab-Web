@@ -11,7 +11,7 @@ import { Container } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CiteBox } from "@/features/papers/components/cite-box";
-import { getPaper, toPaperPublic } from "@/features/papers/papers.repo";
+import { getPaperCached, toPaperPublic } from "@/features/papers/papers.repo";
 import { getPeopleByIds, toPublic } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { getViewer } from "@/lib/auth/session";
@@ -23,7 +23,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const paper = await getPaper(id);
+  const paper = await getPaperCached(id);
   if (!paper || paper.status !== "published") notFound();
   return {
     title: paper.title,
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PaperPage({ params }: Props) {
   const { id } = await params;
-  const raw = await getPaper(id);
+  const raw = await getPaperCached(id);
   if (!raw || raw.status !== "published") notFound();
   const paper = toPaperPublic(raw);
   const [people, areas, viewer] = await Promise.all([
