@@ -1,7 +1,7 @@
 {
   "projects": {
-    "default": "eee-lab-web-dev",
-    "dev": "eee-lab-web-dev",
+    "default": "eee-lab-web-demo",
+    "dev": "eee-lab-web-demo",
     "prod": "eee-lab-web"
   }
 }

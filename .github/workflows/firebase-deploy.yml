@@ -2,7 +2,7 @@ name: Deploy Firebase rules & indexes
 
 # Keeps Firestore indexes (and deny-all rules) in sync with firebase/*.json whenever
 # those files land on `dev` or `main`. Maps branches to Firebase projects:
-#   dev  → eee-lab-web-dev
+#   dev  → eee-lab-web-demo
 #   main → eee-lab-web
 on:
   push:
@@ -56,7 +56,7 @@ jobs:
             echo "label=production" >> "$GITHUB_OUTPUT"
             echo "using_prod=true" >> "$GITHUB_OUTPUT"
           elif [ "$choice" = "dev" ] || { [ "$choice" = "auto" ] && [ "$branch" = "dev" ]; }; then
-            echo "project=eee-lab-web-dev" >> "$GITHUB_OUTPUT"
+            echo "project=eee-lab-web-demo" >> "$GITHUB_OUTPUT"
             echo "label=development" >> "$GITHUB_OUTPUT"
             echo "using_prod=false" >> "$GITHUB_OUTPUT"
           else
