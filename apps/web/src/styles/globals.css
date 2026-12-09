@@ -256,10 +256,18 @@
     @apply transition-transform duration-150 active:scale-[0.97];
   }
 
+  /* Frosted bar (site header, portal topbar): translucent so content scrolling underneath
+     shows through as a soft blur instead of the bar reading as a flat panel. */
   .glass {
-    background: color-mix(in oklab, var(--background) 78%, transparent);
-    backdrop-filter: saturate(160%) blur(12px);
-    -webkit-backdrop-filter: saturate(160%) blur(12px);
+    background: color-mix(in oklab, var(--background) 42%, transparent);
+    backdrop-filter: saturate(180%) blur(22px);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass {
+      background: color-mix(in oklab, var(--background) 88%, transparent);
+    }
   }
 
   /* Profile icon: hue comes from the user kind (components/eee/profile-icon.tsx). */

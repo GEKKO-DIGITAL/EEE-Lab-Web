@@ -37,7 +37,7 @@ export function SearchInput({
         onChange={(e) => setLocal(e.target.value)}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className="bg-card h-10 pl-9 pr-9"
+        className="bg-card h-10 pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
         aria-label={placeholder}
         enterKeyHint="search"
       />

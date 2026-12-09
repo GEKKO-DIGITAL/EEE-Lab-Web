@@ -3,6 +3,7 @@ import "server-only";
 import { homeFor, isRole } from "@eee/rbac";
 import {
   deriveGraduationYearFromSignUp,
+  normalizeStudentId,
   signUpInput,
   type SignUpInput,
   type User,
@@ -15,7 +16,19 @@ import { clearSessionCookie, getSessionClaims, issueSessionCookie } from "@/lib/
 import { getRealtimeBus } from "@/lib/realtime/hub";
 import { writeAudit } from "@/features/audit/audit.repo";
 
-import { bumpSessionVersion, getUserByUid, touchLogin, upsertUser } from "./users.repo";
+import { bumpSessionVersion, getUserByUid, touchLogin, updateUser, upsertUser } from "./users.repo";
+
+/** Only accept genuine Google profile picture URLs (matches `next.config.ts` remotePatterns). */
+function sanitizeGooglePhotoUrl(raw: string | null | undefined): string | null {
+  if (!raw || raw.length > 500) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.hostname !== "lh3.googleusercontent.com") return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
 
 type DecodedIdentity = {
   uid: string;
@@ -59,25 +72,30 @@ export async function signInWithIdToken(
   inviteToken?: string,
 ): Promise<{ redirectTo: string; user: User }> {
   const identity = await decodeIdToken(idToken);
+  const parsed = signUp ? signUpInput.parse(signUp) : null;
   const db = await getDb();
   const now = db.now();
 
+  const googlePhoto =
+    identity.provider === "google" ? sanitizeGooglePhotoUrl(identity.picture) : null;
+
   let user = await getUserByUid(identity.uid);
   if (!user) {
-    const parsed = signUp ? signUpInput.parse(signUp) : null;
     user = {
       uid: identity.uid,
       tenantId: "eee",
       email: identity.email,
       emailVerified: identity.emailVerified,
       displayName: parsed?.displayName ?? identity.name,
-      photoURL: null, // identity-provider pictures are intentionally not stored
+      photoURL: googlePhoto,
       role: "pending",
       status: "pending",
       personId: null,
       providers: [identity.provider],
       requestedRole: parsed?.requestedRole ?? null,
-      requestedStudentId: parsed?.requestedStudentId || null,
+      requestedStudentId: parsed?.requestedStudentId
+        ? normalizeStudentId(parsed.requestedStudentId) || null
+        : null,
       requestedBatch: parsed?.requestedBatch || null,
       requestedGraduationYear: parsed ? deriveGraduationYearFromSignUp(parsed) : null,
       note: parsed?.note ?? null,
@@ -96,10 +114,23 @@ export async function signInWithIdToken(
     if (user.status === "suspended") throw new AppError("suspended");
     if (inviteToken && user.status === "pending") {
       user = await applyInvite(user, inviteToken);
+      if (googlePhoto && !user.photoURL) user = { ...user, photoURL: googlePhoto };
       await upsertUser(user);
       await syncClaims(user);
     } else {
-      await touchLogin(user.uid);
+      if (googlePhoto && user.photoURL !== googlePhoto) {
+        await updateUser(user.uid, { photoURL: googlePhoto, lastLoginAt: now });
+        user = { ...user, photoURL: googlePhoto, lastLoginAt: now };
+      } else {
+        await touchLogin(user.uid);
+      }
+    }
+    if (googlePhoto && user.personId) {
+      const { getPersonById, updatePerson } = await import("@/features/people/people.repo");
+      const linked = await getPersonById(user.personId);
+      if (linked && !linked.photoPath) {
+        await updatePerson(linked.id, { photoPath: googlePhoto });
+      }
     }
   }
 
@@ -147,7 +178,9 @@ export async function completeSignUp(uid: string, input: SignUpInput) {
     ...user,
     displayName: input.displayName,
     requestedRole: input.requestedRole,
-    requestedStudentId: input.requestedStudentId || null,
+    requestedStudentId: input.requestedStudentId
+      ? normalizeStudentId(input.requestedStudentId) || null
+      : null,
     requestedBatch: input.requestedBatch || null,
     requestedGraduationYear: deriveGraduationYearFromSignUp(input),
     note: input.note ?? null,

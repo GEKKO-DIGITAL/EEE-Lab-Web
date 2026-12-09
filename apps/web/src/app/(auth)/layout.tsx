@@ -5,6 +5,7 @@ import { homeFor } from "@eee/rbac";
 
 import { CircuitGrid } from "@/components/eee/circuit-grid";
 import { Logo } from "@/components/eee/logo";
+import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { Waveform } from "@/components/eee/waveform";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -19,12 +20,15 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       <aside className="bg-surface relative isolate hidden overflow-hidden border-r lg:flex lg:flex-col lg:justify-between lg:p-12">
         <CircuitGrid fade={false} />
+        {/* Decoration stays clear of the text: the wave runs in a low band above the footnote,
+            faded at both ends, and the materials watermark sits in the top-right corner. */}
         <div
           aria-hidden="true"
-          className="text-trace/40 pointer-events-none absolute inset-x-0 top-1/2 -z-10 h-64 -translate-y-1/2"
+          className="text-trace/30 pointer-events-none absolute inset-x-0 bottom-20 -z-10 h-24 [mask-image:linear-gradient(90deg,transparent,#000_20%,#000_80%,transparent)]"
         >
           <Waveform kind="sine" grid className="h-full" />
         </div>
+        <MaterialsWatermark className="right-8 top-24 h-40 w-auto" />
         <Logo withCrest />
         <div className="flex max-w-md flex-col gap-4">
           <span className="eyebrow">Member portal</span>

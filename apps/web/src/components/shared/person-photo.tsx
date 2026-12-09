@@ -3,12 +3,25 @@ import Image from "next/image";
 import { ProfileIcon, profileKindOf, type ProfileKind } from "@/components/eee/profile-icon";
 import { cn } from "@/lib/utils";
 
-type Photo = { photoPath?: string | null; type: string; fullName: string };
+type Photo = { photoPath?: string | null; type?: string; fullName?: string };
+
+function isDisplayablePhotoSrc(src: string | null | undefined): src is string {
+  if (!src) return false;
+  return src.startsWith("/") || /^https?:\/\//i.test(src);
+}
+
+function needsUnoptimized(src: string): boolean {
+  return (
+    src.startsWith("/api/media/") ||
+    src.includes("supabase.co") ||
+    src.startsWith("https://storage.googleapis.com/")
+  );
+}
 
 /**
- * Shows a person's photo when one is set, otherwise the profile glyph. A path that starts with "/"
- * is a file shipped in /public (the seeded profiles); anything else is a storage path that the
- * upload flow will resolve later, so it falls back to the glyph for now.
+ * Shows a person's photo when one is set, otherwise the profile glyph.
+ * DTOs resolve storage paths to `/api/media/…` (demo) or public/signed URLs.
+ * Unresolved storage keys fall back to the glyph.
  */
 export function PersonPhoto({
   person,
@@ -27,8 +40,9 @@ export function PersonPhoto({
   sizes?: string;
   className?: string;
 }) {
-  const k = kind ?? profileKindOf(person.type);
-  if (!person.photoPath?.startsWith("/")) {
+  const k = kind ?? profileKindOf(person.type ?? "student");
+  const src = person.photoPath;
+  if (!isDisplayablePhotoSrc(src)) {
     return <ProfileIcon kind={k} size={size} fill={fill} rounded={rounded} className={className} />;
   }
   const box = { xs: "size-6", sm: "size-8", md: "size-10", lg: "size-14" }[size ?? "sm"];
@@ -42,10 +56,11 @@ export function PersonPhoto({
       )}
     >
       <Image
-        src={person.photoPath}
-        alt={person.fullName}
+        src={src}
+        alt={person.fullName ?? "Profile photo"}
         fill
         sizes={sizes}
+        unoptimized={needsUnoptimized(src)}
         className="ease-out-quart object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
       />
     </span>

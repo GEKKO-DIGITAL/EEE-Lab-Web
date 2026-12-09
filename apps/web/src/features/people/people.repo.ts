@@ -4,6 +4,7 @@ import { queryTokens } from "@eee/search";
 import {
   COLLECTIONS,
   labRole,
+  profilePublicationType,
   type LabRole,
   type LeadershipGroup,
   type Page,
@@ -15,7 +16,9 @@ import {
   type PersonType,
 } from "@eee/schemas";
 
+import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
 import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
+import { resolveUrl } from "@/lib/storage";
 
 export type PeopleListParams = {
   type: PersonType;
@@ -39,38 +42,140 @@ async function peopleCol() {
   return db.collection<Person>(COLLECTIONS.people);
 }
 
-export async function toPublic(p: Person): Promise<PersonPublic> {
+/** Normalize array fields safely, including any legacy newline-separated string values. */
+function asStringList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((v) => String(v ?? "").trim()).filter(Boolean);
+  }
+  if (typeof value === "string" && value.trim()) {
+    return value
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function asPublications(value: unknown): NonNullable<PersonPublic["researchPublications"]> {
+  if (!Array.isArray(value)) return [];
+  const out: NonNullable<PersonPublic["researchPublications"]> = [];
+  for (const item of value) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      typeof (item as { title?: unknown }).title !== "string" ||
+      !(item as { title: string }).title.trim() ||
+      typeof (item as { year?: unknown }).year !== "number"
+    ) {
+      continue;
+    }
+    const raw = item as Record<string, unknown>;
+    const parsedType = profilePublicationType.safeParse(raw.type);
+    const rawUrl = typeof raw.url === "string" ? raw.url.trim() : "";
+    const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
+    const authors = Array.isArray(raw.authors)
+      ? raw.authors.map((a) => String(a ?? "").trim()).filter(Boolean)
+      : typeof raw.authors === "string" && raw.authors.trim()
+        ? raw.authors
+            .split(",")
+            .map((a) => a.trim())
+            .filter(Boolean)
+        : [];
+    const tags = Array.isArray(raw.tags)
+      ? raw.tags.map((t) => String(t ?? "").trim()).filter(Boolean)
+      : [];
+    out.push({
+      title: (raw.title as string).trim(),
+      year: raw.year as number,
+      type: parsedType.success ? parsedType.data : "other",
+      venue: typeof raw.venue === "string" ? raw.venue.trim() : "",
+      doi: typeof raw.doi === "string" ? raw.doi.trim() : "",
+      authors,
+      abstract: typeof raw.abstract === "string" ? raw.abstract.trim() : "",
+      tags,
+      url,
+    });
+  }
+  return out;
+}
+
+/**
+ * Fill array/object defaults missing on older Firestore docs so SSR never
+ * crashes on `.map` / `.join` / Select values.
+ */
+function hydratePersonDefaults(p: Person): Person {
+  const knownLabRole =
+    p.labRole && (labRole.options as readonly string[]).includes(p.labRole) ? p.labRole : null;
   return {
-    id: p.id,
-    slug: p.slug,
-    type: p.type,
-    firstName: p.firstName,
-    lastName: p.lastName,
-    fullName: p.fullName,
-    batch: p.batch,
-    session: p.session,
-    graduationYear: p.graduationYear,
-    designation: p.designation,
-    currentPosition: p.currentPosition,
-    currentOrganization: p.currentOrganization,
-    researchAreaIds: p.researchAreaIds,
-    researchAreaNames: p.researchAreaNames,
-    interests: p.interests,
-    headline: p.headline,
-    bio: p.bio,
-    message: p.message ?? null,
-    links: p.links,
-    publicEmail: p.publicEmail,
-    paperCount: p.paperCount,
-    projectCount: p.projectCount,
-    rank: p.rank,
-    leadershipGroup: p.leadershipGroup,
-    labRole: p.labRole ?? null,
-    staffId: p.staffId ?? null,
-    photoPath: p.photoPath,
-    supervisorKey: p.supervisorKey,
-    thesisTeam: p.thesisTeam,
-    country: p.country,
+    ...p,
+    researchAreaIds: p.researchAreaIds ?? [],
+    researchAreaNames: p.researchAreaNames ?? [],
+    interests: asStringList(p.interests),
+    teachingExpertise: asStringList(p.teachingExpertise),
+    researchPublications: asPublications(p.researchPublications),
+    projectsAndAwards: asStringList(p.projectsAndAwards),
+    books: asStringList(p.books),
+    links: p.links ?? {},
+    contactEmails: p.contactEmails ?? [],
+    contactPhones: p.contactPhones ?? [],
+    claimEmails: p.claimEmails ?? [],
+    searchTokens: p.searchTokens ?? [],
+    labRole: knownLabRole,
+  };
+}
+
+/** Public `/…` fixture paths and absolute URLs pass through; storage paths resolve for the browser. */
+async function resolvePhotoUrl(id: string, photoPath: string | null): Promise<string | null> {
+  if (!photoPath) return null;
+  if (photoPath.startsWith("/") || /^https?:\/\//i.test(photoPath)) return photoPath;
+  return resolveUrl(photoPath).catch((err) => {
+    console.error("[people] failed to resolve photo url", { id, err });
+    return null;
+  });
+}
+
+export async function toPublic(p: Person): Promise<PersonPublic> {
+  const person = hydratePersonDefaults(p);
+  const photoPath = await resolvePhotoUrl(person.id, person.photoPath);
+  return {
+    id: person.id,
+    slug: person.slug,
+    type: person.type,
+    firstName: person.firstName,
+    lastName: person.lastName,
+    fullName: person.fullName,
+    batch: person.batch,
+    session: person.session,
+    graduationYear: person.graduationYear,
+    designation: person.designation,
+    currentPosition: person.currentPosition,
+    currentOrganization: person.currentOrganization,
+    researchAreaIds: person.researchAreaIds,
+    researchAreaNames: person.researchAreaNames,
+    interests: person.interests,
+    headline: person.headline ?? null,
+    bio: person.bio ?? null,
+    message: person.message ?? null,
+    teachingExpertise: asStringList(person.teachingExpertise),
+    researchPublications: asPublications(person.researchPublications),
+    projectsAndAwards: asStringList(person.projectsAndAwards),
+    books: asStringList(person.books),
+    otherInfo: person.otherInfo ?? null,
+    links: person.links,
+    publicEmail: person.publicEmail,
+    contactEmails: person.contactEmails,
+    contactPhones: person.contactPhones,
+    paperCount: person.paperCount,
+    projectCount: person.projectCount,
+    rank: person.rank,
+    leadershipGroup: person.leadershipGroup,
+    labRole: person.labRole,
+    staffId: person.staffId ?? null,
+    photoPath,
+    supervisorKey: person.supervisorKey,
+    supervisorPersonId: person.supervisorPersonId ?? null,
+    thesisTeam: person.thesisTeam,
+    country: person.country,
   };
 }
 
@@ -82,125 +187,191 @@ export function toRef(p: Person): PersonRef {
   return { personId: p.id, name: p.fullName, slug: p.slug };
 }
 
+const listPeopleCached = cachedRead(
+  ["people-list"],
+  async (
+    type: PersonType,
+    visibilityScope: "public" | "members",
+    batch: string,
+    researchAreaId: string,
+    q: string,
+    limit: number,
+    cursor: string,
+  ): Promise<Page<PersonPublic>> => {
+    const col = await peopleCol();
+    const where: Where[] = [["type", "==", type]];
+    if (visibilityScope === "members") where.push(["visibility", "in", ["public", "members"]]);
+    else where.push(["visibility", "==", "public"]);
+    if (batch) where.push(["batch", "==", batch]);
+    if (researchAreaId) where.push(["researchAreaIds", "array-contains", researchAreaId]);
+
+    const orderBy = type === "teacher" ? ORDER_TEACHERS : ORDER_BY_NAME;
+    const cursorVal = cursor || null;
+
+    if (q.length >= 1) {
+      const { primary, fallback } = queryTokens(q);
+      // array-contains can appear once per query; search replaces the research-area filter.
+      const w = where.filter(([f]) => f !== "researchAreaIds");
+      let rows = await col.query(
+        pageSpec(
+          { where: [...w, ["searchTokens", "array-contains", primary]], orderBy: ORDER_BY_NAME },
+          limit,
+          cursorVal,
+        ),
+      );
+      if (rows.length === 0 && fallback && !cursorVal) {
+        rows = await col.query(
+          pageSpec(
+            { where: [...w, ["searchTokens", "array-contains", fallback]], orderBy: ORDER_BY_NAME },
+            limit,
+            null,
+          ),
+        );
+      }
+      const page = toPage(rows, limit, ORDER_BY_NAME);
+      return { ...page, items: await Promise.all(page.items.map(toPublic)) };
+    }
+
+    const rows = await col.query(pageSpec({ where, orderBy }, limit, cursorVal));
+    const page = toPage(rows, limit, orderBy);
+    return { ...page, items: await Promise.all(page.items.map(toPublic)) };
+  },
+  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+);
+
 /**
  * Directory listing. One indexed query; search uses the token index on the
  * same collection so filters and search compose.
  */
 export async function listPeople(params: PeopleListParams): Promise<Page<PersonPublic>> {
-  const col = await peopleCol();
-  const where: Where[] = [["type", "==", params.type]];
-  if (params.includeMembersOnly) where.push(["visibility", "in", ["public", "members"]]);
-  else where.push(["visibility", "==", "public"]);
-  if (params.batch) where.push(["batch", "==", params.batch]);
-  if (params.researchAreaId)
-    where.push(["researchAreaIds", "array-contains", params.researchAreaId]);
-
-  const orderBy = params.type === "teacher" ? ORDER_TEACHERS : ORDER_BY_NAME;
-
-  if (params.q && params.q.trim().length >= 1) {
-    const { primary, fallback } = queryTokens(params.q);
-    // array-contains can appear once per query; search replaces the research-area filter.
-    const w = where.filter(([f]) => f !== "researchAreaIds");
-    let rows = await col.query(
-      pageSpec(
-        { where: [...w, ["searchTokens", "array-contains", primary]], orderBy: ORDER_BY_NAME },
-        params.limit,
-        params.cursor,
-      ),
-    );
-    if (rows.length === 0 && fallback && !params.cursor) {
-      rows = await col.query(
-        pageSpec(
-          { where: [...w, ["searchTokens", "array-contains", fallback]], orderBy: ORDER_BY_NAME },
-          params.limit,
-          null,
-        ),
-      );
-    }
-    const page = toPage(rows, params.limit, ORDER_BY_NAME);
-    return { ...page, items: await Promise.all(page.items.map(toPublic)) };
-  }
-
-  const rows = await col.query(pageSpec({ where, orderBy }, params.limit, params.cursor));
-  const page = toPage(rows, params.limit, orderBy);
-  return { ...page, items: await Promise.all(page.items.map(toPublic)) };
+  return listPeopleCached(
+    params.type,
+    params.includeMembersOnly ? "members" : "public",
+    params.batch ?? "",
+    params.researchAreaId ?? "",
+    params.q?.trim() ?? "",
+    params.limit,
+    params.cursor ?? "",
+  );
 }
+
+const listLabStudentsCached = cachedRead(
+  ["people-lab-students"],
+  async (limit: number): Promise<PersonPublic[]> => {
+    const col = await peopleCol();
+    const rows = await col.query({
+      where: [
+        ["type", "==", "student"],
+        ["visibility", "==", "public"],
+      ],
+      orderBy: [["sortName", "asc"]],
+      limit,
+    });
+    return Promise.all(rows.map(toPublic));
+  },
+  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+);
 
 /** Every public student of the lab, newest batch first, for the supervisor-grouped view. */
 export async function listLabStudents(limit = 300): Promise<PersonPublic[]> {
-  const col = await peopleCol();
-  const rows = await col.query({
-    where: [
-      ["type", "==", "student"],
-      ["visibility", "==", "public"],
-    ],
-    orderBy: [["sortName", "asc"]],
-    limit,
-  });
-  return Promise.all(rows.map(toPublic));
+  return listLabStudentsCached(limit);
 }
+
+const listAllAlumniCached = cachedRead(
+  ["people-all-alumni"],
+  async (limit: number): Promise<PersonPublic[]> => {
+    const col = await peopleCol();
+    const rows = await col.query({
+      where: [
+        ["type", "==", "alumni"],
+        ["visibility", "==", "public"],
+      ],
+      orderBy: [["sortName", "asc"]],
+      limit,
+    });
+    return Promise.all(rows.map(toPublic));
+  },
+  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+);
 
 /** Every public alumnus, for the by-country outcomes view. */
 export async function listAllAlumni(limit = 500): Promise<PersonPublic[]> {
-  const col = await peopleCol();
-  const rows = await col.query({
-    where: [
-      ["type", "==", "alumni"],
-      ["visibility", "==", "public"],
-    ],
-    orderBy: [["sortName", "asc"]],
-    limit,
-  });
-  return Promise.all(rows.map(toPublic));
+  return listAllAlumniCached(limit);
 }
+
+const listLeadershipCached = cachedRead(
+  ["people-leadership"],
+  async (group: LeadershipGroup): Promise<PersonPublic[]> => {
+    const col = await peopleCol();
+    const rows = await col.query({
+      where: [
+        ["leadershipGroup", "==", group],
+        ["visibility", "==", "public"],
+      ],
+      orderBy: [["rank", "asc"]],
+      limit: 50,
+    });
+    return Promise.all(rows.map(toPublic));
+  },
+  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+);
 
 /** Public Leadership page: everyone in a group, in display order. */
 export async function listLeadership(group: LeadershipGroup): Promise<PersonPublic[]> {
-  const col = await peopleCol();
-  const rows = await col.query({
-    where: [
-      ["leadershipGroup", "==", group],
-      ["visibility", "==", "public"],
-    ],
-    orderBy: [["rank", "asc"]],
-    limit: 50,
-  });
-  return Promise.all(rows.map(toPublic));
+  return listLeadershipCached(group);
 }
+
+const listLabRoleHoldersFlatCached = cachedRead(
+  ["people-lab-role-holders"],
+  async (): Promise<PersonPublic[]> => {
+    const col = await peopleCol();
+    const rows = await col.query({
+      where: [
+        ["labRole", "in", [...labRole.options]],
+        ["visibility", "==", "public"],
+      ],
+      limit: 300,
+    });
+    rows.sort((a, b) => a.rank - b.rank || a.sortName.localeCompare(b.sortName));
+    return Promise.all(rows.map(toPublic));
+  },
+  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+);
 
 /**
  * Public holders of MRSL coordination and personnel positions, grouped by position. Each list
  * is ordered by display rank, then name. Equality-only filters, so no composite index.
  */
 export async function listLabRoleHolders(): Promise<Map<LabRole, PersonPublic[]>> {
-  const col = await peopleCol();
-  const rows = await col.query({
-    where: [
-      ["labRole", "in", [...labRole.options]],
-      ["visibility", "==", "public"],
-    ],
-    limit: 300,
-  });
-  rows.sort((a, b) => a.rank - b.rank || a.sortName.localeCompare(b.sortName));
+  const rows = await listLabRoleHoldersFlatCached();
   const out = new Map<LabRole, PersonPublic[]>();
   for (const p of rows) {
     if (!p.labRole) continue;
     const list = out.get(p.labRole) ?? [];
-    list.push(await toPublic(p));
+    list.push(p);
     out.set(p.labRole, list);
   }
   return out;
 }
 
+const getPersonBySlugCached = cachedRead(
+  ["people-by-slug"],
+  async (slug: string): Promise<Person | null> => {
+    const col = await peopleCol();
+    const rows = await col.query({ where: [["slug", "==", slug]], limit: 1 });
+    return rows[0] ? hydratePersonDefaults(rows[0]) : null;
+  },
+  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+);
+
 export async function getPersonBySlug(slug: string): Promise<Person | null> {
-  const col = await peopleCol();
-  const rows = await col.query({ where: [["slug", "==", slug]], limit: 1 });
-  return rows[0] ?? null;
+  return getPersonBySlugCached(slug);
 }
 
 export async function getPersonById(id: string): Promise<Person | null> {
   const col = await peopleCol();
-  return col.get(id);
+  const row = await col.get(id);
+  return row ? hydratePersonDefaults(row) : null;
 }
 
 export async function getPeopleByIds(ids: string[]): Promise<Person[]> {
@@ -209,14 +380,14 @@ export async function getPeopleByIds(ids: string[]): Promise<Person[]> {
   const unique = [...new Set(ids)];
   const out: Person[] = [];
   for (let i = 0; i < unique.length; i += 30)
-    out.push(...(await col.getMany(unique.slice(i, i + 30))));
+    out.push(...(await col.getMany(unique.slice(i, i + 30))).map(hydratePersonDefaults));
   return out;
 }
 
 export async function getPersonByStudentId(studentIdNorm: string): Promise<Person | null> {
   const col = await peopleCol();
   const rows = await col.query({ where: [["studentIdNorm", "==", studentIdNorm]], limit: 1 });
-  return rows[0] ?? null;
+  return rows[0] ? hydratePersonDefaults(rows[0]) : null;
 }
 
 /** Unclaimed profile that lists this (verified, lower-cased) email as allowed to claim it. */
@@ -227,7 +398,7 @@ export async function getPersonByClaimEmail(email: string): Promise<Person | nul
     limit: 2,
   });
   const free = rows.filter((r) => !r.userUid);
-  return free.length === 1 ? free[0]! : null;
+  return free.length === 1 ? hydratePersonDefaults(free[0]!) : null;
 }
 
 export async function getPrivateContact(personId: string): Promise<PersonPrivateContact | null> {
@@ -256,6 +427,23 @@ export async function updatePerson(id: string, data: Partial<Person>) {
   await col.update(id, { ...data, updatedAt: db.now() });
 }
 
+/** Atomically update both the public person doc and its private contact sub-doc. */
+export async function updatePersonWithPrivateContact(
+  id: string,
+  data: Partial<Person>,
+  contact: PersonPrivateContact,
+): Promise<string> {
+  const db = await getDb();
+  const col = db.collection<Person>(COLLECTIONS.people);
+  const now = db.now();
+  await db
+    .batch()
+    .update(col, id, { ...data, updatedAt: now })
+    .set(col.sub<PersonPrivateContact & { id: string }>(id, "private"), "contact", contact)
+    .commit();
+  return now;
+}
+
 export async function linkPersonToUser(personId: string, uid: string) {
   await updatePerson(personId, { userUid: uid });
 }
@@ -275,31 +463,47 @@ export async function deletePerson(id: string) {
   await col.delete(id);
 }
 
+const listBatchesCached = cachedRead(
+  ["people-batches"],
+  async (type: PersonType): Promise<string[]> => {
+    const col = await peopleCol();
+    const rows = await col.query({
+      where: [["type", "==", type]],
+      orderBy: [["batch", "desc"]],
+      limit: 500,
+    });
+    return [...new Set(rows.map((r) => r.batch).filter((b): b is string => !!b))].sort((a, b) =>
+      b.localeCompare(a),
+    );
+  },
+  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+);
+
 /** Distinct batches for filter chips: derived from a bounded query per type. */
 export async function listBatches(type: PersonType): Promise<string[]> {
-  const col = await peopleCol();
-  const rows = await col.query({
-    where: [["type", "==", type]],
-    orderBy: [["batch", "desc"]],
-    limit: 500,
-  });
-  return [...new Set(rows.map((r) => r.batch).filter((b): b is string => !!b))].sort((a, b) =>
-    b.localeCompare(a),
-  );
+  return listBatchesCached(type);
 }
+
+const listFeaturedTeachersCached = cachedRead(
+  ["people-featured-teachers"],
+  async (limit: number): Promise<PersonPublic[]> => {
+    const col = await peopleCol();
+    const rows = await col.query({
+      where: [
+        ["type", "==", "teacher"],
+        ["visibility", "==", "public"],
+      ],
+      orderBy: ORDER_TEACHERS,
+      limit,
+    });
+    return Promise.all(rows.map(toPublic));
+  },
+  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+);
 
 /** Featured faculty for the landing page. */
 export async function listFeaturedTeachers(limit = 6): Promise<PersonPublic[]> {
-  const col = await peopleCol();
-  const rows = await col.query({
-    where: [
-      ["type", "==", "teacher"],
-      ["visibility", "==", "public"],
-    ],
-    orderBy: ORDER_TEACHERS,
-    limit,
-  });
-  return Promise.all(rows.map(toPublic));
+  return listFeaturedTeachersCached(limit);
 }
 
 export async function listPeopleAdmin(params: {
@@ -318,5 +522,6 @@ export async function listPeopleAdmin(params: {
   const rows = await col.query(
     pageSpec({ where, orderBy: ORDER_BY_NAME }, params.limit, params.cursor),
   );
-  return toPage(rows, params.limit, ORDER_BY_NAME);
+  const page = toPage(rows, params.limit, ORDER_BY_NAME);
+  return { ...page, items: page.items.map(hydratePersonDefaults) };
 }

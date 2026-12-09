@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import type { PersonPrivateContact, PersonPublic } from "@eee/schemas";
+import { isAcademicProfile, type PersonPrivateContact, type PersonPublic } from "@eee/schemas";
 
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { updateMyProfileAction } from "@/features/people/actions";
+import { ContactListFields } from "@/features/people/components/contact-list-fields";
+import {
+  ProfilePublicationsEditor,
+  serializePublicationDrafts,
+  toPublicationDrafts,
+  type PublicationDraft,
+} from "@/features/people/components/profile-publications-editor";
+import { StringListField } from "@/features/people/components/string-list-field";
 import { applyFieldErrors } from "@/lib/forms";
 
 const optionalUrl = z
@@ -37,6 +45,8 @@ const optionalUrl = z
 const schema = z.object({
   headline: z.string().trim().max(600),
   bio: z.string().trim().max(20_000),
+  message: z.string().trim().max(1500),
+  otherInfo: z.string().trim().max(20_000),
   interests: z.string().trim().max(1500),
   currentPosition: z.string().trim().max(160),
   currentOrganization: z.string().trim().max(160),
@@ -48,10 +58,24 @@ const schema = z.object({
   researchgate: optionalUrl,
   scopus: optionalUrl,
   webofscience: optionalUrl,
-  phone: z.string().trim().max(32),
-  personalEmail: z.string().trim().email("Enter a valid email").max(254).or(z.literal("")),
 });
 type Values = z.infer<typeof schema>;
+
+function seedContacts(person: PersonPublic, contact: PersonPrivateContact | null) {
+  const emails =
+    person.contactEmails?.length > 0
+      ? [...person.contactEmails]
+      : contact?.personalEmail
+        ? [contact.personalEmail]
+        : [];
+  const phones =
+    person.contactPhones?.length > 0
+      ? [...person.contactPhones]
+      : contact?.phone
+        ? [contact.phone]
+        : [];
+  return { emails, phones };
+}
 
 export function ProfileForm({
   person,
@@ -63,37 +87,92 @@ export function ProfileForm({
   const router = useRouter();
   const [pending, start] = useTransition();
   const isAlumni = person.type === "alumni";
+  const isAcademic = isAcademicProfile(person);
+  const isLeader = person.leadershipGroup !== null;
+  const seeded = seedContacts(person, contact);
+  const [contactEmails, setContactEmails] = useState<string[]>(seeded.emails);
+  const [contactPhones, setContactPhones] = useState<string[]>(seeded.phones);
+  const [academicInterests, setAcademicInterests] = useState<string[]>(person.interests ?? []);
+  const [teachingExpertise, setTeachingExpertise] = useState<string[]>(
+    person.teachingExpertise ?? [],
+  );
+  const [projectsAndAwards, setProjectsAndAwards] = useState<string[]>(
+    person.projectsAndAwards ?? [],
+  );
+  const [books, setBooks] = useState<string[]>(person.books ?? []);
+  const [publications, setPublications] = useState<PublicationDraft[]>(() =>
+    toPublicationDrafts(person.researchPublications),
+  );
+  const [pubError, setPubError] = useState<string | null>(null);
+  const [extraDirty, setExtraDirty] = useState(false);
+
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
       headline: person.headline ?? "",
       bio: person.bio ?? "",
-      interests: person.interests.join(", "),
+      message: person.message ?? "",
+      otherInfo: person.otherInfo ?? "",
+      interests: (person.interests ?? []).join(", "),
       currentPosition: person.currentPosition ?? "",
       currentOrganization: person.currentOrganization ?? "",
-      website: person.links.website ?? "",
-      scholar: person.links.scholar ?? "",
-      linkedin: person.links.linkedin ?? "",
-      github: person.links.github ?? "",
-      researchgate: person.links.researchgate ?? "",
-      scopus: person.links.scopus ?? "",
-      webofscience: person.links.webofscience ?? "",
-      orcid: person.links.orcid ?? "",
-      phone: contact?.phone ?? "",
-      personalEmail: contact?.personalEmail ?? "",
+      website: person.links?.website ?? "",
+      scholar: person.links?.scholar ?? "",
+      linkedin: person.links?.linkedin ?? "",
+      github: person.links?.github ?? "",
+      researchgate: person.links?.researchgate ?? "",
+      scopus: person.links?.scopus ?? "",
+      webofscience: person.links?.webofscience ?? "",
+      orcid: person.links?.orcid ?? "",
     },
   });
 
   function onSubmit(v: Values) {
+    setPubError(null);
+    let parsedPubs: ReturnType<typeof serializePublicationDrafts> | null = null;
+    if (isAcademic) {
+      parsedPubs = serializePublicationDrafts(publications);
+      if (!parsedPubs.ok) {
+        setPubError(parsedPubs.error);
+        toast.error("Check research publications", { description: parsedPubs.error });
+        return;
+      }
+    }
+    const cleanItems = (list: string[], max = 50) =>
+      list
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, max);
+
     start(async () => {
+      const emails = cleanItems(contactEmails, 3);
+      const phones = cleanItems(contactPhones, 3);
+      const nextInterests = isAcademic
+        ? cleanItems(academicInterests, 20)
+        : v.interests
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 20);
+      const nextTeaching = cleanItems(teachingExpertise, 50);
+      const nextProjects = cleanItems(projectsAndAwards, 50);
+      const nextBooks = cleanItems(books, 50);
+      const nextPubs = parsedPubs?.ok ? parsedPubs.items : [];
+
       const res = await updateMyProfileAction({
         headline: v.headline,
         bio: v.bio,
-        interests: v.interests
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, 20),
+        ...(isLeader ? { message: v.message } : {}),
+        ...(isAcademic
+          ? {
+              teachingExpertise: nextTeaching,
+              researchPublications: nextPubs,
+              projectsAndAwards: nextProjects,
+              books: nextBooks,
+              otherInfo: v.otherInfo,
+            }
+          : {}),
+        interests: nextInterests,
         currentPosition: v.currentPosition,
         currentOrganization: v.currentOrganization,
         links: {
@@ -106,12 +185,22 @@ export function ProfileForm({
           scopus: v.scopus || undefined,
           webofscience: v.webofscience || undefined,
         },
-        phone: v.phone,
-        personalEmail: v.personalEmail,
+        contactEmails: emails,
+        contactPhones: phones,
       });
       if (res.ok) {
         toast.success("Profile saved", { description: "Your public page has been updated." });
         form.reset(v);
+        setContactEmails(emails);
+        setContactPhones(phones);
+        if (isAcademic) {
+          setAcademicInterests(nextInterests);
+          setTeachingExpertise(nextTeaching);
+          setProjectsAndAwards(nextProjects);
+          setBooks(nextBooks);
+          setPublications(toPublicationDrafts(nextPubs));
+        }
+        setExtraDirty(false);
         router.refresh();
       } else {
         applyFieldErrors(form, res.error.fieldErrors);
@@ -119,6 +208,8 @@ export function ProfileForm({
       }
     });
   }
+
+  const isDirty = form.formState.isDirty || extraDirty;
 
   return (
     <Form {...form}>
@@ -128,10 +219,11 @@ export function ProfileForm({
             control={form.control}
             name="headline"
             render={({ field }) => (
-              <FormItem>
+              <FormItem className="min-w-0">
                 <FormLabel>Headline</FormLabel>
                 <FormControl>
                   <Input
+                    className="w-full"
                     placeholder={
                       isAlumni
                         ? "Power systems engineer at …"
@@ -140,7 +232,7 @@ export function ProfileForm({
                     {...field}
                   />
                 </FormControl>
-                <FormDescription>One line under your name.</FormDescription>
+                <FormDescription className="text-xs">One line under your name.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -149,45 +241,169 @@ export function ProfileForm({
             control={form.control}
             name="bio"
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>Bio</FormLabel>
+              <FormItem className="min-w-0">
+                <FormLabel>{isAcademic ? "Description" : "Bio"}</FormLabel>
                 <FormControl>
-                  <Textarea rows={6} {...field} />
+                  <Textarea className="w-full" rows={6} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
-          <FormField
-            control={form.control}
-            name="interests"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Interests</FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder="Renewable energy, FPGA design, signal processing"
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>Comma-separated, up to 20.</FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          {!isAcademic ? (
+            <FormField
+              control={form.control}
+              name="interests"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel>Interests</FormLabel>
+                  <FormControl>
+                    <Input
+                      className="w-full"
+                      placeholder="Renewable energy, FPGA design, signal processing"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription className="text-xs">Comma-separated, up to 20.</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : null}
         </Fieldset>
+
+        {isLeader ? (
+          <Fieldset
+            title="Landing page message"
+            description="Shown on the Leadership page and Executive cards on the home page — not on the profile page."
+          >
+            <FormField
+              control={form.control}
+              name="message"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel>Message for the home page</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      className="w-full"
+                      rows={4}
+                      placeholder="A short message to lab students and visitors (a few sentences)."
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription className="text-xs">Up to 1,500 characters.</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </Fieldset>
+        ) : null}
+
+        {isAcademic ? (
+          <>
+            <Fieldset
+              title="Academic & research details"
+              description="Add items one by one — each displays as a clean list on your public profile."
+            >
+              <StringListField
+                label="Teaching expertise"
+                description="Courses taught, academic specializations, or supervision areas."
+                values={teachingExpertise}
+                onChange={(next) => {
+                  setTeachingExpertise(next);
+                  setExtraDirty(true);
+                }}
+                placeholder="e.g. Solid State Electronic Devices"
+                addLabel="Add teaching expertise"
+                disabled={pending}
+              />
+              <StringListField
+                label="Research interests"
+                description="Up to 20 research topics."
+                values={academicInterests}
+                onChange={(next) => {
+                  setAcademicInterests(next);
+                  setExtraDirty(true);
+                }}
+                placeholder="e.g. Perovskite solar cells"
+                addLabel="Add research interest"
+                max={20}
+                maxLength={60}
+                disabled={pending}
+              />
+              <StringListField
+                label="Projects & awards"
+                description="Funded research projects, grants, honours, and awards."
+                values={projectsAndAwards}
+                onChange={(next) => {
+                  setProjectsAndAwards(next);
+                  setExtraDirty(true);
+                }}
+                placeholder="e.g. University Research Grant — DFT Modeling of Double Perovskites (2025)"
+                addLabel="Add project or award"
+                disabled={pending}
+              />
+              <StringListField
+                label="Books"
+                description="Authored or edited books and book chapters."
+                values={books}
+                onChange={(next) => {
+                  setBooks(next);
+                  setExtraDirty(true);
+                }}
+                placeholder="e.g. Computational Materials Science: Principles & Applications (2024)"
+                addLabel="Add book"
+                disabled={pending}
+              />
+              <FormField
+                control={form.control}
+                name="otherInfo"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Others</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        className="w-full"
+                        rows={4}
+                        placeholder="Professional memberships, editorial boards, committees, certifications"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </Fieldset>
+
+            <Fieldset
+              title="Research publications"
+              description="Keep your journal articles, conference papers, and book chapters in one dedicated section."
+            >
+              <ProfilePublicationsEditor
+                items={publications}
+                onChange={(next) => {
+                  setPublications(next);
+                  setPubError(null);
+                  setExtraDirty(true);
+                }}
+                disabled={pending}
+                error={pubError}
+              />
+            </Fieldset>
+          </>
+        ) : null}
 
         {isAlumni ? (
           <Fieldset title="Where you are now" description="Helps students and classmates find you.">
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
               <FormField
                 control={form.control}
                 name="currentPosition"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Position</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input className="w-full" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -197,10 +413,10 @@ export function ProfileForm({
                 control={form.control}
                 name="currentOrganization"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel>Organisation</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input className="w-full" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -211,19 +427,25 @@ export function ProfileForm({
         ) : null}
 
         <Fieldset title="Links" description="Public. Leave blank to hide.">
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
             {PROFILE_LINKS.map(({ key: name, label, Icon, placeholder }) => (
               <FormField
                 key={name}
                 control={form.control}
                 name={name}
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="min-w-0">
                     <FormLabel className="flex items-center gap-2">
                       <Icon /> {label}
                     </FormLabel>
                     <FormControl>
-                      <Input type="url" inputMode="url" placeholder={placeholder} {...field} />
+                      <Input
+                        className="w-full"
+                        type="url"
+                        inputMode="url"
+                        placeholder={placeholder}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -234,44 +456,29 @@ export function ProfileForm({
         </Fieldset>
 
         <Fieldset
-          title="Private contact"
-          description="Only the department office can see these. Never shown publicly."
+          title="Public contact"
+          description="Shown on your public profile, beside any institutional email the lab has listed."
         >
-          <div className="grid gap-5 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="phone"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Phone</FormLabel>
-                  <FormControl>
-                    <Input type="tel" autoComplete="tel" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="personalEmail"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Personal email</FormLabel>
-                  <FormControl>
-                    <Input type="email" autoComplete="email" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
+          <ContactListFields
+            emails={contactEmails}
+            phones={contactPhones}
+            onEmailsChange={(next) => {
+              setContactEmails(next);
+              setExtraDirty(true);
+            }}
+            onPhonesChange={(next) => {
+              setContactPhones(next);
+              setExtraDirty(true);
+            }}
+            disabled={pending}
+          />
         </Fieldset>
 
-        <div className="bg-background/90 sticky bottom-0 -mx-1 flex items-center justify-end gap-3 border-t px-1 py-3 backdrop-blur">
-          {form.formState.isDirty ? (
-            <span className="text-muted-foreground text-xs">Unsaved changes</span>
+        <div className="bg-background/90 sticky bottom-0 -mx-1 flex flex-col gap-2 border-t px-1 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+          {isDirty ? (
+            <span className="text-muted-foreground text-xs sm:mr-auto">Unsaved changes</span>
           ) : null}
-          <Button type="submit" disabled={pending || !form.formState.isDirty} className="press">
+          <Button type="submit" disabled={pending || !isDirty} className="press w-full sm:w-auto">
             {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
             Save changes
           </Button>
@@ -291,13 +498,13 @@ function Fieldset({
   children: React.ReactNode;
 }) {
   return (
-    <fieldset className="bg-card grid gap-5 rounded-xl border p-5 lg:grid-cols-[220px_1fr]">
+    <fieldset className="bg-card grid gap-4 rounded-xl border p-4 sm:gap-5 sm:p-5 lg:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
       <legend className="sr-only">{title}</legend>
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1">
         <h2 className="text-sm font-semibold">{title}</h2>
         {description ? <p className="text-muted-foreground text-xs">{description}</p> : null}
       </div>
-      <div className="flex flex-col gap-5">{children}</div>
+      <div className="flex min-w-0 flex-col gap-4 sm:gap-5">{children}</div>
     </fieldset>
   );
 }

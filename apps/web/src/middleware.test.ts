@@ -76,35 +76,35 @@ describe("middleware security & RBAC enforcement", () => {
 
   it("rewrites forbidden HTML routes to /forbidden with 403 and strict CSP header", async () => {
     for (const role of ["student", "alumni", "teacher"] as const) {
-      const res = await middleware(makeReq("/portal/admin/graduations", await cookieFor(role)));
-      expect(res.status).toBe(403);
-      expect(res.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/forbidden");
-      expect(res.headers.get("content-security-policy")).toMatch(/default-src 'self'/);
-    }
-
-    for (const role of ["admin", "superadmin"] as const) {
-      const res = await middleware(makeReq("/portal/admin/system", await cookieFor(role)));
+      const res = await middleware(makeReq("/portal/admin/people", await cookieFor(role)));
       expect(res.status).toBe(403);
       expect(res.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/forbidden");
       expect(res.headers.get("content-security-policy")).toMatch(/default-src 'self'/);
     }
   });
 
-  it("blocks switched-off sections even for admins", async () => {
-    const res = await middleware(makeReq("/portal/admin/graduations", await cookieFor("admin")));
+  it("blocks switched-off member sections even for admins", async () => {
+    const res = await middleware(makeReq("/portal/events", await cookieFor("admin")));
     expect(res.status).toBe(403);
   });
 
-  it("allows admin+ on /portal/admin/people and masteradmin on /portal/admin/system with nonce CSP", async () => {
+  it("allows admin on people, accounts, settings and system with nonce CSP", async () => {
     const rAdmin = await middleware(makeReq("/portal/admin/people", await cookieFor("admin")));
     expect(rAdmin.status).toBe(200);
-    expect(rAdmin.headers.get("content-security-policy")).toMatch(/nonce-/);
+    const csp = rAdmin.headers.get("content-security-policy") ?? "";
+    expect(csp).toMatch(/nonce-/);
+    // Non-production CSP must not upgrade http://localhost refresh redirects to https.
+    expect(csp).not.toMatch(/upgrade-insecure-requests/);
 
-    const rMaster = await middleware(
-      makeReq("/portal/admin/system", await cookieFor("masteradmin")),
-    );
-    expect(rMaster.status).toBe(200);
-    expect(rMaster.headers.get("content-security-policy")).toMatch(/nonce-/);
+    const rAccounts = await middleware(makeReq("/portal/admin/accounts", await cookieFor("admin")));
+    expect(rAccounts.status).toBe(200);
+
+    const rSettings = await middleware(makeReq("/portal/admin/settings", await cookieFor("admin")));
+    expect(rSettings.status).toBe(200);
+
+    const rSystem = await middleware(makeReq("/portal/admin/system", await cookieFor("admin")));
+    expect(rSystem.status).toBe(200);
+    expect(rSystem.headers.get("content-security-policy")).toMatch(/nonce-/);
   });
 
   it("returns structured JSON 401/403 envelopes on protected /api/* routes (never HTML)", async () => {
@@ -135,5 +135,115 @@ describe("middleware security & RBAC enforcement", () => {
 
     const rSessionExpired = await middleware(makeReq("/sign-in?reason=session", cookie));
     expect(rSessionExpired.status).toBe(200);
+  });
+
+  it("redirects stale GET page navigations to /api/auth/refresh but never redirects Server Action POSTs or RSC refreshes", async () => {
+    const staleToken = await signSession(
+      {
+        uid: "u-student",
+        email: "student@example.com",
+        name: "student",
+        picture: null,
+        role: "student",
+        status: "active",
+        personId: null,
+        sv: 0,
+        rv: Math.floor(Date.now() / 1000) - 20 * 60, // 20 min ago (> 15 min revalidation window)
+      },
+      TEST_SECRET,
+      3600,
+    );
+    const staleCookie = `${COOKIE_NAME}=${staleToken}`;
+
+    // Normal browser GET navigation still refreshes claims.
+    const pageNav = await middleware(makeReq("/portal/profile", staleCookie));
+    expect(pageNav.status).toBe(307);
+    expect(pageNav.headers.get("location")).toBe(
+      "http://localhost:3000/api/auth/refresh?next=%2Fportal%2Fprofile",
+    );
+
+    // Server Action POST must NOT be 307-redirected to GET-only /api/auth/refresh (causes 405 / error.tsx crash).
+    const actionHeaders = new Headers({
+      cookie: staleCookie,
+      "next-action": "abc123actionid",
+    });
+    const actionReq = new NextRequest("http://localhost:3000/portal/profile", {
+      method: "POST",
+      headers: actionHeaders,
+    });
+    const actionRes = await middleware(actionReq);
+    expect(actionRes.status).toBe(200);
+
+    // RSC router.refresh() GET must NOT be 307-redirected to /api/auth/refresh mid-save.
+    const rscHeaders = new Headers({
+      cookie: staleCookie,
+      rsc: "1",
+    });
+    const rscReq = new NextRequest("http://localhost:3000/portal/profile", {
+      method: "GET",
+      headers: rscHeaders,
+    });
+    const rscRes = await middleware(rscReq);
+    expect(rscRes.status).toBe(200);
+  });
+
+  it("never leaks 0.0.0.0 or trusts spoofed/malformed host headers in redirects", async () => {
+    const prevSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SITE_URL = "https://mrsl.example.com";
+
+      const withHost = new NextRequest("http://0.0.0.0:3000/portal/admin", {
+        headers: { host: "localhost:3000" },
+      });
+      const resHost = await middleware(withHost);
+      expect(resHost.status).toBe(307);
+      expect(resHost.headers.get("location")).toBe(
+        "http://localhost:3000/sign-in?next=%2Fportal%2Fadmin",
+      );
+
+      const withAllowedForwarded = new NextRequest("http://0.0.0.0:3000/portal", {
+        headers: {
+          "x-forwarded-host": "mrsl.example.com",
+          "x-forwarded-proto": "https",
+        },
+      });
+      const resForwarded = await middleware(withAllowedForwarded);
+      expect(resForwarded.status).toBe(307);
+      expect(resForwarded.headers.get("location")).toBe(
+        "https://mrsl.example.com/sign-in?next=%2Fportal",
+      );
+
+      // Untrusted X-Forwarded-Host must NOT cause an open redirect.
+      const withSpoofed = new NextRequest("http://0.0.0.0:3000/portal", {
+        headers: {
+          "x-forwarded-host": "evil.example.net",
+          "x-forwarded-proto": "https",
+        },
+      });
+      const resSpoofed = await middleware(withSpoofed);
+      expect(resSpoofed.status).toBe(307);
+      expect(resSpoofed.headers.get("location")).toBe(
+        "https://mrsl.example.com/sign-in?next=%2Fportal",
+      );
+
+      // Malformed Host header must NOT throw TypeError: Invalid URL.
+      const withMalformed = new NextRequest("http://0.0.0.0:3000/portal", {
+        headers: { host: "bad host/evil@site" },
+      });
+      const resMalformed = await middleware(withMalformed);
+      expect(resMalformed.status).toBe(307);
+      expect(resMalformed.headers.get("location")).toBe(
+        "https://mrsl.example.com/sign-in?next=%2Fportal",
+      );
+
+      delete process.env.NEXT_PUBLIC_SITE_URL;
+      const bareWildcard = new NextRequest("http://0.0.0.0:3000/portal");
+      const resBare = await middleware(bareWildcard);
+      expect(resBare.status).toBe(307);
+      expect(resBare.headers.get("location")).toBe("http://localhost:3000/sign-in?next=%2Fportal");
+    } finally {
+      if (prevSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = prevSiteUrl;
+    }
   });
 });

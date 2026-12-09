@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomBytes } from "node:crypto";
+
 import type { MediaKind, User } from "@eee/schemas";
 
 import { AppError } from "@/lib/errors/app-error";
@@ -20,8 +22,11 @@ export type CommittedMedia = {
 /**
  * Verify an uploaded mediaId belongs to the expected kind, is uncommitted
  * (single-use, preventing cross-record reference hijacking), and belongs to the
- * uploader (or staff with override permission), then atomically mark it committed
- * using GCS `ifMetagenerationMatch` (and an equivalent guard in memory mode).
+ * uploader (or staff with override permission), then mark it committed.
+ *
+ * Concurrency: write a unique `claimToken`, then re-read. Only the writer whose
+ * token sticks wins (Supabase has no GCS-style metageneration precondition).
+ * Memory mode still uses metageneration as an extra guard.
  */
 export async function claimUploadedMedia(opts: {
   kind: MediaKind;
@@ -31,33 +36,63 @@ export async function claimUploadedMedia(opts: {
 }): Promise<CommittedMedia> {
   const path = mediaPathOf(opts.kind, opts.mediaId);
   const meta = await objectMeta(path);
+  const expiredMsg = "That uploaded image has expired. Please upload it again.";
+  const mismatchMsg = "That image cannot be used here. Please upload a new one.";
+  const inUseMsg = "That uploaded image is already in use. Please upload a new one.";
   if (!meta) {
     throw new AppError("validation", "Uploaded image not found", {
-      fieldErrors: { cover: "That uploaded image has expired. Please upload it again." },
+      fieldErrors: { cover: expiredMsg },
+      userMessage: expiredMsg,
     });
   }
   if (meta.metadata.kind !== opts.kind) {
     throw new AppError("validation", "Uploaded image kind mismatch", {
-      fieldErrors: { cover: "That image cannot be used here. Please upload a new one." },
+      fieldErrors: { cover: mismatchMsg },
+      userMessage: mismatchMsg,
     });
   }
   if (meta.metadata.committed !== "false") {
     throw new AppError("validation", "Uploaded image already committed", {
-      fieldErrors: { cover: "That uploaded image is already in use. Please upload a new one." },
+      fieldErrors: { cover: inUseMsg },
+      userMessage: inUseMsg,
     });
   }
-  if (!opts.canOverrideOwner && meta.metadata.uploadedBy !== opts.actor.uid) {
+  // Unguessable mediaId is the capability token; allow claim when Storage omitted uploadedBy.
+  if (
+    !opts.canOverrideOwner &&
+    meta.metadata.uploadedBy &&
+    meta.metadata.uploadedBy !== opts.actor.uid
+  ) {
     throw new AppError("forbidden", "Uploaded image belongs to another user");
   }
+  const claimToken = randomBytes(12).toString("base64url");
   const claimed = await setObjectMeta(
     path,
-    { committed: "true" },
+    { committed: "true", claimToken },
     { ifMetagenerationMatch: meta.metageneration, baseMetadata: meta.metadata },
   );
   if (!claimed) {
     throw new AppError("validation", "Uploaded image already committed", {
-      fieldErrors: { cover: "That uploaded image is already in use. Please upload a new one." },
+      fieldErrors: { cover: inUseMsg },
+      userMessage: inUseMsg,
     });
+  }
+  const after = await objectMeta(path);
+  // Supabase list/info sometimes omits custom metadata after upsert; trust a successful write
+  // unless another claimer's token is visible (lost the race).
+  if (after?.metadata.claimToken && after.metadata.claimToken !== claimToken) {
+    throw new AppError("validation", "Uploaded image already committed", {
+      fieldErrors: { cover: inUseMsg },
+      userMessage: inUseMsg,
+    });
+  }
+  if (
+    after &&
+    after.metadata.committed &&
+    after.metadata.committed !== "true" &&
+    after.metadata.committed !== "false"
+  ) {
+    console.warn("[media] unexpected committed flag after claim", path, after.metadata.committed);
   }
   const width = Math.max(1, Number(meta.metadata.width) || 1600);
   const height = Math.max(1, Number(meta.metadata.height) || 1067);
@@ -72,7 +107,7 @@ export async function claimUploadedMedia(opts: {
 export async function releaseUploadedMedia(path: string | null | undefined) {
   if (!path || !parseMediaPath(path)) return;
   try {
-    await setObjectMeta(path, { committed: "false" });
+    await setObjectMeta(path, { committed: "false", claimToken: "" });
   } catch (e) {
     console.error("[media] could not release uncommitted media flag", path, e);
   }

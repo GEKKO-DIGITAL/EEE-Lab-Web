@@ -1,7 +1,17 @@
 import { z } from "zod";
 
-/** Strict stored-file ceiling across every uploaded image and registration proof (SRS §2.1). */
+/** Default stored-file ceiling for covers and registration proofs (SRS §2.1). */
 export const MEDIA_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Stored ceiling for directory profile photos. */
+export const PERSON_PHOTO_MAX_BYTES = 1 * 1024 * 1024;
+
+/** Stored ceiling for gallery album photos. */
+export const GALLERY_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
+
+/** Gallery capacity: 3 albums × 15 photos. */
+export const GALLERY_MAX_ALBUMS = 3;
+export const GALLERY_MAX_PHOTOS_PER_ALBUM = 15;
 
 /** Largest original image accepted before server-side compression. */
 export const MEDIA_INTAKE_MAX_BYTES = 15 * 1024 * 1024;
@@ -12,18 +22,20 @@ export const MEDIA_KINDS = [
   "project-cover",
   "research-cover",
   "gallery-photo",
+  "person-photo",
 ] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 
 export const mediaKindSchema = z.enum(MEDIA_KINDS);
 
-/** Per-kind resize bounds (max long edge in pixels, never upscaled). */
-export const MEDIA_LIMITS: Record<MediaKind, { maxEdge: number }> = {
-  "event-cover": { maxEdge: 1920 },
-  "news-cover": { maxEdge: 1920 },
-  "project-cover": { maxEdge: 1920 },
-  "research-cover": { maxEdge: 1920 },
-  "gallery-photo": { maxEdge: 2560 },
+/** Per-kind resize bounds and stored-byte ceilings (never upscaled). */
+export const MEDIA_LIMITS: Record<MediaKind, { maxEdge: number; maxBytes: number }> = {
+  "event-cover": { maxEdge: 1920, maxBytes: MEDIA_MAX_BYTES },
+  "news-cover": { maxEdge: 1920, maxBytes: MEDIA_MAX_BYTES },
+  "project-cover": { maxEdge: 1920, maxBytes: MEDIA_MAX_BYTES },
+  "research-cover": { maxEdge: 1920, maxBytes: MEDIA_MAX_BYTES },
+  "gallery-photo": { maxEdge: 2560, maxBytes: GALLERY_PHOTO_MAX_BYTES },
+  "person-photo": { maxEdge: 1024, maxBytes: PERSON_PHOTO_MAX_BYTES },
 };
 
 /** Max long edge for private registration proof images (high enough to read an ID card). */

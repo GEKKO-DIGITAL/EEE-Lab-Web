@@ -63,7 +63,14 @@ export function ScrollReveal() {
       { rootMargin: "0px 0px -6% 0px", threshold: 0.08 },
     );
 
+    const untrack = (el: Element) => {
+      io.unobserve(el);
+      holds.get(el)?.cancel();
+      holds.delete(el);
+    };
     const track = (el: Element) => {
+      // Never hide/re-animate elements inside the portal where saves and refetches update the DOM.
+      if (window.location.pathname.startsWith("/portal")) return;
       if (holds.has(el)) return;
       // Hold it invisible until it is revealed (an animation, not a style attribute).
       holds.set(
@@ -77,6 +84,11 @@ export function ScrollReveal() {
 
     const mo = new MutationObserver((records) => {
       for (const r of records) {
+        r.removedNodes.forEach((n) => {
+          if (!(n instanceof Element)) return;
+          if (n.matches(".reveal")) untrack(n);
+          n.querySelectorAll(".reveal").forEach(untrack);
+        });
         r.addedNodes.forEach((n) => {
           if (!(n instanceof Element)) return;
           if (n.matches(".reveal")) track(n);

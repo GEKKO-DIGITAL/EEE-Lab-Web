@@ -18,7 +18,6 @@ export const SUPERVISORS: Record<
     /** IIUC employee id, shown on the Leadership page. */
     staffId: string;
     headline: string;
-    photo: string;
     bio: string;
     links: Person["links"];
   }
@@ -30,7 +29,6 @@ export const SUPERVISORS: Record<
     rank: 1,
     staffId: "2487",
     headline: "Associate Professor, Dept. of EEE, IIUC",
-    photo: "/people/zahid-hasan.jpg",
     bio: "Qualifications: B.Sc. (Hons) Physics, RU; M.Sc. Physics, RU; M.Phil, CUET; Ph.D., University of Yamanashi, Kofu, Japan.",
     links: {
       scholar: "https://scholar.google.com/citations?hl=en&user=cW89u-IAAAAJ",
@@ -47,7 +45,6 @@ export const SUPERVISORS: Record<
     rank: 2,
     staffId: "2486",
     headline: "Associate Professor, Dept. of EEE, IIUC",
-    photo: "/people/rasheduzzaman.jpg",
     bio: "Qualifications: B.Sc. (Hons) Applied Physics & Electronic Engineering, Rajshahi University; M.Sc. Applied Physics & Electronic Engineering, Rajshahi University.",
     links: {
       scholar: "https://scholar.google.com/citations?hl=en&user=Cm-RNp0AAAAJ",
@@ -121,6 +118,8 @@ const EMPTY = {
   photoPath: null,
   links: {},
   publicEmail: null,
+  contactEmails: [] as string[],
+  contactPhones: [] as string[],
   paperCount: 0,
   projectCount: 0,
   visibility: "public" as const,
@@ -130,6 +129,7 @@ const EMPTY = {
   labRole: null,
   staffId: null,
   supervisorKey: null,
+  supervisorPersonId: null,
   thesisTeam: null,
   country: null,
   studentId: null,
@@ -149,7 +149,6 @@ export const ADVISORY_SEATS: ReadonlyArray<{
     firstName: string;
     lastName: string;
     title?: string;
-    photo?: string;
     headline?: string;
     website?: string;
   };
@@ -161,7 +160,6 @@ export const ADVISORY_SEATS: ReadonlyArray<{
       title: "Prof. Dr.",
       firstName: "Mohammad Ali",
       lastName: "Azadi",
-      photo: "/people/vice-chancellor.jpg",
     },
   },
   {
@@ -171,7 +169,6 @@ export const ADVISORY_SEATS: ReadonlyArray<{
       title: "Prof. Dr.",
       firstName: "Mohammad Hasmat",
       lastName: "Ali",
-      photo: "/people/pro-vice-chancellor.jpg",
     },
   },
   {
@@ -181,7 +178,6 @@ export const ADVISORY_SEATS: ReadonlyArray<{
       title: "Prof. Dr.",
       firstName: "Muhammad Mahbubur",
       lastName: "Rahman",
-      photo: "/people/treasurer.jpg",
     },
   },
   { id: "mrsl-board-crp-director", designation: "Director, CRP" },
@@ -192,7 +188,6 @@ export const ADVISORY_SEATS: ReadonlyArray<{
       title: "Prof. Engr.",
       firstName: "Md. Razu",
       lastName: "Ahmed",
-      photo: "/people/dean-fse.jpg",
       headline: "Chairman, Dept. of Computer and Communication Engineering, IIUC",
       website: "https://www.iiuc.ac.bd/web/fse",
     },
@@ -204,7 +199,6 @@ export const ADVISORY_SEATS: ReadonlyArray<{
       title: "Engr.",
       firstName: "Sk. Md. Golam",
       lastName: "Mostafa",
-      photo: "/people/golam-mostafa.jpg",
     },
   },
 ];
@@ -230,7 +224,7 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
       staffId: s.staffId,
       supervisorKey: s.key,
       headline: s.headline,
-      photoPath: s.photo,
+      photoPath: null,
       bio: s.bio,
       links: s.links,
     });
@@ -254,7 +248,7 @@ export function buildMrslPeople(now: string, emails: EmailMap = {}): Person[] {
           }
         : {}),
       designation: seat.designation,
-      photoPath: h?.photo ?? null,
+      photoPath: null,
       headline: h?.headline ?? null,
       links: h?.website ? { website: h.website } : {},
       leadershipGroup: "advisory",

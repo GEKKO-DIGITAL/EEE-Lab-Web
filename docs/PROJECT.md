@@ -14,10 +14,10 @@ teammates (and for AI assistants working in the repo). It contains no secrets.
 
 ## Environments
 
-| Branch | URL                                                   | Firebase project  | Who uses it   |
-| ------ | ----------------------------------------------------- | ----------------- | ------------- |
-| `dev`  | https://mrsl-portal-git-dev-qbitkernels.vercel.app    | `eee-lab-web-dev` | the team      |
-| `main` | https://mrsl-portal.vercel.app (custom domain coming) | `eee-lab-web`     | real visitors |
+| Branch | URL                                                   | Firebase project   | Who uses it   |
+| ------ | ----------------------------------------------------- | ------------------ | ------------- |
+| `dev`  | https://mrsl-portal-git-dev-qbitkernels.vercel.app    | `eee-lab-web-demo` | the team      |
+| `main` | https://mrsl-portal.vercel.app (custom domain coming) | `eee-lab-web`      | real visitors |
 
 Previews sit behind Vercel deployment protection, so sign in to Vercel to open them. Vercel env vars
 are set per target: Preview points at the dev Firebase project and Production at the prod one.
@@ -51,13 +51,18 @@ Deploy Firestore rules and indexes:
 
 ```bash
 npx firebase-tools deploy --config firebase/firebase.json \
-  --only firestore:rules,firestore:indexes --project eee-lab-web-dev
+  --only firestore:rules,firestore:indexes --project eee-lab-web-demo
 ```
+
+Pushes to `dev` / `main` that touch `firebase/` also run
+`.github/workflows/firebase-deploy.yml`, which deploys the same rules + indexes to
+`eee-lab-web-demo` or `eee-lab-web` automatically (needs GitHub secrets
+`FIREBASE_SERVICE_ACCOUNT_DEV` / `FIREBASE_SERVICE_ACCOUNT_PROD`).
 
 ## Secrets
 
 Everything sensitive lives in `secrets/` at the repo root. The folder is gitignored and excluded
-from Vercel uploads; see `secrets/README.md` for the file list. Never commit keys, and never paste
+from Vercel uploads, so nothing in it is in the repo: ask a maintainer for the files you need. Never commit keys, and never paste
 them into chat or issues.
 
 ## Local setup against dev (for teammates)
@@ -71,7 +76,7 @@ To run the app locally on the same data as the dev site:
 4. Sign in with the dev test accounts below.
 
 Local changes write to the real dev database that the dev site also uses. That is fine for testing,
-but don't delete shared content. The file only reaches `eee-lab-web-dev`, never production.
+but don't delete shared content. The file only reaches `eee-lab-web-demo`, never production.
 
 ## Dev test accounts
 
@@ -81,7 +86,7 @@ member's page.
 
 - The credentials are in `secrets/dev-test-accounts.md`. Share them privately.
 - `pnpm test-accounts` recreates them with fresh passwords. It refuses to run against any project
-  that isn't `-dev`.
+  that isn't `-dev` or `-demo`.
 
 ## Home page content (all from the dashboard)
 

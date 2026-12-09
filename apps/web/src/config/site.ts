@@ -14,7 +14,7 @@ export const siteConfig = {
   locale: "en",
   /** Fallbacks only: real contact details live in Site settings (database). */
   contact: {
-    email: "",
+    email: "mrsl.eee@iiuc.ac.bd",
     phone: "",
     address:
       "Department of Electrical and Electronic Engineering, International Islamic University Chittagong",

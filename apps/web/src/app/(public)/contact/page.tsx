@@ -17,16 +17,16 @@ export default async function ContactPage() {
   const s = await getSiteSettings();
   const address = s?.address || siteConfig.contact.address;
   const email = s?.contactEmail || siteConfig.contact.email;
-  const phone = s?.contactPhone || siteConfig.contact.phone;
+  // const phone = s?.contactPhone || siteConfig.contact.phone;
   const facts = [
     { icon: MapPin, label: "Address", value: address },
     { icon: Mail, label: "Email", value: email, href: `mailto:${email}` },
-    {
-      icon: Phone,
-      label: "Phone",
-      value: phone,
-      href: phone ? `tel:${phone.replace(/\s+/g, "")}` : undefined,
-    },
+    // {
+    //   icon: Phone,
+    //   label: "Phone",
+    //   value: phone,
+    //   href: phone ? `tel:${phone.replace(/\s+/g, "")}` : undefined,
+    // },
   ].filter((f) => f.value);
 
   return (

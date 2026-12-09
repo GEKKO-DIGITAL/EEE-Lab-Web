@@ -1,5 +1,10 @@
 import { buildPersonTokens, normalize, normalizeId } from "@eee/search";
-import type { Person, PersonAdminInput } from "@eee/schemas";
+import {
+  normalizeStudentId,
+  type Person,
+  type PersonAdminInput,
+  type ProfilePublication,
+} from "@eee/schemas";
 
 import { newId, slugWithSuffix } from "@/lib/ids";
 
@@ -28,6 +33,38 @@ export function derivePersonFields(
 
 const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
 
+function cleanList(items: string[] | undefined, max = 50): string[] {
+  if (!items) return [];
+  return items
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+function cleanPublications(items: ProfilePublication[] | undefined): ProfilePublication[] {
+  if (!items) return [];
+  return items
+    .map((p) => ({
+      title: p.title.trim(),
+      year: p.year,
+      type: p.type,
+      venue: p.venue?.trim() || "",
+      doi: p.doi?.trim() || "",
+      authors: (p.authors ?? [])
+        .map((a) => a.trim())
+        .filter(Boolean)
+        .slice(0, 30),
+      abstract: p.abstract?.trim() || "",
+      tags: (p.tags ?? [])
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .slice(0, 12),
+      url: p.url?.trim() || "",
+    }))
+    .filter((p) => p.title.length > 0)
+    .slice(0, 100);
+}
+
 /** Build a complete Person document from an admin input payload. */
 export function buildPersonDoc(
   input: PersonAdminInput,
@@ -40,7 +77,7 @@ export function buildPersonDoc(
   },
 ): Person {
   const id = ctx.id ?? ctx.existing?.id ?? newId();
-  const studentId = blank(input.studentId);
+  const studentId = blank(input.studentId ? normalizeStudentId(input.studentId) : input.studentId);
   const derived = derivePersonFields({
     firstName: input.firstName,
     lastName: input.lastName,
@@ -71,6 +108,21 @@ export function buildPersonDoc(
     headline: blank(input.headline),
     bio: blank(input.bio),
     message: blank(input.message),
+    teachingExpertise:
+      input.teachingExpertise !== undefined
+        ? cleanList(input.teachingExpertise)
+        : (ctx.existing?.teachingExpertise ?? []),
+    researchPublications:
+      input.researchPublications !== undefined
+        ? cleanPublications(input.researchPublications)
+        : (ctx.existing?.researchPublications ?? []),
+    projectsAndAwards:
+      input.projectsAndAwards !== undefined
+        ? cleanList(input.projectsAndAwards)
+        : (ctx.existing?.projectsAndAwards ?? []),
+    books: input.books !== undefined ? cleanList(input.books) : (ctx.existing?.books ?? []),
+    otherInfo:
+      input.otherInfo !== undefined ? blank(input.otherInfo) : (ctx.existing?.otherInfo ?? null),
     photoPath: ctx.existing?.photoPath ?? null,
     links: input.links
       ? (Object.fromEntries(
@@ -78,6 +130,14 @@ export function buildPersonDoc(
         ) as Person["links"])
       : (ctx.existing?.links ?? {}),
     publicEmail: blank(input.publicEmail),
+    contactEmails: (input.contactEmails ?? [])
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 3),
+    contactPhones: (input.contactPhones ?? [])
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .slice(0, 3),
     paperCount: ctx.existing?.paperCount ?? 0,
     projectCount: ctx.existing?.projectCount ?? 0,
     visibility: input.visibility,
@@ -87,6 +147,7 @@ export function buildPersonDoc(
     labRole: input.labRole ?? null,
     staffId: blank(input.staffId),
     supervisorKey: ctx.existing?.supervisorKey ?? null,
+    supervisorPersonId: ctx.existing?.supervisorPersonId ?? null,
     thesisTeam: ctx.existing?.thesisTeam ?? null,
     country: ctx.existing?.country ?? null,
     claimEmails: ctx.existing?.claimEmails ?? [],

@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
-import { MEMBER_ROLES } from "@eee/rbac";
+import { ENABLED_MEMBER_ROLES } from "@eee/rbac";
 import { personToSearchDoc } from "@eee/search";
 import {
   COLLECTIONS,
@@ -33,7 +33,8 @@ const uidSchema = z.string().min(1).max(128);
 
 const approveInput = z.object({
   uid: uidSchema,
-  role: z.enum(MEMBER_ROLES),
+  // Product roles only; teacher stays in MEMBER_ROLES types but is not assignable here.
+  role: z.enum(ENABLED_MEMBER_ROLES),
   /** Optional reviewer override for Expected Graduation Year / Graduation Year. */
   graduationYear: yearSchema.nullable().optional(),
   /** Link to an existing directory profile, or create one from the request. */
@@ -59,10 +60,10 @@ function resolveApprovalGraduationYear(
     User,
     "requestedRole" | "requestedGraduationYear" | "requestedStudentId" | "requestedBatch"
   >,
-  role: (typeof MEMBER_ROLES)[number],
+  role: (typeof ENABLED_MEMBER_ROLES)[number],
   override?: number | null,
 ): number | null {
-  if (role === "teacher") return null;
+  // if (role === "teacher") return null;
   if (override !== undefined) return override;
   if (role === user.requestedRole && user.requestedGraduationYear !== null) {
     return user.requestedGraduationYear;
@@ -86,7 +87,7 @@ function assertStudentApprovalYearNotPast(graduationYear: number | null, current
 
 async function personFromRequest(
   user: User,
-  role: (typeof MEMBER_ROLES)[number],
+  role: (typeof ENABLED_MEMBER_ROLES)[number],
   graduationYear: number | null,
   now: string,
   by: string,
@@ -96,10 +97,10 @@ async function personFromRequest(
     type: role,
     firstName,
     lastName,
-    studentId: role === "teacher" ? "" : (user.requestedStudentId ?? ""),
-    batch: role === "teacher" ? "" : (user.requestedBatch ?? ""),
+    studentId: user.requestedStudentId ?? "",
+    batch: user.requestedBatch ?? "",
     graduationYear,
-    publicEmail: role === "teacher" ? user.email : "",
+    publicEmail: "",
     visibility: "public",
   });
   return buildPersonDoc(input, { now, by, researchAreaNames: [] });
@@ -138,7 +139,6 @@ export async function approveRegistrationAction(raw: unknown) {
           "That profile is already linked to another account. Pick a different one or create a new profile.",
         );
       const shouldSetGradYear =
-        input.role !== "teacher" &&
         resolvedGraduationYear !== null &&
         (person.graduationYear === null ||
           (input.graduationYear !== undefined && input.graduationYear !== person.graduationYear));
@@ -153,6 +153,7 @@ export async function approveRegistrationAction(raw: unknown) {
       const patch: Partial<Person> = { userUid: user.uid };
       if (shouldSetGradYear) patch.graduationYear = resolvedGraduationYear;
       if (shouldSyncType) patch.type = input.role;
+      if (!person.photoPath && user.photoURL) patch.photoPath = user.photoURL;
       plan = { kind: "existing", personId: person.id, patch, person };
     } else if (input.link.mode === "create") {
       if (input.role === "student") {
@@ -173,6 +174,7 @@ export async function approveRegistrationAction(raw: unknown) {
           );
       }
       person.userUid = user.uid;
+      if (!person.photoPath && user.photoURL) person.photoPath = user.photoURL;
       plan = { kind: "create", person };
     }
 
@@ -219,49 +221,53 @@ export async function approveRegistrationAction(raw: unknown) {
       return { personId: linkedId, proofPath: fresh.proof?.path ?? null };
     });
 
-    await dropProofFile(proofPath);
-    if (plan.kind === "create") {
-      await upsertSearchDoc(personToSearchDoc(plan.person, now));
-    } else if (plan.kind === "existing") {
-      await upsertSearchDoc(
-        personToSearchDoc(
-          { ...plan.person, ...plan.patch, userUid: user.uid, updatedAt: now },
-          now,
-        ),
-      );
-    }
-    if (plan.kind === "create" || (plan.kind === "existing" && plan.patch.type)) {
-      await recountPublicStatsIfMemory();
-    }
     const updated = (await getUserByUid(user.uid))!;
-    await syncClaims(updated);
-    await emitDirectNotification({
-      recipientUid: updated.uid,
-      excludeUid: actor.uid,
-      type: "account.approved",
-      category: "account",
-      title: "Registration approved",
-      body: `Welcome to the EEE portal! Your account is now active as ${input.role}.`,
-      href: "/portal",
-      actorName: actor.displayName,
-      dedupeKey: `registration:approve:${updated.uid}`,
-    });
-    await writeAudit({
-      actor,
-      action: "registration.approve",
-      targetType: "user",
-      targetId: user.uid,
-      targetLabel: user.displayName,
-      diff: {
-        role: input.role,
-        personId,
-        link: input.link.mode,
-        graduationYear: resolvedGraduationYear,
-      },
-      ...(await requestMeta()),
-    });
+    const meta = await requestMeta();
+    await Promise.all([
+      dropProofFile(proofPath),
+      plan.kind === "create"
+        ? upsertSearchDoc(personToSearchDoc(plan.person, now))
+        : plan.kind === "existing"
+          ? upsertSearchDoc(
+              personToSearchDoc(
+                { ...plan.person, ...plan.patch, userUid: user.uid, updatedAt: now },
+                now,
+              ),
+            )
+          : Promise.resolve(),
+      plan.kind === "create" || (plan.kind === "existing" && plan.patch.type)
+        ? recountPublicStatsIfMemory()
+        : Promise.resolve(),
+      syncClaims(updated),
+      emitDirectNotification({
+        recipientUid: updated.uid,
+        excludeUid: actor.uid,
+        type: "account.approved",
+        category: "account",
+        title: "Registration approved",
+        body: `Welcome to the EEE portal! Your account is now active as ${input.role}.`,
+        href: "/portal",
+        actorName: actor.displayName,
+        dedupeKey: `registration:approve:${updated.uid}`,
+      }),
+      writeAudit({
+        actor,
+        action: "registration.approve",
+        targetType: "user",
+        targetId: user.uid,
+        targetLabel: user.displayName,
+        diff: {
+          role: input.role,
+          personId,
+          link: input.link.mode,
+          graduationYear: resolvedGraduationYear,
+        },
+        ...meta,
+      }),
+    ]);
     revalidateTag(CACHE_TAGS.people);
     revalidateTag(CACHE_TAGS.stats);
+    revalidateTag(CACHE_TAGS.badges);
     revalidatePath("/portal/admin");
     revalidatePath("/portal/admin/registrations");
     revalidatePath("/portal/admin/accounts");
@@ -303,6 +309,7 @@ export async function rejectRegistrationAction(raw: unknown) {
       diff: { reason: reason ?? null },
       ...(await requestMeta()),
     });
+    revalidateTag(CACHE_TAGS.badges);
     revalidatePath("/portal/admin");
     revalidatePath("/portal/admin/registrations");
   });

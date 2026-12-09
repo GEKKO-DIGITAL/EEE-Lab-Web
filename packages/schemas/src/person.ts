@@ -7,11 +7,13 @@ import {
   linksSchema,
   longText,
   mediumText,
+  optionalStudentIdInput,
   shortText,
   slug,
   storagePath,
   yearSchema,
 } from "./common";
+import { mediaIdSchema } from "./media";
 
 export const personType = z.enum(["student", "alumni", "teacher", "staff"]);
 export type PersonType = z.infer<typeof personType>;
@@ -41,6 +43,7 @@ export const labRole = z.enum([
   "computational-research-coordinator",
   "training-coordinator",
   "research-group-leader",
+  "supervisor",
   // D. Research Personnel
   "faculty-research-member",
   "senior-research-associate",
@@ -60,6 +63,7 @@ export const LAB_ROLE_LABEL: Record<LabRole, string> = {
   "computational-research-coordinator": "Computational Research Coordinator",
   "training-coordinator": "Training and Student Development Coordinator",
   "research-group-leader": "Research Group Leader",
+  supervisor: "Supervisor",
   "faculty-research-member": "Faculty Research Member",
   "senior-research-associate": "Senior Research Associate",
   "research-associate": "Research Associate",
@@ -78,6 +82,7 @@ export const LAB_ROLE_PLURAL: Record<LabRole, string> = {
   "computational-research-coordinator": "Computational Research Coordinator",
   "training-coordinator": "Training and Student Development Coordinator",
   "research-group-leader": "Research Group Leaders",
+  supervisor: "Supervisors",
   "faculty-research-member": "Faculty Research Members",
   "senior-research-associate": "Senior Research Associates",
   "research-associate": "Research Associates",
@@ -87,6 +92,27 @@ export const LAB_ROLE_PLURAL: Record<LabRole, string> = {
   "student-researcher": "Student Researchers",
 };
 
+const COORDINATION_ROLES = [
+  "chief-research-coordinator",
+  "research-coordinator",
+  "publication-coordinator",
+  "international-collaboration-coordinator",
+  "computational-research-coordinator",
+  "training-coordinator",
+  "research-group-leader",
+  "supervisor",
+] as const satisfies readonly LabRole[];
+
+const PERSONNEL_ROLES = [
+  "faculty-research-member",
+  "senior-research-associate",
+  "research-associate",
+  "junior-research-associate",
+  "research-assistant",
+  "student-group-leader",
+  "student-researcher",
+] as const satisfies readonly LabRole[];
+
 export const LAB_ROLE_TIERS: ReadonlyArray<{
   key: "coordination" | "personnel";
   title: string;
@@ -95,9 +121,9 @@ export const LAB_ROLE_TIERS: ReadonlyArray<{
   {
     key: "coordination",
     title: "Research Management and Coordination",
-    roles: labRole.options.slice(0, 7),
+    roles: COORDINATION_ROLES,
   },
-  { key: "personnel", title: "Research Personnel", roles: labRole.options.slice(7) },
+  { key: "personnel", title: "Research Personnel", roles: PERSONNEL_ROLES },
 ];
 
 export const teacherDesignations = [
@@ -109,6 +135,48 @@ export const teacherDesignations = [
   "Professor Emeritus",
   "Joint Director, MRSL",
 ] as const;
+
+export const profilePublicationType = z.enum([
+  "journal",
+  "conference",
+  "book-chapter",
+  "thesis",
+  "preprint",
+  "patent",
+  "other",
+]);
+export type ProfilePublicationType = z.infer<typeof profilePublicationType>;
+
+export const PROFILE_PUBLICATION_TYPE_LABEL: Record<ProfilePublicationType, string> = {
+  journal: "Journal",
+  conference: "Conference",
+  "book-chapter": "Book chapter",
+  thesis: "Thesis",
+  preprint: "Preprint",
+  patent: "Patent",
+  other: "Other",
+};
+
+export const profilePublicationSchema = z.object({
+  title: z.string().trim().min(1, "Enter a publication title").max(400),
+  year: z.coerce.number().int().min(1950).max(2100),
+  type: profilePublicationType.default("journal"),
+  venue: z.string().trim().max(240).optional().or(z.literal("")),
+  doi: z.string().trim().max(120).optional().or(z.literal("")),
+  authors: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
+  abstract: z.string().trim().max(5000).optional().or(z.literal("")),
+  tags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || /^https?:\/\//i.test(v), "Must start with https://")
+    .optional()
+    .or(z.literal("")),
+});
+export type ProfilePublication = z.infer<typeof profilePublicationSchema>;
+
+const profileListItem = z.string().trim().min(1).max(300);
 
 /** `people/{personId}` — unified directory for students, alumni, teachers, staff. */
 export const personSchema = baseDoc.extend({
@@ -140,10 +208,20 @@ export const personSchema = baseDoc.extend({
   bio: longText.nullable().default(null),
   /** Leadership: a short message to visitors, shown on the home page. Entered by an admin. */
   message: z.string().trim().max(1500).nullable().default(null),
+  /** Academic profile sections (Advisory Board, Joint Directors, and teachers). */
+  teachingExpertise: z.array(profileListItem).max(50).optional(),
+  researchPublications: z.array(profilePublicationSchema).max(100).optional(),
+  projectsAndAwards: z.array(profileListItem).max(50).optional(),
+  books: z.array(profileListItem).max(50).optional(),
+  otherInfo: longText.nullable().optional(),
   photoPath: storagePath.nullable().default(null),
   links: linksSchema.default({}),
   /** Institutional email shown publicly for teachers only. */
   publicEmail: email.nullable().default(null),
+  /** Extra public emails (personal / Gmail), shown beside institutional email. */
+  contactEmails: z.array(email).max(3).default([]),
+  /** Public phone numbers, up to three. */
+  contactPhones: z.array(z.string().trim().max(32)).max(3).default([]),
   paperCount: z.number().int().min(0).default(0),
   projectCount: z.number().int().min(0).default(0),
   visibility: personVisibility.default("public"),
@@ -159,6 +237,8 @@ export const personSchema = baseDoc.extend({
   staffId: z.string().trim().max(20).nullable().default(null),
   /** Lab supervisor key (`mrz`, `dmzh`); lets pages group students by supervisor. */
   supervisorKey: z.string().trim().max(20).nullable().default(null),
+  /** Linked Faculty / teacher person id for supervisor allocation (null = unassigned). */
+  supervisorPersonId: docId.nullable().default(null),
   /** Thesis team number from the lab roster; members of one team share it. */
   thesisTeam: z.number().int().min(1).nullable().default(null),
   /** Alumni: country of current institution or workplace. */
@@ -181,16 +261,55 @@ export const personPrivateContactSchema = z.object({
 });
 export type PersonPrivateContact = z.infer<typeof personPrivateContactSchema>;
 
+/** Optional phone number: empty string allowed, otherwise 7–15 digits with optional +, spaces, hyphens, or parentheses. */
+export const optionalPhoneSchema = z
+  .string()
+  .trim()
+  .max(32, "Phone number is too long")
+  .refine((v) => {
+    if (!v) return true;
+    if (!/^\+?[\d\s()-]+$/.test(v)) return false;
+    const digits = v.replace(/\D/g, "").length;
+    return digits >= 7 && digits <= 15;
+  }, "Enter a valid phone number (7–15 digits, e.g. +880 1712-345678)");
+
+/** Non-empty phone entry for public contact lists. */
+export const phoneEntrySchema = z
+  .string()
+  .trim()
+  .min(7, "Enter a valid phone number")
+  .max(32, "Phone number is too long")
+  .refine((v) => {
+    if (!/^\+?[\d\s()-]+$/.test(v)) return false;
+    const digits = v.replace(/\D/g, "").length;
+    return digits >= 7 && digits <= 15;
+  }, "Enter a valid phone number (7–15 digits, e.g. +880 1712-345678)");
+
+const contactEmailsInput = z.array(email).max(3).default([]);
+const contactPhonesInput = z.array(phoneEntrySchema).max(3).default([]);
+
 /** Fields editable by the person themself. */
 export const personSelfUpdateInput = z.object({
   headline: mediumText.optional(),
   bio: longText.optional(),
+  message: z.string().trim().max(1500).optional(),
+  teachingExpertise: z.array(profileListItem).max(50).optional(),
+  researchPublications: z.array(profilePublicationSchema).max(100).optional(),
+  projectsAndAwards: z.array(profileListItem).max(50).optional(),
+  books: z.array(profileListItem).max(50).optional(),
+  otherInfo: longText.optional(),
   interests: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
   links: linksSchema.optional(),
   currentPosition: z.string().trim().max(160).optional(),
   currentOrganization: z.string().trim().max(160).optional(),
-  phone: z.string().trim().max(32).optional(),
+  /** @deprecated Prefer contactPhones; kept for one release of form compat. */
+  phone: optionalPhoneSchema.optional(),
+  /** @deprecated Prefer contactEmails; kept for one release of form compat. */
   personalEmail: email.optional().or(z.literal("")),
+  contactEmails: contactEmailsInput.optional(),
+  contactPhones: contactPhonesInput.optional(),
+  /** Undefined keeps the current photo; null removes it; string commits a new upload. */
+  photoMediaId: mediaIdSchema.nullable().optional(),
 });
 export type PersonSelfUpdateInput = z.infer<typeof personSelfUpdateInput>;
 
@@ -199,7 +318,8 @@ export const personAdminInput = z.object({
   type: personType,
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
-  studentId: z.string().trim().max(40).optional().or(z.literal("")),
+  /** Default empty so server parses stay resilient; forms always send the field. */
+  studentId: optionalStudentIdInput.default(""),
   batch: z.string().trim().max(20).optional().or(z.literal("")),
   session: z.string().trim().max(20).optional().or(z.literal("")),
   graduationYear: yearSchema.optional().nullable(),
@@ -211,13 +331,22 @@ export const personAdminInput = z.object({
   headline: mediumText.optional().or(z.literal("")),
   bio: longText.optional().or(z.literal("")),
   message: z.string().trim().max(1500).optional().or(z.literal("")),
+  teachingExpertise: z.array(profileListItem).max(50).optional(),
+  researchPublications: z.array(profilePublicationSchema).max(100).optional(),
+  projectsAndAwards: z.array(profileListItem).max(50).optional(),
+  books: z.array(profileListItem).max(50).optional(),
+  otherInfo: longText.optional().or(z.literal("")),
   publicEmail: email.optional().or(z.literal("")),
+  contactEmails: contactEmailsInput,
+  contactPhones: contactPhonesInput,
   visibility: personVisibility.default("public"),
   rank: z.coerce.number().int().min(0).max(999).default(100),
   leadershipGroup: leadershipGroup.nullable().default(null),
   labRole: labRole.nullable().default(null),
   staffId: z.string().trim().max(20).optional().or(z.literal("")),
   links: linksSchema.optional(),
+  /** Undefined keeps the current photo; null removes it; string commits a new upload. */
+  photoMediaId: mediaIdSchema.nullable().optional(),
 });
 export type PersonAdminInput = z.infer<typeof personAdminInput>;
 
@@ -241,12 +370,20 @@ export const personPublicSchema = personSchema.pick({
   headline: true,
   bio: true,
   message: true,
+  teachingExpertise: true,
+  researchPublications: true,
+  projectsAndAwards: true,
+  books: true,
+  otherInfo: true,
   links: true,
   publicEmail: true,
+  contactEmails: true,
+  contactPhones: true,
   paperCount: true,
   projectCount: true,
   rank: true,
   supervisorKey: true,
+  supervisorPersonId: true,
   thesisTeam: true,
   country: true,
   leadershipGroup: true,
@@ -258,3 +395,8 @@ export type PersonPublic = z.infer<typeof personPublicSchema>;
 
 /** Members see student ids; public does not. */
 export type PersonMember = PersonPublic & { studentId: string | null };
+
+/** Whether a profile uses the academic/leadership section set (Advisory Board, Joint Directors, teachers). */
+export function isAcademicProfile(p: Pick<Person, "type" | "leadershipGroup">): boolean {
+  return p.type === "teacher" || p.leadershipGroup !== null;
+}

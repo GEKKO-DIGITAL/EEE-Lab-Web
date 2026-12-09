@@ -37,6 +37,7 @@ export const PUBLIC_NAV: NavItem[] = [
   },
   { label: "Research", href: "/research" },
   { label: "Publications", href: "/papers" },
+  { label: "Achievements", href: "/achievements" },
   { label: "News", href: "/news" },
   { label: "Contact", href: "/contact" },
 ];
@@ -49,6 +50,7 @@ export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
       { label: "Research areas", href: "/research" },
       { label: "Supervisors", href: "/people/teachers" },
       { label: "Publications", href: "/papers" },
+      { label: "Achievements", href: "/achievements" },
     ],
   },
   {
@@ -78,7 +80,12 @@ export type PortalNavItem = {
   roles?: Role[];
   /** Exact-match highlighting (for index routes). */
   exact?: boolean;
-  badgeKey?: "pendingRegistrations" | "pendingGraduations" | "unreadMessages" | "reviewQueue";
+  badgeKey?:
+    | "pendingRegistrations"
+    | "pendingGraduations"
+    | "pendingSupervisorRequests"
+    | "unreadMessages"
+    | "reviewQueue";
 };
 
 export type PortalNavGroup = { heading: string; items: PortalNavItem[]; minRole?: Role };
@@ -88,7 +95,14 @@ export const PORTAL_NAV: PortalNavGroup[] = [
   {
     heading: "Overview",
     items: [
-      { label: "Dashboard", href: "/portal", icon: "layout-dashboard", exact: true },
+      {
+        label: "Dashboard",
+        href: "/portal",
+        icon: "layout-dashboard",
+        // teacher commented out of product roles for this release
+        roles: ["student", "alumni", "admin"],
+        exact: true,
+      },
       {
         label: "My profile",
         href: "/portal/profile",
@@ -100,6 +114,8 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         href: "/portal/directory",
         icon: "users",
         permission: "directory:view-members",
+        // Hidden from student and alumni; admin keeps the member directory.
+        roles: ["admin", "superadmin", "masteradmin"],
       },
     ],
   },
@@ -120,6 +136,13 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         permission: "news:view-members",
       },
       {
+        label: "My papers",
+        href: "/portal/papers",
+        icon: "book-open",
+        roles: ["student", "alumni"],
+        permission: "papers:create",
+      },
+      {
         label: "My projects",
         href: "/portal/projects",
         icon: "flask-conical",
@@ -133,31 +156,32 @@ export const PORTAL_NAV: PortalNavGroup[] = [
       },
     ],
   },
-  {
-    heading: "Teaching",
-    minRole: "teacher",
-    items: [
-      {
-        label: "Project reviews",
-        href: "/portal/teach/reviews",
-        icon: "clipboard-check",
-        permission: "projects:review",
-        badgeKey: "reviewQueue",
-      },
-      {
-        label: "My papers",
-        href: "/portal/teach/papers",
-        icon: "book-open",
-        permission: "papers:create",
-      },
-      {
-        label: "My events",
-        href: "/portal/teach/events",
-        icon: "calendar-plus",
-        permission: "events:create",
-      },
-    ],
-  },
+  // Teacher role (and /portal/teach/*) commented out for this release.
+  // {
+  //   heading: "Teaching",
+  //   minRole: "teacher",
+  //   items: [
+  //     {
+  //       label: "Project reviews",
+  //       href: "/portal/teach/reviews",
+  //       icon: "clipboard-check",
+  //       permission: "projects:review",
+  //       badgeKey: "reviewQueue",
+  //     },
+  //     {
+  //       label: "My papers",
+  //       href: "/portal/teach/papers",
+  //       icon: "book-open",
+  //       permission: "papers:create",
+  //     },
+  //     {
+  //       label: "My events",
+  //       href: "/portal/teach/events",
+  //       icon: "calendar-plus",
+  //       permission: "events:create",
+  //     },
+  //   ],
+  // },
   {
     heading: "Administration",
     minRole: "admin",
@@ -177,7 +201,13 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         permission: "registrations:review",
         badgeKey: "pendingGraduations",
       },
-      { label: "People", href: "/portal/admin/people", icon: "contact", permission: "people:edit" },
+      {
+        label: "People",
+        href: "/portal/admin/people",
+        icon: "contact",
+        permission: "people:edit",
+        badgeKey: "pendingSupervisorRequests",
+      },
       {
         label: "Papers",
         href: "/portal/admin/papers",
@@ -223,6 +253,12 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         badgeKey: "unreadMessages",
       },
       {
+        label: "Accounts & roles",
+        href: "/portal/admin/accounts",
+        icon: "shield-check",
+        permission: "accounts:view",
+      },
+      {
         label: "Activity log",
         href: "/portal/admin/activity",
         icon: "scroll-text",
@@ -232,14 +268,8 @@ export const PORTAL_NAV: PortalNavGroup[] = [
   },
   {
     heading: "System",
-    minRole: "superadmin",
+    minRole: "admin",
     items: [
-      {
-        label: "Accounts & roles",
-        href: "/portal/admin/accounts",
-        icon: "shield-check",
-        permission: "accounts:view",
-      },
       {
         label: "Invitations",
         href: "/portal/admin/invites",

@@ -2,6 +2,7 @@ import "server-only";
 
 import { COLLECTIONS, type ResearchArea, type ResearchAreaPublic } from "@eee/schemas";
 
+import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { resolveUrl } from "@/lib/storage";
 
@@ -19,21 +20,44 @@ export async function toResearchPublicWithCover(r: ResearchArea): Promise<Resear
   return { ...toResearchPublic(r), coverUrl: await resolveUrl(r.coverPath) };
 }
 
+const listActiveResearchAreasCached = cachedRead(
+  ["research-areas-active"],
+  async (): Promise<ResearchAreaPublic[]> => {
+    const c = await col();
+    const rows = await c.query({
+      where: [["active", "==", true]],
+      orderBy: [["order", "asc"]],
+      limit: 50,
+    });
+    return Promise.all(rows.map(toResearchPublicWithCover));
+  },
+  { tags: [CACHE_TAGS.research], revalidate: CACHE_TTL.catalog },
+);
+
 export async function listResearchAreas(
   opts: { includeInactive?: boolean } = {},
 ): Promise<ResearchAreaPublic[]> {
+  if (!opts.includeInactive) return listActiveResearchAreasCached();
   const c = await col();
   const rows = await c.query({
-    where: opts.includeInactive ? [] : [["active", "==", true]],
+    where: [],
     orderBy: [["order", "asc"]],
     limit: 50,
   });
   return Promise.all(rows.map(toResearchPublicWithCover));
 }
 
+const getResearchAreaBySlugCached = cachedRead(
+  ["research-area-by-slug"],
+  async (slug: string): Promise<ResearchArea | null> => {
+    const rows = await (await col()).query({ where: [["slug", "==", slug]], limit: 1 });
+    return rows[0] ?? null;
+  },
+  { tags: [CACHE_TAGS.research], revalidate: CACHE_TTL.catalog },
+);
+
 export async function getResearchAreaBySlug(slug: string): Promise<ResearchArea | null> {
-  const rows = await (await col()).query({ where: [["slug", "==", slug]], limit: 1 });
-  return rows[0] ?? null;
+  return getResearchAreaBySlugCached(slug);
 }
 export async function getResearchArea(id: string): Promise<ResearchArea | null> {
   return (await col()).get(id);

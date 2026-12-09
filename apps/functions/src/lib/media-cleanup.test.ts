@@ -1,78 +1,93 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { runOrphanMediaCleanup, type StorageFileLike } from "./media-cleanup";
+import {
+  runOrphanMediaCleanup,
+  type OrphanMediaDeleter,
+  type OrphanMediaItem,
+  type OrphanMediaLister,
+} from "./media-cleanup";
 
-function mkFile(
-  id: string,
-  opts: { committed?: string; timeCreated?: string },
-): StorageFileLike & { id: string; deleted: boolean } {
-  const file = {
-    id,
-    deleted: false,
-    metadata: {
-      timeCreated: opts.timeCreated,
-      metadata: opts.committed !== undefined ? { committed: opts.committed } : {},
-    },
-    delete: vi.fn(async () => {
-      file.deleted = true;
-    }),
+function mkItem(path: string, opts: { committed?: string; createdAt?: string }): OrphanMediaItem {
+  return {
+    path,
+    createdAt: opts.createdAt,
+    metadata: opts.committed !== undefined ? { committed: opts.committed } : {},
   };
-  return file;
 }
 
 describe("runOrphanMediaCleanup (cleanupOrphanMediaDaily)", () => {
-  it("deletes only uncommitted uploads older than 24 hours across pages and preserves committed or fresh files", async () => {
+  it("deletes only uncommitted uploads older than 24 hours across kinds and preserves committed or fresh files", async () => {
     const nowMs = Date.parse("2026-11-30T04:30:00.000Z");
     const oldTs = new Date(nowMs - 25 * 60 * 60 * 1000).toISOString();
     const freshTs = new Date(nowMs - 2 * 60 * 60 * 1000).toISOString();
 
-    const oldOrphan1 = mkFile("old-orphan-1", { committed: "false", timeCreated: oldTs });
-    const oldCommitted = mkFile("old-committed", { committed: "true", timeCreated: oldTs });
-    const freshOrphan = mkFile("fresh-orphan", { committed: "false", timeCreated: freshTs });
-    const oldOrphan2 = mkFile("old-orphan-2", { committed: "false", timeCreated: oldTs });
-    const noTimestamp = mkFile("no-timestamp", { committed: "false" });
+    const oldOrphan1 = mkItem("media/event-cover/old1.webp", {
+      committed: "false",
+      createdAt: oldTs,
+    });
+    const oldCommitted = mkItem("media/event-cover/committed.webp", {
+      committed: "true",
+      createdAt: oldTs,
+    });
+    const freshOrphan = mkItem("media/event-cover/fresh.webp", {
+      committed: "false",
+      createdAt: freshTs,
+    });
+    const oldOrphan2 = mkItem("media/news-cover/old2.webp", {
+      committed: "false",
+      createdAt: oldTs,
+    });
+    const noTimestamp = mkItem("media/news-cover/nots.webp", { committed: "false" });
 
-    const getFiles = vi.fn(async ({ pageToken }: { pageToken?: string }) => {
-      if (!pageToken) {
-        return [[oldOrphan1, oldCommitted, freshOrphan], { pageToken: "page-2" }] as const;
+    const deleted = new Set<string>();
+    const listPage: OrphanMediaLister = async ({ kind }) => {
+      if (kind === "event-cover") {
+        return { items: [oldOrphan1, oldCommitted, freshOrphan] };
       }
-      return [[oldOrphan2, noTimestamp], undefined] as const;
-    });
-
-    const result = await runOrphanMediaCleanup(async (opts) => {
-      const [files, next] = await getFiles(opts);
-      return [[...files], next];
-    }, nowMs);
-
-    expect(result.removed).toBe(2);
-    expect(oldOrphan1.deleted).toBe(true);
-    expect(oldOrphan2.deleted).toBe(true);
-    expect(oldCommitted.deleted).toBe(false);
-    expect(freshOrphan.deleted).toBe(false);
-    expect(noTimestamp.deleted).toBe(false);
-    expect(getFiles).toHaveBeenCalledTimes(2);
-  });
-
-  it("ignores HTTP 412 precondition failures when an object is committed concurrently during cleanup", async () => {
-    const nowMs = Date.parse("2026-11-30T04:30:00.000Z");
-    const oldTs = new Date(nowMs - 25 * 60 * 60 * 1000).toISOString();
-    const deleteFn = vi.fn(async () => {
-      throw Object.assign(new Error("Precondition Failed"), { code: 412 });
-    });
-    const concurrentFile: StorageFileLike = {
-      metadata: {
-        timeCreated: oldTs,
-        metageneration: "1",
-        metadata: { committed: "false" },
-      },
-      delete: deleteFn,
+      if (kind === "news-cover") {
+        return { items: [oldOrphan2, noTimestamp] };
+      }
+      return { items: [] };
+    };
+    const deleteItem: OrphanMediaDeleter = async (item) => {
+      deleted.add(item.path);
+      return "deleted";
     };
 
-    const result = await runOrphanMediaCleanup(async () => [[concurrentFile], undefined], nowMs);
-    expect(result.removed).toBe(0);
-    expect(deleteFn).toHaveBeenCalledWith({
-      ignoreNotFound: true,
-      preconditionOpts: { ifMetagenerationMatch: 1 },
+    const result = await runOrphanMediaCleanup(listPage, deleteItem, nowMs);
+
+    expect(result.removed).toBe(2);
+    expect(deleted.has(oldOrphan1.path)).toBe(true);
+    expect(deleted.has(oldOrphan2.path)).toBe(true);
+    expect(deleted.has(oldCommitted.path)).toBe(false);
+    expect(deleted.has(freshOrphan.path)).toBe(false);
+    expect(deleted.has(noTimestamp.path)).toBe(false);
+  });
+
+  it("counts only successful deletes when a concurrent claim causes skip", async () => {
+    const nowMs = Date.parse("2026-11-30T04:30:00.000Z");
+    const oldTs = new Date(nowMs - 25 * 60 * 60 * 1000).toISOString();
+    const concurrent = mkItem("media/gallery-photo/race.webp", {
+      committed: "false",
+      createdAt: oldTs,
     });
+    const orphan = mkItem("media/gallery-photo/orphan.webp", {
+      committed: "false",
+      createdAt: oldTs,
+    });
+
+    const deleteItem = vi.fn<OrphanMediaDeleter>(async (item) =>
+      item.path === concurrent.path ? "skipped" : "deleted",
+    );
+
+    const result = await runOrphanMediaCleanup(
+      async ({ kind }) =>
+        kind === "gallery-photo" ? { items: [concurrent, orphan] } : { items: [] },
+      deleteItem,
+      nowMs,
+    );
+
+    expect(result.removed).toBe(1);
+    expect(deleteItem).toHaveBeenCalledTimes(2);
   });
 });

@@ -7,6 +7,7 @@ import { fail } from "@/lib/errors/action-result";
 
 type Bucket =
   | "auth"
+  | "passwordReset"
   | "contact"
   | "search"
   | "upload"
@@ -18,6 +19,7 @@ type Bucket =
 
 const LIMITS: Record<Bucket, { tokens: number; window: `${number} ${"s" | "m" | "h"}` }> = {
   auth: { tokens: 10, window: "1 m" },
+  passwordReset: { tokens: 5, window: "10 m" },
   signup: { tokens: 5, window: "10 m" },
   contact: { tokens: 3, window: "10 m" },
   search: { tokens: 60, window: "1 m" },
@@ -81,12 +83,17 @@ export function clientIp(req: NextRequest | Request) {
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? "anonymous";
 }
 
+function relaxForE2e() {
+  return process.env.E2E_RELAX_RATE_LIMITS === "1";
+}
+
 /** Returns a 429 response when limited, otherwise null. */
 export async function enforceRateLimit(
   req: NextRequest | Request,
   bucket: Bucket,
   key = clientIp(req),
 ) {
+  if (relaxForE2e()) return null;
   const limiter = await getLimiter(bucket);
   const { success, reset } = await limiter.limit(key);
   if (success) return null;
@@ -98,6 +105,7 @@ export async function enforceRateLimit(
 
 /** Same check for server actions (throws instead of returning a Response). */
 export async function assertRateLimit(bucket: Bucket, key: string) {
+  if (relaxForE2e()) return;
   const limiter = await getLimiter(bucket);
   const { success } = await limiter.limit(key);
   if (!success) {

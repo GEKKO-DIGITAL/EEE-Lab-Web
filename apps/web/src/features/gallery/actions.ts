@@ -5,6 +5,8 @@ import { z } from "zod";
 
 import {
   COLLECTIONS,
+  GALLERY_MAX_ALBUMS,
+  GALLERY_MAX_PHOTOS_PER_ALBUM,
   galleryAlbumInput,
   mediaIdSchema,
   publishStatus,
@@ -21,7 +23,7 @@ import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
 import { dropMediaObject, withUploadedMedia } from "@/lib/media/commit";
 
-import { deleteAlbum, getAlbum, saveAlbum } from "./gallery.repo";
+import { countAlbums, deleteAlbum, getAlbum, saveAlbum } from "./gallery.repo";
 
 const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
 const albumId = z.string().min(1);
@@ -73,6 +75,12 @@ export async function saveAlbumAction(raw: unknown) {
         updatedAt: now,
       });
     } else {
+      const albumCount = await countAlbums();
+      if (albumCount >= GALLERY_MAX_ALBUMS) {
+        throw blocked(
+          `The gallery holds up to ${GALLERY_MAX_ALBUMS} albums. Delete an album before creating another.`,
+        );
+      }
       await saveAlbum(album);
     }
     await writeAudit({
@@ -88,7 +96,7 @@ export async function saveAlbumAction(raw: unknown) {
   });
 }
 
-/** Photos must be uploaded through `/api/uploads/image?kind=gallery-photo` so every image stays <= 2 MB WebP. */
+/** Photos must be uploaded through `/api/uploads/image?kind=gallery-photo` (compressed to ≤ 4 MB WebP). */
 export async function addPhotoAction(raw: unknown) {
   return safeAction("gallery.addPhoto", async () => {
     const actor = await requirePermission("gallery:manage");
@@ -117,8 +125,10 @@ export async function addPhotoAction(raw: unknown) {
         db.transaction(async (tx) => {
           const fresh = await tx.get(albums, input.albumId);
           if (!fresh) throw new AppError("not-found", "Album");
-          if (fresh.photoCount >= 200) {
-            throw blocked("Albums hold up to 200 photos. Start a new album for more.");
+          if (fresh.photoCount >= GALLERY_MAX_PHOTOS_PER_ALBUM) {
+            throw blocked(
+              `Albums hold up to ${GALLERY_MAX_PHOTOS_PER_ALBUM} photos. Remove one before adding another.`,
+            );
           }
           const photo: GalleryPhoto = {
             id: photoId,
@@ -187,7 +197,10 @@ export async function reorderPhotosAction(raw: unknown) {
   return safeAction("gallery.reorder", async () => {
     await requirePermission("gallery:manage");
     const { albumId: id, order } = z
-      .object({ albumId, order: z.array(z.string().min(1)).max(200) })
+      .object({
+        albumId,
+        order: z.array(z.string().min(1)).max(GALLERY_MAX_PHOTOS_PER_ALBUM),
+      })
       .parse(raw);
     const album = await getAlbum(id);
     if (!album) throw new AppError("not-found", "Album");
@@ -243,10 +256,12 @@ export async function deleteAlbumAction(raw: unknown) {
     const album = await getAlbum(id);
     if (!album) throw new AppError("not-found", "Album");
     const photos = await photosOf(id);
-    for (const p of await photos.query({ limit: 500 })) {
+    // Drop every stored object before removing the album doc (Supabase + Firestore).
+    for (const p of await photos.query({ limit: GALLERY_MAX_PHOTOS_PER_ALBUM + 5 })) {
       await photos.delete(p.id);
       await dropMediaObject(p.path);
     }
+    await dropMediaObject(album.coverPath);
     await deleteAlbum(id);
     await writeAudit({
       actor,

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { IiucCrest, Logo } from "@/components/eee/logo";
+import { EmailLink } from "@/components/shared/email-link";
 import { QbitKernelsMark } from "@/components/shared/qbitkernels-mark";
 import { SocialLinks } from "@/components/shared/social-links";
 import { FOOTER_NAV } from "@/config/nav";
@@ -43,9 +44,7 @@ export async function SiteFooter() {
             {email ? (
               <>
                 <br />
-                <a href={`mailto:${email}`} className="hover:text-white">
-                  {email}
-                </a>
+                <EmailLink address={email} className="hover:text-white" />
               </>
             ) : null}
             {phone ? (

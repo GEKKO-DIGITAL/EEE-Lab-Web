@@ -77,7 +77,7 @@ describe("graduation collection & schemas", () => {
     const parsedSignUp = signUpInput.parse({
       displayName: "Test Student",
       requestedRole: "student",
-      requestedStudentId: "C221022",
+      requestedStudentId: "E221022",
       requestedBatch: "2022",
       requestedGraduationYear: 2099,
     });
@@ -120,14 +120,16 @@ describe("getDhakaYear & extension pause deadline", () => {
 });
 
 describe("parseStudentIdAdmissionYear & expectedGraduationFromBatch", () => {
-  it("parses IIUC prefixed Student IDs (C221022, ET241322, lowercase)", () => {
-    expect(parseStudentIdAdmissionYear("C221022", 2026)).toBe(2022);
-    expect(parseStudentIdAdmissionYear("c241322", 2026)).toBe(2024);
-    expect(parseStudentIdAdmissionYear("ET211042", 2026)).toBe(2021);
-    expect(parseStudentIdAdmissionYear("EEE231005", 2026)).toBe(2023);
+  it("does not parse a year from canonical E + 6 digit IDs", () => {
+    expect(parseStudentIdAdmissionYear("E112233", 2026)).toBeNull();
+    expect(parseStudentIdAdmissionYear("e221022", 2026)).toBeNull();
+    expect(parseStudentIdAdmissionYear("E241322", 2026)).toBeNull();
   });
 
-  it("parses legacy 4-digit-year Student IDs", () => {
+  it("still parses legacy IIUC / hyphenated IDs when present in historical data", () => {
+    expect(parseStudentIdAdmissionYear("C221022", 2026)).toBe(2022);
+    expect(parseStudentIdAdmissionYear("ET241322", 2026)).toBe(2024);
+    expect(parseStudentIdAdmissionYear("EEE231005", 2026)).toBe(2023);
     expect(parseStudentIdAdmissionYear("2019-1-60-042", 2026)).toBe(2019);
     expect(parseStudentIdAdmissionYear("2023/01/042", 2026)).toBe(2023);
   });
@@ -148,37 +150,44 @@ describe("parseStudentIdAdmissionYear & expectedGraduationFromBatch", () => {
     expect(expectedGraduationFromBatch("2099", 2026)).toBeNull();
   });
 
-  it("derives graduation year on the backend from Student ID and Batch", () => {
+  it("derives graduation year from Batch (canonical IDs do not encode a year)", () => {
+    expect(
+      deriveGraduationYearFromSignUp(
+        { requestedRole: "student", requestedStudentId: "E221022", requestedBatch: "54th" },
+        2026,
+      ),
+    ).toBeNull();
+    expect(
+      deriveGraduationYearFromSignUp(
+        { requestedRole: "student", requestedStudentId: "E241322", requestedBatch: "24" },
+        2026,
+      ),
+    ).toBe(2028);
+    expect(
+      deriveGraduationYearFromSignUp(
+        { requestedRole: "student", requestedStudentId: "E231042", requestedBatch: "2023" },
+        2026,
+      ),
+    ).toBe(2027);
+    expect(
+      deriveGraduationYearFromSignUp(
+        { requestedRole: "alumni", requestedStudentId: "E181022", requestedBatch: "2022" },
+        2026,
+      ),
+    ).toBe(2022);
+    expect(
+      deriveGraduationYearFromSignUp(
+        { requestedRole: "alumni", requestedStudentId: "E181022", requestedBatch: "48th" },
+        2026,
+      ),
+    ).toBeNull();
+    // Legacy IDs still contribute a year when reading historical data.
     expect(
       deriveGraduationYearFromSignUp(
         { requestedRole: "student", requestedStudentId: "C221022", requestedBatch: "54th" },
         2026,
       ),
     ).toBe(2026);
-    expect(
-      deriveGraduationYearFromSignUp(
-        { requestedRole: "student", requestedStudentId: "c241322", requestedBatch: "24" },
-        2026,
-      ),
-    ).toBe(2028);
-    expect(
-      deriveGraduationYearFromSignUp(
-        { requestedRole: "student", requestedStudentId: "ET231042", requestedBatch: "2023" },
-        2026,
-      ),
-    ).toBe(2027);
-    expect(
-      deriveGraduationYearFromSignUp(
-        { requestedRole: "alumni", requestedStudentId: "C181022", requestedBatch: "2022" },
-        2026,
-      ),
-    ).toBe(2022);
-    expect(
-      deriveGraduationYearFromSignUp(
-        { requestedRole: "alumni", requestedStudentId: "C181022", requestedBatch: "48th" },
-        2026,
-      ),
-    ).toBe(2022);
   });
 });
 
@@ -337,5 +346,74 @@ describe("canSubmitGraduationRequest & validateExtensionTargetYear", () => {
     expect(validateExtensionTargetYear(2026, 2026 + MAX_EXTENSION_YEARS + 1, nov2026).ok).toBe(
       false,
     );
+  });
+});
+
+describe("signUpInput Student ID format", () => {
+  it("accepts E + 6 digits (case-insensitive) with any batch", () => {
+    for (const [requestedStudentId, requestedBatch] of [
+      ["E112233", "2024"],
+      ["e112233", "24"],
+      ["E221022", "2022"],
+      ["E241322", "54th"],
+    ] as const) {
+      const res = signUpInput.safeParse({
+        displayName: "Test Student",
+        requestedRole: "student",
+        requestedStudentId,
+        requestedBatch,
+      });
+      expect(res.success, `${requestedStudentId} + ${requestedBatch}`).toBe(true);
+    }
+  });
+
+  it("rejects legacy and malformed Student IDs", () => {
+    for (const requestedStudentId of [
+      "C221022",
+      "ET241322",
+      "2019-1-60-042",
+      "E11223",
+      "E1122334",
+      "A112233",
+      "112233",
+      "E11223A",
+    ]) {
+      const res = signUpInput.safeParse({
+        displayName: "Test Student",
+        requestedRole: "student",
+        requestedStudentId,
+        requestedBatch: "2024",
+      });
+      expect(res.success, requestedStudentId).toBe(false);
+      if (!res.success) {
+        expect(res.error.issues.some((i) => i.path.join(".") === "requestedStudentId")).toBe(true);
+      }
+    }
+  });
+
+  it("allows optional empty ID and alumni with a graduation year", () => {
+    for (const extra of [
+      { requestedStudentId: "" },
+      { requestedStudentId: "", requestedBatch: "" },
+      { requestedStudentId: "E221022" },
+      { requestedStudentId: "", requestedBatch: "2022" },
+      { requestedStudentId: "E221022", requestedBatch: "54th" },
+    ]) {
+      expect(
+        signUpInput.safeParse({
+          displayName: "Test Student",
+          requestedRole: "student",
+          ...extra,
+        }).success,
+      ).toBe(true);
+    }
+    expect(
+      signUpInput.safeParse({
+        displayName: "Alumni Member",
+        requestedRole: "alumni",
+        requestedStudentId: "E171022",
+        requestedBatch: "2021",
+      }).success,
+    ).toBe(true);
   });
 });

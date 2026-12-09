@@ -1,0 +1,267 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, ExternalLink, Loader2, MoreHorizontal, UserMinus, UserPlus, X } from "lucide-react";
+import { toast } from "sonner";
+
+import { PersonPicker, type PickedPerson } from "@/components/shared/person-picker";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  allocateSupervisorAction,
+  clearSupervisorAllocationAction,
+  reviewSupervisorRequestAction,
+} from "@/features/supervisor-requests/actions";
+
+export type PeopleSupervisorActionRow = {
+  id: string;
+  slug: string;
+  type: string;
+  fullName: string;
+  supervisorPersonId: string | null;
+  pendingSupervisorRequest: boolean;
+  preferredSupervisorId: string | null;
+  preferredSupervisorName: string | null;
+};
+
+type Mode = "allocate" | "approve" | "reject" | "clear" | null;
+
+export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRow }) {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [pending, start] = useTransition();
+  const [mode, setMode] = useState<Mode>(null);
+  const [picked, setPicked] = useState<PickedPerson[]>(
+    row.preferredSupervisorId && row.preferredSupervisorName
+      ? [{ id: row.preferredSupervisorId, name: row.preferredSupervisorName }]
+      : [],
+  );
+  const [note, setNote] = useState("");
+
+  const isStudent = row.type === "student";
+
+  function close() {
+    setMode(null);
+    setNote("");
+    setPicked(
+      row.preferredSupervisorId && row.preferredSupervisorName
+        ? [{ id: row.preferredSupervisorId, name: row.preferredSupervisorName }]
+        : [],
+    );
+  }
+
+  function run(
+    fn: () => Promise<{ ok: boolean; error?: { title: string; description: string } }>,
+    okMsg: string,
+  ) {
+    start(async () => {
+      const res = await fn();
+      if (res.ok) {
+        toast.success(okMsg);
+        close();
+        await qc.invalidateQueries({ queryKey: ["admin", "table", "people"] });
+        router.refresh();
+      } else {
+        toast.error(res.error?.title ?? "Something went wrong", {
+          description: res.error?.description,
+        });
+      }
+    });
+  }
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            data-no-row
+            aria-label={`Actions for ${row.fullName}`}
+          >
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52" data-no-row>
+          <DropdownMenuItem asChild>
+            <a href={`/people/${row.slug}`} target="_blank" rel="noreferrer">
+              <ExternalLink className="size-4" />
+              View public profile
+            </a>
+          </DropdownMenuItem>
+          {isStudent ? (
+            <>
+              <DropdownMenuSeparator />
+              {row.pendingSupervisorRequest ? (
+                <>
+                  <DropdownMenuItem onSelect={() => setMode("approve")}>
+                    <Check className="size-4" />
+                    Approve request
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setMode("reject")}>
+                    <X className="size-4" />
+                    Reject request
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+              <DropdownMenuItem onSelect={() => setMode("allocate")}>
+                <UserPlus className="size-4" />
+                Allocate supervisor
+              </DropdownMenuItem>
+              {row.supervisorPersonId ? (
+                <DropdownMenuItem onSelect={() => setMode("clear")}>
+                  <UserMinus className="size-4" />
+                  Clear allocation
+                </DropdownMenuItem>
+              ) : null}
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog open={mode !== null} onOpenChange={(o) => !o && close()}>
+        <DialogContent
+          className="gap-4 sm:max-w-md"
+          data-no-row
+          onPointerDownOutside={(e) => {
+            const t = e.target as HTMLElement | null;
+            if (t?.closest?.("[data-radix-popper-content-wrapper],[data-slot=popover-content]")) {
+              e.preventDefault();
+            }
+          }}
+          onInteractOutside={(e) => {
+            const t = e.target as HTMLElement | null;
+            if (t?.closest?.("[data-radix-popper-content-wrapper],[data-slot=popover-content]")) {
+              e.preventDefault();
+            }
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="pr-6 text-left">
+              {mode === "allocate"
+                ? `Allocate supervisor`
+                : mode === "approve"
+                  ? "Approve supervisor request"
+                  : mode === "reject"
+                    ? "Reject supervisor request"
+                    : "Clear supervisor allocation"}
+            </DialogTitle>
+            <DialogDescription className="text-left">
+              {mode === "clear"
+                ? `${row.fullName} will no longer be listed under a supervisor.`
+                : mode === "reject"
+                  ? `${row.fullName} will be notified that the request was declined.`
+                  : `Choose a supervisor for ${row.fullName}.`}
+            </DialogDescription>
+          </DialogHeader>
+
+          {mode === "allocate" || mode === "approve" ? (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label>Supervisor</Label>
+              <PersonPicker
+                type="teacher"
+                value={picked}
+                onChange={setPicked}
+                placeholder="Search supervisors"
+                className="w-full"
+              />
+            </div>
+          ) : null}
+
+          {mode === "reject" || mode === "clear" || mode === "approve" || mode === "allocate" ? (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor="sup-note">Note (optional)</Label>
+              <Textarea
+                id="sup-note"
+                className="w-full"
+                rows={3}
+                maxLength={400}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+          ) : null}
+
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="ghost" className="w-full sm:w-auto" onClick={close} disabled={pending}>
+              Cancel
+            </Button>
+            <Button
+              className="w-full sm:w-auto"
+              variant={mode === "reject" || mode === "clear" ? "destructive" : "default"}
+              disabled={
+                pending || ((mode === "allocate" || mode === "approve") && picked.length === 0)
+              }
+              onClick={() => {
+                if (mode === "allocate") {
+                  run(
+                    () =>
+                      allocateSupervisorAction({
+                        personId: row.id,
+                        supervisorPersonId: picked[0]!.id,
+                        note,
+                      }),
+                    "Supervisor allocated",
+                  );
+                } else if (mode === "approve") {
+                  run(
+                    () =>
+                      reviewSupervisorRequestAction({
+                        personId: row.id,
+                        decision: "approve",
+                        supervisorPersonId: picked[0]!.id,
+                        note,
+                      }),
+                    "Request approved",
+                  );
+                } else if (mode === "reject") {
+                  run(
+                    () =>
+                      reviewSupervisorRequestAction({
+                        personId: row.id,
+                        decision: "reject",
+                        note,
+                      }),
+                    "Request rejected",
+                  );
+                } else if (mode === "clear") {
+                  run(
+                    () => clearSupervisorAllocationAction({ personId: row.id, note }),
+                    "Allocation cleared",
+                  );
+                }
+              }}
+            >
+              {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+              {mode === "allocate"
+                ? "Allocate"
+                : mode === "approve"
+                  ? "Approve"
+                  : mode === "reject"
+                    ? "Reject"
+                    : "Clear"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

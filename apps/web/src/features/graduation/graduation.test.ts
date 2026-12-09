@@ -90,8 +90,8 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     lastNameLower: "hasan",
     fullNameLower: "tariq hasan",
     sortName: "hasan tariq",
-    studentId: "ET221042",
-    studentIdNorm: "et221042",
+    studentId: "E221042",
+    studentIdNorm: "e221042",
     batch: "2022",
     session: "2022-23",
     graduationYear: CURRENT_YEAR,
@@ -107,6 +107,8 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     photoPath: null,
     links: {},
     publicEmail: null,
+    contactEmails: [],
+    contactPhones: [],
     paperCount: 0,
     projectCount: 0,
     visibility: "public",
@@ -116,6 +118,7 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     labRole: null,
     staffId: null,
     supervisorKey: null,
+    supervisorPersonId: null,
     thesisTeam: null,
     country: null,
     claimEmails: [],
@@ -142,8 +145,8 @@ describe("graduation request workflow & security guards", () => {
     const juniorPerson = mkPerson({
       id: "p-junior",
       slug: "junior-student",
-      studentId: "ET241099",
-      studentIdNorm: "et241099",
+      studentId: "E241099",
+      studentIdNorm: "e241099",
       batch: String(CURRENT_YEAR - 1),
       graduationYear: CURRENT_YEAR + 2,
       userUid: "u-junior",
@@ -180,8 +183,8 @@ describe("graduation request workflow & security guards", () => {
     const seniorPerson = mkPerson({
       id: "p-senior-sec",
       slug: "senior-sec",
-      studentId: "ET221088",
-      studentIdNorm: "et221088",
+      studentId: "E221088",
+      studentIdNorm: "e221088",
       graduationYear: CURRENT_YEAR,
       userUid: "u-senior-sec",
     });
@@ -214,8 +217,8 @@ describe("graduation request workflow & security guards", () => {
     const person = mkPerson({
       id: "p-upgrade",
       slug: "upgrade-student",
-      studentId: "C221022",
-      studentIdNorm: "c221022",
+      studentId: "E221022",
+      studentIdNorm: "e221022",
       graduationYear: CURRENT_YEAR,
       userUid: "u-upgrade",
     });
@@ -290,8 +293,8 @@ describe("graduation request workflow & security guards", () => {
     const person = mkPerson({
       id: "p-extend",
       slug: "extend-student",
-      studentId: "ET221077",
-      studentIdNorm: "et221077",
+      studentId: "E221077",
+      studentIdNorm: "e221077",
       graduationYear: CURRENT_YEAR,
       userUid: "u-extend",
     });
@@ -328,8 +331,8 @@ describe("graduation request workflow & security guards", () => {
     const person2 = mkPerson({
       id: "p-extend-ok",
       slug: "extend-ok-student",
-      studentId: "ET221078",
-      studentIdNorm: "et221078",
+      studentId: "E221078",
+      studentIdNorm: "e221078",
       graduationYear: CURRENT_YEAR,
       userUid: "u-extend-ok",
     });
@@ -366,8 +369,8 @@ describe("graduation request workflow & security guards", () => {
     const staffStudent = mkPerson({
       id: "p-staff-linked",
       slug: "staff-linked-grad",
-      studentId: "ET201011",
-      studentIdNorm: "et201011",
+      studentId: "E201011",
+      studentIdNorm: "e201011",
       batch: "2020",
       graduationYear: 2024,
       userUid: "u-staff-linked",
@@ -385,8 +388,8 @@ describe("graduation request workflow & security guards", () => {
     const pausedPerson = mkPerson({
       id: "p-paused-ext",
       slug: "paused-ext-student",
-      studentId: "ET221055",
-      studentIdNorm: "et221055",
+      studentId: "E221055",
+      studentIdNorm: "e221055",
       batch: "2022",
       graduationYear: 2026,
       userUid: "u-paused-ext",
@@ -448,8 +451,8 @@ describe("graduation request workflow & security guards", () => {
       id: "p-sync-test",
       slug: "sync-test-person",
       type: "alumni",
-      studentId: "ET201099",
-      studentIdNorm: "et201099",
+      studentId: "E201099",
+      studentIdNorm: "e201099",
       batch: "2020",
       graduationYear: CURRENT_YEAR - 1,
       userUid: "u-sync-test",
@@ -525,8 +528,8 @@ describe("graduation request workflow & security guards", () => {
       id: "p-paused-bio",
       slug: "paused-bio-student",
       type: "student",
-      studentId: "ET211088",
-      studentIdNorm: "et211088",
+      studentId: "E211088",
+      studentIdNorm: "e211088",
       batch: "2021",
       graduationYear: CURRENT_YEAR - 1,
       userUid: null,
@@ -587,8 +590,8 @@ describe("graduation request workflow & security guards", () => {
       const p = mkPerson({
         id: `p-page-${i}`,
         slug: `page-student-${i}`,
-        studentId: `ET22120${i}`,
-        studentIdNorm: `et22120${i}`,
+        studentId: `E22120${i}`,
+        studentIdNorm: `e22120${i}`,
         graduationYear: CURRENT_YEAR,
         userUid: `u-page-${i}`,
       });
@@ -629,8 +632,8 @@ describe("graduation request workflow & security guards", () => {
     const person = mkPerson({
       id: "p-rl",
       slug: "rl-student",
-      studentId: "ET221066",
-      studentIdNorm: "et221066",
+      studentId: "E221066",
+      studentIdNorm: "e221066",
       graduationYear: CURRENT_YEAR,
       userUid: "u-rl-spam",
     });

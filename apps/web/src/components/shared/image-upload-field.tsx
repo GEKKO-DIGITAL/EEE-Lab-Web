@@ -28,7 +28,9 @@ export function ImageUploadField({
   error: externalError,
   label = "Cover image",
   description = "JPG, PNG or WebP. Large photos are optimised automatically (stored at 2 MB max).",
+  emptyTitle = "Upload a cover image",
   alt = "Cover preview",
+  aspectClassName = "aspect-[16/9]",
   disabled,
   className,
 }: {
@@ -38,7 +40,10 @@ export function ImageUploadField({
   error?: string | null;
   label?: string;
   description?: string;
+  emptyTitle?: string;
   alt?: string;
+  /** Tailwind aspect utility for the preview frame (e.g. `aspect-square` for portraits). */
+  aspectClassName?: string;
   disabled?: boolean;
   className?: string;
 }) {
@@ -94,7 +99,7 @@ export function ImageUploadField({
           aria-live="polite"
           className="bg-card relative overflow-hidden rounded-lg border p-3"
         >
-          <Skeleton className="aspect-[16/9] w-full max-w-md rounded-md" />
+          <Skeleton className={cn(aspectClassName, "w-full max-w-md rounded-md")} />
           <p className="text-muted-foreground mt-2 text-xs">Optimising image…</p>
         </div>
       ) : value.previewUrl ? (
@@ -104,7 +109,12 @@ export function ImageUploadField({
             displayError && "border-destructive",
           )}
         >
-          <div className="bg-muted relative aspect-[16/9] w-full max-w-sm overflow-hidden rounded-md border">
+          <div
+            className={cn(
+              "bg-muted relative w-full max-w-sm overflow-hidden rounded-md border",
+              aspectClassName,
+            )}
+          >
             {/* Uploaded preview served by signed Storage URL or local demo route; avoids redundant next/image hop. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={value.previewUrl} alt={alt} className="size-full object-cover" />
@@ -124,7 +134,7 @@ export function ImageUploadField({
               variant="ghost"
               size="sm"
               disabled={disabled}
-              aria-label="Remove cover image"
+              aria-label="Remove image"
               onClick={() => {
                 setUploadError(null);
                 onChange({ mediaId: null, previewUrl: null });
@@ -157,7 +167,7 @@ export function ImageUploadField({
               <ImagePlus className="size-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-medium">Upload a cover image</p>
+              <p className="text-sm font-medium">{emptyTitle}</p>
               <p className="text-muted-foreground text-xs">{description}</p>
             </div>
           </div>

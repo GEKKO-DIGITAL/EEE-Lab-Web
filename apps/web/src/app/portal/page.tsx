@@ -82,12 +82,17 @@ export default async function PortalDashboard() {
             <PortalSection title="Your public profile">
               <Card>
                 <CardContent className="flex flex-col gap-4 p-5">
-                  <PersonChip
-                    name={publicPerson.fullName}
-                    slug={publicPerson.slug}
-                    kind={profileKindOf(publicPerson.type)}
-                    sub={personSubtitle(publicPerson)}
-                  />
+                  <Link
+                    href="/portal/profile"
+                    className="hover:bg-accent/50 -m-1.5 rounded-lg p-1.5 transition-colors"
+                  >
+                    <PersonChip
+                      name={publicPerson.fullName}
+                      kind={profileKindOf(publicPerson.type)}
+                      photoPath={publicPerson.photoPath}
+                      sub={personSubtitle(publicPerson)}
+                    />
+                  </Link>
                   <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     {person.batch ? (
                       <div>
@@ -114,15 +119,27 @@ export default async function PortalDashboard() {
                       </div>
                     ) : null}
                   </dl>
-                  <p className="text-muted-foreground text-xs">
-                    Visible to{" "}
-                    {person.visibility === "public"
-                      ? "everyone"
-                      : person.visibility === "members"
-                        ? "members only"
-                        : "nobody"}{" "}
-                    · updated {formatDate(person.updatedAt)}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                    <p className="text-muted-foreground text-xs">
+                      Visible to{" "}
+                      {person.visibility === "public"
+                        ? "everyone"
+                        : person.visibility === "members"
+                          ? "members only"
+                          : "nobody"}{" "}
+                      · updated {formatDate(person.updatedAt)}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href="/portal/profile">Edit profile</Link>
+                      </Button>
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link href={`/people/${publicPerson.slug}`}>
+                          {person.visibility === "hidden" ? "Preview page" : "Public page"}
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             </PortalSection>

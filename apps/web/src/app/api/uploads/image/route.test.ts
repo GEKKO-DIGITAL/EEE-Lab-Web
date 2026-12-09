@@ -208,6 +208,19 @@ describe("POST /api/uploads/image", () => {
     expect(stored?.metadata.kind).toBe("event-cover");
   });
 
+  it("lets students upload person-photo for their portal profile", async () => {
+    state.user = fakeUser("student", "active", "u-student-photo");
+    const res = await POST(makeUploadReq("?kind=person-photo", await samplePngFile()));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.ok).toBe(true);
+    expect(json.data.previewUrl).toBe(`/api/media/person-photo/${json.data.mediaId}`);
+    expect(json.data.bytes).toBeLessThanOrEqual(1024 * 1024);
+    const stored = await objectMeta(mediaPathOf("person-photo", json.data.mediaId));
+    expect(stored?.metadata.kind).toBe("person-photo");
+    expect(stored?.metadata.uploadedBy).toBe("u-student-photo");
+  });
+
   it("rate limits cover uploads at 20/10m and gallery batches at 60/10m", async () => {
     state.user = fakeUser("student", "active", "u-cover-burst");
     const file = await samplePngFile();

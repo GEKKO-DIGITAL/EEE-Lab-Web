@@ -131,7 +131,11 @@ export function DataTable<T>({
                   key={row.id}
                   className={cn(clickable && "cursor-pointer")}
                   onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("a,button,[role=menuitem],[data-no-row]"))
+                    if (
+                      (e.target as HTMLElement).closest(
+                        "a,button,[role=menuitem],[role=option],[data-no-row],[data-radix-popper-content-wrapper],[data-slot=popover-content],[data-slot=dialog-content]",
+                      )
+                    )
                       return;
                     if (onRowClick) onRowClick(row.original);
                     else if (href) router.push(href);

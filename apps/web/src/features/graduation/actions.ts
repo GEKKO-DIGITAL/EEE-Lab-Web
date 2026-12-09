@@ -38,6 +38,7 @@ const clean = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 function revalidateGraduationViews(slug?: string) {
   revalidateTag(CACHE_TAGS.people);
   revalidateTag(CACHE_TAGS.stats);
+  revalidateTag(CACHE_TAGS.badges);
   revalidatePath("/");
   revalidatePath("/people");
   revalidatePath("/people/students");

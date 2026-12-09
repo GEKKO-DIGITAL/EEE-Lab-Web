@@ -20,25 +20,17 @@ export function LabRoleTier({
   className?: string;
 }) {
   return (
-    <ol className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-3", className)}>
-      {roles.map((role, i) => {
+    <ul className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-3", className)}>
+      {roles.map((role) => {
         const people = holders.get(role) ?? [];
         return (
           <li
             key={role}
             className="reveal glow-card bg-card flex flex-col gap-3 rounded-xl border p-4"
           >
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="num bg-accent text-accent-foreground grid size-6 shrink-0 place-items-center rounded-md text-xs font-semibold"
-              >
-                {i + 1}
-              </span>
-              <h3 className="font-display text-[15px] font-semibold leading-snug">
-                {LAB_ROLE_PLURAL[role]}
-              </h3>
-            </div>
+            <h3 className="font-display text-[15px] font-semibold leading-snug">
+              {LAB_ROLE_PLURAL[role]}
+            </h3>
             {people.length ? (
               <ul className="flex flex-col gap-1.5">
                 {people.map((p) => (
@@ -66,6 +58,6 @@ export function LabRoleTier({
           </li>
         );
       })}
-    </ol>
+    </ul>
   );
 }

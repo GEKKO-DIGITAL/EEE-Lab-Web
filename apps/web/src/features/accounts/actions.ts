@@ -146,8 +146,7 @@ export async function revokeSessionsAction(raw: unknown) {
   return safeAction("accounts.revokeSessions", async () => {
     const actor = await requirePermission("accounts:revoke-sessions");
     const { uid: target } = z.object({ uid }).parse(raw);
-    const user = await getUserByUid(target);
-    if (!user) throw new AppError("not-found", "Account");
+    const user = await loadTarget(actor.uid, target, actor.role);
     await revokeAllSessions(user.uid);
     await writeAudit({
       actor,
@@ -164,8 +163,8 @@ export async function linkAccountPersonAction(raw: unknown) {
   return safeAction("accounts.linkPerson", async () => {
     const actor = await requirePermission("accounts:assign-member-role");
     const input = z.object({ uid, personId: z.string().min(1).nullable() }).parse(raw);
-    const user = await getUserByUid(input.uid);
-    if (!user) throw new AppError("not-found", "Account");
+    const user = await loadTarget(actor.uid, input.uid, actor.role);
+    if (user.role === "pending") throw blocked("Approve this account before linking a profile.");
     if (input.personId) {
       const person = await getPersonById(input.personId);
       if (!person) throw blocked("That profile no longer exists.");

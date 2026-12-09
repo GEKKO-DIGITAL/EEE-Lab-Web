@@ -18,17 +18,17 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "dotted-slot flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center",
+        "bg-card flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center",
         className,
       )}
     >
-      <span className="bg-card text-muted-foreground flex size-11 items-center justify-center rounded-full shadow-sm">
+      <span className="bg-muted text-foreground/80 flex size-11 items-center justify-center rounded-full shadow-sm">
         <IconCmp className="size-5" />
       </span>
       <div className="flex flex-col gap-1">
-        <p className="font-medium">{title}</p>
+        <p className="text-foreground font-medium">{title}</p>
         {description ? (
-          <p className="text-muted-foreground max-w-sm text-pretty text-sm">{description}</p>
+          <p className="text-foreground/75 max-w-sm text-pretty text-sm">{description}</p>
         ) : null}
       </div>
       {action}

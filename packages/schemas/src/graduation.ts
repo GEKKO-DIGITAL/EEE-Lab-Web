@@ -159,10 +159,10 @@ export function getExtensionPauseDeadline(graduationYear: number): Date {
 }
 
 /**
- * Extract the 4-digit admission year from an IIUC Student ID (`C221022` -> 2022,
- * `ET241322` -> 2024) or legacy hyphenated format (`2019-1-60-042` -> 2019).
- * Returns `null` when the string doesn't match a known format or falls outside
- * `[MIN_AUTO_PARSE_ADMISSION_YEAR, currentYear + 1]`.
+ * Extract an admission year from legacy ID formats only.
+ * Canonical IDs (`E` + 6 digits, e.g. `E112233`) do not encode a year — returns `null`.
+ * Older IIUC-style (`C221022`, `ET241322`) and hyphenated (`2019-1-60-042`) IDs still parse
+ * when present in historical data. Out-of-range years return `null`.
  */
 export function parseStudentIdAdmissionYear(
   studentId: string,
@@ -170,6 +170,8 @@ export function parseStudentIdAdmissionYear(
 ): number | null {
   const raw = studentId.trim();
   if (!raw) return null;
+  // Canonical department IDs: E + 6 digits — no embedded admission year.
+  if (/^E\d{6}$/i.test(raw)) return null;
 
   let year: number | null = null;
   const iiuc = /^[A-Za-z]{1,3}(\d{2})\d{3,}$/.exec(raw);
@@ -186,11 +188,11 @@ export function parseStudentIdAdmissionYear(
   return year;
 }
 
-/** Derive default expected graduation year (`batch + 4`) when `batch` is a 4-digit (or 2-digit) admission year. */
-export function expectedGraduationFromBatch(
-  batch: string,
-  currentYear: number = getDhakaYear(),
-): number | null {
+/**
+ * Parse a 4-digit (`2022`) or 2-digit (`22`) batch/year string into a 4-digit calendar year.
+ * Returns `null` for non-year cohort labels (e.g. `54th`) or out-of-range years.
+ */
+export function parseBatchYear(batch: string, maxYear: number = getDhakaYear() + 1): number | null {
   const raw = batch.trim();
   let year: number | null = null;
   if (/^(19|20)\d{2}$/.test(raw)) {
@@ -199,7 +201,68 @@ export function expectedGraduationFromBatch(
     const yy = Number(raw);
     year = yy >= 95 ? 1900 + yy : 2000 + yy;
   }
-  if (year === null || year < MIN_YEAR || year > currentYear + 1) return null;
+  if (year === null || year < MIN_YEAR || year > maxYear) return null;
+  return year;
+}
+
+function parseRawNumericYear(raw: string): number | null {
+  if (/^\d{4}$/.test(raw)) return Number(raw);
+  if (/^\d{2}$/.test(raw)) {
+    const yy = Number(raw);
+    return yy >= 95 ? 1900 + yy : 2000 + yy;
+  }
+  return null;
+}
+
+/**
+ * Validate that a Student ID's embedded admission year matches the supplied Batch:
+ * - For `student`: admission year from ID (e.g. `C221022` -> `2022`) must equal the parsed batch year.
+ * - For `alumni`: graduation year in `requestedBatch` cannot precede the ID's admission year.
+ */
+export function validateStudentIdAndBatch(
+  input: {
+    requestedRole: "student" | "alumni";
+    requestedStudentId?: string | null;
+    requestedBatch?: string | null;
+  },
+  currentYear: number = getDhakaYear(),
+): { ok: true } | { ok: false; message: string } {
+  const studentId = input.requestedStudentId?.trim() ?? "";
+  const batch = input.requestedBatch?.trim() ?? "";
+  if (!studentId || !batch) return { ok: true };
+
+  const idYear = parseStudentIdAdmissionYear(studentId, currentYear);
+  if (idYear === null) return { ok: true };
+
+  const numericBatchYear = parseRawNumericYear(batch);
+  if (numericBatchYear === null) return { ok: true };
+
+  if (input.requestedRole === "alumni") {
+    if (numericBatchYear < idYear || numericBatchYear > MAX_YEAR) {
+      return {
+        ok: false,
+        message: `Graduation year (${numericBatchYear}) cannot be earlier than ID batch ${idYear}.`,
+      };
+    }
+    return { ok: true };
+  }
+
+  if (numericBatchYear !== idYear) {
+    return {
+      ok: false,
+      message: `ID ${studentId.toUpperCase()} is batch ${idYear}, not ${batch}.`,
+    };
+  }
+  return { ok: true };
+}
+
+/** Derive default expected graduation year (`batch + 4`) when `batch` is a 4-digit (or 2-digit) admission year. */
+export function expectedGraduationFromBatch(
+  batch: string,
+  currentYear: number = getDhakaYear(),
+): number | null {
+  const year = parseBatchYear(batch, currentYear + 1);
+  if (year === null) return null;
   return year + DEFAULT_PROGRAM_YEARS;
 }
 

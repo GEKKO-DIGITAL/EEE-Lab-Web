@@ -20,6 +20,36 @@ export const longText = z.string().trim().max(20_000);
 export const url = z.string().url().max(500);
 export const email = z.string().trim().toLowerCase().email().max(254);
 
+/** Placeholder / example for student and alumni IDs in forms. */
+export const STUDENT_ID_PLACEHOLDER = "E112233";
+
+/** Plain-language validation copy for student/alumni ID fields. */
+export const STUDENT_ID_FORMAT_MESSAGE = "Enter an ID like E112233 (E followed by 6 digits)";
+
+/** Canonical student/alumni ID: leading E + exactly 6 digits (7 characters). */
+export const STUDENT_ID_PATTERN = /^E\d{6}$/;
+
+export function isStudentIdFormat(value: string): boolean {
+  return STUDENT_ID_PATTERN.test(value.trim().toUpperCase());
+}
+
+/** Trim + uppercase; empty input stays `""`. Call at write boundaries (forms stay transform-free for RHF). */
+export function normalizeStudentId(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+/**
+ * Optional student/alumni ID input: empty, or `E` + 6 digits (case-insensitive).
+ * No `.transform()` here — ZodEffects break `zodResolver` / RHF input·output typing.
+ * Persist with `normalizeStudentId` on the server (or before writing a Person doc).
+ */
+export const optionalStudentIdInput = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || isStudentIdFormat(v), {
+    message: STUDENT_ID_FORMAT_MESSAGE,
+  });
+
 /** Storage object path (never a public URL); URLs are signed on the server. */
 export const storagePath = z.string().min(1).max(500);
 

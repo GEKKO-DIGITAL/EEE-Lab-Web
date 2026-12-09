@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Directory" };
 const TABS: { type: PersonType; label: string }[] = [
   { type: "student", label: "Students" },
   { type: "alumni", label: "Alumni" },
-  { type: "teacher", label: "Faculty" },
+  { type: "teacher", label: "Supervisors" },
 ];
 
 export default async function DirectoryPage({

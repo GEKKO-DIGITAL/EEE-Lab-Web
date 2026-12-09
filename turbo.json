@@ -13,6 +13,8 @@
     "DATA_SOURCE",
     "AUTH_MODE",
     "APP_CHECK_ENFORCE",
+    "OTP_*",
+    "SMTP_*",
     "NEXT_DIST_DIR"
   ],
   "tasks": {

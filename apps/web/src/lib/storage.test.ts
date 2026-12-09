@@ -4,7 +4,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/env", () => ({ env: { DATA_SOURCE: "memory" } }));
 
-import { mediaPathOf, putObject, putProof, readObject, readProof } from "./storage";
+import {
+  mediaPathOf,
+  putObject,
+  putProof,
+  readObject,
+  readProof,
+  resolveBucketKey,
+} from "./storage";
+
+describe("resolveBucketKey", () => {
+  it("maps media and proof logical paths to Supabase buckets", () => {
+    expect(resolveBucketKey("media/event-cover/abc123def456.webp")).toEqual({
+      bucket: "media",
+      key: "event-cover/abc123def456.webp",
+    });
+    expect(resolveBucketKey("registration-proofs/uid/file.webp")).toEqual({
+      bucket: "proofs",
+      key: "registration-proofs/uid/file.webp",
+    });
+  });
+});
 
 describe("demo/memory storage eviction safety", () => {
   beforeEach(() => {

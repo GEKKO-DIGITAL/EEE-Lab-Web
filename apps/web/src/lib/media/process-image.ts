@@ -12,6 +12,8 @@ export { sniffImageType, type AllowedImageMime };
 const MAX_INPUT_PIXELS = 60_000_000;
 const QUALITY_LADDER = [82, 74, 66, 58, 50] as const;
 const MIN_EDGE = 960;
+/** Lower floor when targeting a tighter byte budget (e.g. 1 MB profile photos). */
+const MIN_EDGE_TIGHT = 512;
 const DOWNSCALE_FACTOR = 0.85;
 const MAX_CONCURRENT_JOBS = 2;
 
@@ -59,6 +61,7 @@ export async function processImage(
   }
 
   const maxBytes = opts.maxBytes ?? MEDIA_MAX_BYTES;
+  const minEdge = maxBytes <= 1024 * 1024 ? MIN_EDGE_TIGHT : MIN_EDGE;
   // Keep native libvips memory and thread count flat across requests on small VPS/containers.
   sharp.cache(false);
   sharp.concurrency(2);
@@ -133,8 +136,8 @@ export async function processImage(
         }
       }
 
-      if (currentEdge <= MIN_EDGE) break;
-      currentEdge = Math.max(MIN_EDGE, Math.floor(currentEdge * DOWNSCALE_FACTOR));
+      if (currentEdge <= minEdge) break;
+      currentEdge = Math.max(minEdge, Math.floor(currentEdge * DOWNSCALE_FACTOR));
     }
 
     console.warn("[media] image remained over cap after compression", {

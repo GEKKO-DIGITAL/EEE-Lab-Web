@@ -13,7 +13,15 @@ function Mark({ path, className }: { path: string; className?: string }) {
   );
 }
 
-type Item = { label: string; href: string; icon: React.ReactNode; hover: string };
+function emailHref(address: string): string {
+  const trimmed = address.trim();
+  if (trimmed.toLowerCase().endsWith("@gmail.com")) {
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(trimmed)}`;
+  }
+  return `mailto:${trimmed}`;
+}
+
+type Item = { label: string; title?: string; href: string; icon: React.ReactNode; hover: string };
 
 /**
  * Round icon buttons for the lab's email and social profiles. Links come from Site settings, so an
@@ -35,7 +43,8 @@ export function SocialLinks({
     email
       ? {
           label: "Email",
-          href: `mailto:${email}`,
+          title: `Email ${email}`,
+          href: emailHref(email),
           icon: <Mail className="size-4" />,
           hover: "hover:bg-[#ea4335]",
         }
@@ -85,7 +94,7 @@ export function SocialLinks({
             target={i.href.startsWith("mailto:") ? undefined : "_blank"}
             rel="noopener noreferrer"
             aria-label={i.label}
-            title={i.label}
+            title={i.title ?? i.label}
             className={cn(
               "focus-visible:ring-ring inline-flex size-9 items-center justify-center rounded-full border transition-[background-color,color,border-color,translate,scale] duration-200 hover:-translate-y-0.5 hover:scale-110 hover:border-transparent hover:text-white focus-visible:outline-none focus-visible:ring-2 motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100",
               tone === "inverse"

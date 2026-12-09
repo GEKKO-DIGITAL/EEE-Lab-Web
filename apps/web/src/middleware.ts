@@ -4,6 +4,7 @@ import { decideRoute, homeFor } from "@eee/rbac";
 
 import { needsRevalidation, verifySession } from "@/lib/auth/token";
 import { fail } from "@/lib/errors/action-result";
+import { getRequestOrigin } from "@/lib/http/origin";
 
 const COOKIE = process.env.SESSION_COOKIE_NAME ?? "eee_session";
 const SECRET = process.env.SESSION_SECRET ?? "";
@@ -16,6 +17,7 @@ const IS_DEV = process.env.NODE_ENV !== "production";
  */
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+  const origin = getRequestOrigin(req);
 
   const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp(nonce);
@@ -31,7 +33,7 @@ export async function middleware(req: NextRequest) {
   const isSessionReset =
     pathname === "/sign-in" && req.nextUrl.searchParams.get("reason") === "session";
   if (claims && role && !isSessionReset && (pathname === "/sign-in" || pathname === "/sign-up")) {
-    return NextResponse.redirect(new URL(homeFor(role), req.url));
+    return NextResponse.redirect(new URL(homeFor(role), origin));
   }
 
   const decision = decideRoute(pathname, role);
@@ -63,14 +65,14 @@ export async function middleware(req: NextRequest) {
   }
 
   if (decision === "sign-in") {
-    const url = new URL("/sign-in", req.url);
+    const url = new URL("/sign-in", origin);
     url.searchParams.set("next", pathname + search);
     const res = NextResponse.redirect(url);
     if (token) res.cookies.delete(COOKIE); // stale or suspended
     return res;
   }
   if (decision === "pending") {
-    return NextResponse.redirect(new URL("/portal/pending", req.url));
+    return NextResponse.redirect(new URL("/portal/pending", origin));
   }
   if (decision === "forbidden") {
     const res = NextResponse.rewrite(new URL("/forbidden", req.url), {
@@ -81,13 +83,22 @@ export async function middleware(req: NextRequest) {
     return res;
   }
 
+  // Only redirect full browser GET navigations to /api/auth/refresh.
+  // Redirecting Server Action POSTs (Next-Action) or RSC refreshes (RSC: 1) causes
+  // 307 -> 405 Method Not Allowed / invalid Flight payload crashes across all save forms.
+  // Server Actions and RSC layouts already verify the user directly against the DB.
+  const isServerAction = req.headers.has("next-action");
+  const isRscFetch = req.headers.has("rsc");
   if (
     claims &&
     decision === "allow" &&
     needsRevalidation(claims) &&
-    !pathname.startsWith("/api/")
+    !pathname.startsWith("/api/") &&
+    req.method === "GET" &&
+    !isServerAction &&
+    !isRscFetch
   ) {
-    const url = new URL("/api/auth/refresh", req.url);
+    const url = new URL("/api/auth/refresh", origin);
     url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
   }
@@ -125,7 +136,8 @@ function buildCsp(nonce: string) {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    "upgrade-insecure-requests",
+    // Dev serves http://localhost; upgrading refresh redirects to https://localhost breaks framing.
+    ...(IS_DEV ? [] : ["upgrade-insecure-requests"]),
   ];
   return directives.join("; ");
 }

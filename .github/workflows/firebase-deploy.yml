@@ -1,0 +1,82 @@
+name: Deploy Firebase rules & indexes
+
+# Keeps Firestore indexes (and deny-all rules) in sync with firebase/*.json whenever
+# those files land on `dev` or `main`. Maps branches to Firebase projects:
+#   dev  → eee-lab-web-demo
+#   main → eee-lab-web
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - "firebase/firestore.indexes.json"
+      - "firebase/firestore.rules"
+      - "firebase/storage.rules"
+      - "firebase/firebase.json"
+      - ".github/workflows/firebase-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Firebase target to deploy"
+        required: true
+        type: choice
+        options:
+          - auto
+          - dev
+          - prod
+        default: auto
+
+concurrency:
+  group: firebase-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy rules & indexes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Resolve Firebase project
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          choice="${{ github.event.inputs.target || 'auto' }}"
+          branch="${{ github.ref_name }}"
+          if [ "$choice" = "prod" ] || { [ "$choice" = "auto" ] && [ "$branch" = "main" ]; }; then
+            echo "project=eee-lab-web" >> "$GITHUB_OUTPUT"
+            echo "label=production" >> "$GITHUB_OUTPUT"
+            echo "using_prod=true" >> "$GITHUB_OUTPUT"
+          elif [ "$choice" = "dev" ] || { [ "$choice" = "auto" ] && [ "$branch" = "dev" ]; }; then
+            echo "project=eee-lab-web-demo" >> "$GITHUB_OUTPUT"
+            echo "label=development" >> "$GITHUB_OUTPUT"
+            echo "using_prod=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Cannot resolve Firebase target (branch=$branch choice=$choice)"
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ steps.target.outputs.using_prod == 'true' && secrets.FIREBASE_SERVICE_ACCOUNT_PROD || secrets.FIREBASE_SERVICE_ACCOUNT_DEV }}
+
+      - name: Deploy Firestore rules, indexes and Storage rules
+        env:
+          PROJECT_ID: ${{ steps.target.outputs.project }}
+        run: |
+          set -euo pipefail
+          echo "Deploying firebase rules/indexes to ${{ steps.target.outputs.label }} ($PROJECT_ID)"
+          npx --yes firebase-tools@14 deploy \
+            --config firebase/firebase.json \
+            --only firestore:rules,firestore:indexes,storage \
+            --project "$PROJECT_ID" \
+            --non-interactive

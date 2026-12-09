@@ -251,7 +251,7 @@ describe("notifications repo, emitter, actions & API (Student/Alumni/Teacher onl
       category: "event",
       title: "VLSI Seminar",
       body: "Friday 3 PM in Room 302.",
-      href: "/portal/events/vlsi-seminar",
+      href: "/events/vlsi-seminar",
       actorName: teacherUser.displayName,
       dedupeKey: "event:publish:vlsi-seminar",
     });
@@ -377,7 +377,7 @@ describe("notifications repo, emitter, actions & API (Student/Alumni/Teacher onl
         category: "event",
         title: "Item 4",
         body: "Body 4",
-        href: "/portal/events/4",
+        href: "/events/4",
         dedupeKey: "seq-4",
       });
 
@@ -619,7 +619,7 @@ describe("notifications repo, emitter, actions & API (Student/Alumni/Teacher onl
           category: "event",
           title: `Teacher Event ${i}`,
           body: "Self authored.",
-          href: `/portal/events/t-${i}`,
+          href: `/events/t-${i}`,
           dedupeKey: `refill:self:${i}`,
         });
       }

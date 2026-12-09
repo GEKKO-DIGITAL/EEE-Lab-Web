@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { docId, email, isoDate, yearSchema } from "./common";
+import { docId, email, isoDate, optionalStudentIdInput, yearSchema } from "./common";
+import { validateStudentIdAndBatch } from "./graduation";
 
 export const roleSchema = z.enum([
   "pending",
@@ -61,13 +62,24 @@ export const userSchema = z.object({
 });
 export type User = z.infer<typeof userSchema>;
 
-export const signUpInput = z.object({
+export const signUpFields = z.object({
   displayName: z.string().trim().min(2).max(120),
   requestedRole: z.enum(["student", "alumni"]),
-  /** Optional: lab members are matched by their registered email instead. */
-  requestedStudentId: z.string().trim().max(40).optional(),
+  /** Optional: lab members are matched by their registered email instead. Empty string = omitted. */
+  requestedStudentId: optionalStudentIdInput,
   requestedBatch: z.string().trim().max(20).optional(),
   note: z.string().trim().max(600).optional(),
+});
+
+export const signUpInput = signUpFields.superRefine((val, ctx) => {
+  const check = validateStudentIdAndBatch(val);
+  if (!check.ok) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["requestedBatch"],
+      message: check.message,
+    });
+  }
 });
 export type SignUpInput = z.infer<typeof signUpInput>;
 
@@ -83,9 +95,17 @@ export const sessionUserSchema = z.object({
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
-/** What layout chrome (header, menus) needs to know about the viewer — no identifiers. */
-/** What the header needs to draw the account menu. No photo: users are shown as a role-coloured profile icon. */
-export type ViewerChip = Pick<SessionUser, "displayName" | "email" | "role">;
-export function toViewerChip(v: SessionUser): ViewerChip {
-  return { displayName: v.displayName, email: v.email, role: v.role };
+/**
+ * What the header needs to draw the account menu. Prefers the directory profile photo
+ * (resolved URL) when provided; otherwise falls back to the auth provider picture
+ * (e.g. Google) or a role-coloured glyph.
+ */
+export type ViewerChip = Pick<SessionUser, "displayName" | "email" | "role" | "photoURL">;
+export function toViewerChip(v: SessionUser, opts?: { photoUrl?: string | null }): ViewerChip {
+  return {
+    displayName: v.displayName,
+    email: v.email,
+    role: v.role,
+    photoURL: opts?.photoUrl ?? v.photoURL,
+  };
 }

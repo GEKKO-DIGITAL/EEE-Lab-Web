@@ -379,7 +379,7 @@ export const RUNNING_MEMBERS = [
 export const ALUMNI_ABROAD = [
   {
     name: "Wakil Hasan",
-    studentId: "ET181037",
+    studentId: "E181037",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -389,7 +389,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Md. Zillur Rahman",
-    studentId: "ET181013",
+    studentId: "E181013",
     batch: null,
     scholarship: "Professor Scholarship",
     degree: "Ph.D.",
@@ -399,7 +399,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Sayed Sahria Hasan",
-    studentId: "ET181028",
+    studentId: "E181028",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc./Ph.D.",
@@ -409,7 +409,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Md. Joynadul Sakib",
-    studentId: "ET183054",
+    studentId: "E183054",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -419,7 +419,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Mahmudul Hasan",
-    studentId: "ET191036",
+    studentId: "E191036",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -429,7 +429,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Nazmul Shahadat",
-    studentId: "ET201044",
+    studentId: "E201044",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -439,7 +439,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Saydul Islam Babu",
-    studentId: "ET193053",
+    studentId: "E193053",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -449,7 +449,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "HM Shahazan Pervez",
-    studentId: "ET193047",
+    studentId: "E193047",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -459,7 +459,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Md. Saiful Islam Shaon",
-    studentId: "ET201074",
+    studentId: "E201074",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -469,7 +469,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Shopnil Chowdhury",
-    studentId: "ET191035",
+    studentId: "E191035",
     batch: null,
     scholarship: "Private Funding",
     degree: "M.Sc.",
@@ -479,7 +479,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Kanon Das",
-    studentId: "ET191045",
+    studentId: "E191045",
     batch: null,
     scholarship: "Private Funding",
     degree: "M.Sc.",
@@ -489,7 +489,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Mohammad Yasin Hayat Khan",
-    studentId: "ET211002",
+    studentId: "E211002",
     batch: null,
     scholarship: "Professor Funding",
     degree: "M.Sc./Ph.D.",
@@ -499,7 +499,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Abu Sayed Tyef",
-    studentId: "ET201051",
+    studentId: "E201051",
     batch: null,
     scholarship: "Freshman Scholarship",
     degree: "M.Sc.",
@@ -509,7 +509,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Md. Tarekuzzaman",
-    studentId: "ET193070",
+    studentId: "E193070",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -519,7 +519,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Md. Hasin Ishraq",
-    studentId: "ET201024",
+    studentId: "E201024",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -529,7 +529,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Nowsin Tabussum",
-    studentId: "ET201204",
+    studentId: "E201204",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc./Ph.D.",
@@ -539,7 +539,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Raihan Kabir",
-    studentId: "ET201001",
+    studentId: "E201001",
     batch: null,
     scholarship: "MEXT",
     degree: "M.Sc.",
@@ -549,7 +549,7 @@ export const ALUMNI_ABROAD = [
   },
   {
     name: "Saiful Islam Rana",
-    studentId: "ET213026",
+    studentId: "E213026",
     batch: null,
     scholarship: "Private Funding",
     degree: "M.Sc.",

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LAB_ROLE_LABEL, type PersonPublic } from "@eee/schemas";
 
 import { PersonPhoto } from "@/components/shared/person-photo";
-import { ProfileIcon, type ProfileKind } from "@/components/eee/profile-icon";
+import type { ProfileKind } from "@/components/eee/profile-icon";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,7 +21,7 @@ export function personRole(p: Pick<PersonPublic, "type" | "leadershipGroup">): {
     return { label: "Joint Director", backHref: "/leadership", backLabel: "Leadership" };
   if (p.type === "teacher")
     return { label: "Supervisor", backHref: "/people/teachers", backLabel: "Supervisors" };
-  if (p.type === "staff") return { label: "Staff", backHref: "/people", backLabel: "People" };
+  if (p.type === "staff") return { label: "Advisor", backHref: "/people", backLabel: "People" };
   if (p.type === "alumni")
     return { label: "Alumni", backHref: "/people/alumni", backLabel: "Alumni" };
   return { label: "Student", backHref: "/people/students", backLabel: "Students" };
@@ -81,15 +81,25 @@ export function PersonChip({
   slug,
   kind = "student",
   sub,
+  photoPath,
+  size = "sm",
 }: {
   name: string;
   slug?: string;
   kind?: ProfileKind;
   sub?: string | null;
+  /** Resolved browser URL or `/public` path for the directory photo. */
+  photoPath?: string | null;
+  size?: "xs" | "sm" | "md" | "lg";
 }) {
   const inner = (
     <>
-      <ProfileIcon kind={kind} size="sm" />
+      <PersonPhoto
+        person={{ photoPath, fullName: name, type: kind }}
+        kind={kind}
+        size={size}
+        sizes={size === "lg" ? "56px" : "40px"}
+      />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-medium">{name}</span>
         {sub ? <span className="text-muted-foreground truncate text-xs">{sub}</span> : null}
