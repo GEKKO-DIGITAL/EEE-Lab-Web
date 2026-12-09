@@ -40,6 +40,27 @@ async function peopleCol() {
   return db.collection<Person>(COLLECTIONS.people);
 }
 
+/**
+ * Fill array/object defaults missing on older Firestore docs so SSR never
+ * crashes on `.map` / `.join` / Select values.
+ */
+function hydratePersonDefaults(p: Person): Person {
+  const knownLabRole =
+    p.labRole && (labRole.options as readonly string[]).includes(p.labRole) ? p.labRole : null;
+  return {
+    ...p,
+    researchAreaIds: p.researchAreaIds ?? [],
+    researchAreaNames: p.researchAreaNames ?? [],
+    interests: p.interests ?? [],
+    links: p.links ?? {},
+    contactEmails: p.contactEmails ?? [],
+    contactPhones: p.contactPhones ?? [],
+    claimEmails: p.claimEmails ?? [],
+    searchTokens: p.searchTokens ?? [],
+    labRole: knownLabRole,
+  };
+}
+
 /** Public `/…` fixture paths and absolute URLs pass through; storage paths resolve for the browser. */
 async function resolvePhotoUrl(id: string, photoPath: string | null): Promise<string | null> {
   if (!photoPath) return null;
@@ -51,41 +72,42 @@ async function resolvePhotoUrl(id: string, photoPath: string | null): Promise<st
 }
 
 export async function toPublic(p: Person): Promise<PersonPublic> {
-  const photoPath = await resolvePhotoUrl(p.id, p.photoPath);
+  const person = hydratePersonDefaults(p);
+  const photoPath = await resolvePhotoUrl(person.id, person.photoPath);
   return {
-    id: p.id,
-    slug: p.slug,
-    type: p.type,
-    firstName: p.firstName,
-    lastName: p.lastName,
-    fullName: p.fullName,
-    batch: p.batch,
-    session: p.session,
-    graduationYear: p.graduationYear,
-    designation: p.designation,
-    currentPosition: p.currentPosition,
-    currentOrganization: p.currentOrganization,
-    researchAreaIds: p.researchAreaIds ?? [],
-    researchAreaNames: p.researchAreaNames ?? [],
-    interests: p.interests ?? [],
-    headline: p.headline ?? null,
-    bio: p.bio ?? null,
-    message: p.message ?? null,
-    links: p.links ?? {},
-    publicEmail: p.publicEmail,
-    contactEmails: p.contactEmails ?? [],
-    contactPhones: p.contactPhones ?? [],
-    paperCount: p.paperCount,
-    projectCount: p.projectCount,
-    rank: p.rank,
-    leadershipGroup: p.leadershipGroup,
-    labRole: p.labRole ?? null,
-    staffId: p.staffId ?? null,
+    id: person.id,
+    slug: person.slug,
+    type: person.type,
+    firstName: person.firstName,
+    lastName: person.lastName,
+    fullName: person.fullName,
+    batch: person.batch,
+    session: person.session,
+    graduationYear: person.graduationYear,
+    designation: person.designation,
+    currentPosition: person.currentPosition,
+    currentOrganization: person.currentOrganization,
+    researchAreaIds: person.researchAreaIds,
+    researchAreaNames: person.researchAreaNames,
+    interests: person.interests,
+    headline: person.headline ?? null,
+    bio: person.bio ?? null,
+    message: person.message ?? null,
+    links: person.links,
+    publicEmail: person.publicEmail,
+    contactEmails: person.contactEmails,
+    contactPhones: person.contactPhones,
+    paperCount: person.paperCount,
+    projectCount: person.projectCount,
+    rank: person.rank,
+    leadershipGroup: person.leadershipGroup,
+    labRole: person.labRole,
+    staffId: person.staffId ?? null,
     photoPath,
-    supervisorKey: p.supervisorKey,
-    supervisorPersonId: p.supervisorPersonId ?? null,
-    thesisTeam: p.thesisTeam,
-    country: p.country,
+    supervisorKey: person.supervisorKey,
+    supervisorPersonId: person.supervisorPersonId ?? null,
+    thesisTeam: person.thesisTeam,
+    country: person.country,
   };
 }
 
@@ -210,12 +232,13 @@ export async function listLabRoleHolders(): Promise<Map<LabRole, PersonPublic[]>
 export async function getPersonBySlug(slug: string): Promise<Person | null> {
   const col = await peopleCol();
   const rows = await col.query({ where: [["slug", "==", slug]], limit: 1 });
-  return rows[0] ?? null;
+  return rows[0] ? hydratePersonDefaults(rows[0]) : null;
 }
 
 export async function getPersonById(id: string): Promise<Person | null> {
   const col = await peopleCol();
-  return col.get(id);
+  const row = await col.get(id);
+  return row ? hydratePersonDefaults(row) : null;
 }
 
 export async function getPeopleByIds(ids: string[]): Promise<Person[]> {
@@ -224,14 +247,14 @@ export async function getPeopleByIds(ids: string[]): Promise<Person[]> {
   const unique = [...new Set(ids)];
   const out: Person[] = [];
   for (let i = 0; i < unique.length; i += 30)
-    out.push(...(await col.getMany(unique.slice(i, i + 30))));
+    out.push(...(await col.getMany(unique.slice(i, i + 30))).map(hydratePersonDefaults));
   return out;
 }
 
 export async function getPersonByStudentId(studentIdNorm: string): Promise<Person | null> {
   const col = await peopleCol();
   const rows = await col.query({ where: [["studentIdNorm", "==", studentIdNorm]], limit: 1 });
-  return rows[0] ?? null;
+  return rows[0] ? hydratePersonDefaults(rows[0]) : null;
 }
 
 /** Unclaimed profile that lists this (verified, lower-cased) email as allowed to claim it. */
@@ -242,7 +265,7 @@ export async function getPersonByClaimEmail(email: string): Promise<Person | nul
     limit: 2,
   });
   const free = rows.filter((r) => !r.userUid);
-  return free.length === 1 ? free[0]! : null;
+  return free.length === 1 ? hydratePersonDefaults(free[0]!) : null;
 }
 
 export async function getPrivateContact(personId: string): Promise<PersonPrivateContact | null> {
@@ -350,5 +373,6 @@ export async function listPeopleAdmin(params: {
   const rows = await col.query(
     pageSpec({ where, orderBy: ORDER_BY_NAME }, params.limit, params.cursor),
   );
-  return toPage(rows, params.limit, ORDER_BY_NAME);
+  const page = toPage(rows, params.limit, ORDER_BY_NAME);
+  return { ...page, items: page.items.map(hydratePersonDefaults) };
 }
