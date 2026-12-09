@@ -46,6 +46,7 @@ describe("person contact fields", () => {
         type: "teacher",
         firstName: "Ada",
         lastName: "Lovelace",
+        studentId: "",
         contactEmails: emails,
         contactPhones: phones,
         labRole: "supervisor",

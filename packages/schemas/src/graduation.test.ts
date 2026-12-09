@@ -350,7 +350,7 @@ describe("canSubmitGraduationRequest & validateExtensionTargetYear", () => {
 });
 
 describe("signUpInput Student ID format", () => {
-  it("accepts E + 6 digits (normalized uppercase) with any batch", () => {
+  it("accepts E + 6 digits (case-insensitive) with any batch", () => {
     for (const [requestedStudentId, requestedBatch] of [
       ["E112233", "2024"],
       ["e112233", "24"],
@@ -364,9 +364,6 @@ describe("signUpInput Student ID format", () => {
         requestedBatch,
       });
       expect(res.success, `${requestedStudentId} + ${requestedBatch}`).toBe(true);
-      if (res.success && requestedStudentId) {
-        expect(res.data.requestedStudentId).toBe(requestedStudentId.toUpperCase());
-      }
     }
   });
 
@@ -396,10 +393,10 @@ describe("signUpInput Student ID format", () => {
 
   it("allows optional empty ID and alumni with a graduation year", () => {
     for (const extra of [
-      {},
+      { requestedStudentId: "" },
       { requestedStudentId: "", requestedBatch: "" },
       { requestedStudentId: "E221022" },
-      { requestedBatch: "2022" },
+      { requestedStudentId: "", requestedBatch: "2022" },
       { requestedStudentId: "E221022", requestedBatch: "54th" },
     ]) {
       expect(

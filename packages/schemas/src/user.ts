@@ -65,8 +65,8 @@ export type User = z.infer<typeof userSchema>;
 export const signUpFields = z.object({
   displayName: z.string().trim().min(2).max(120),
   requestedRole: z.enum(["student", "alumni"]),
-  /** Optional: lab members are matched by their registered email instead. */
-  requestedStudentId: optionalStudentIdInput.optional().default(""),
+  /** Optional: lab members are matched by their registered email instead. Empty string = omitted. */
+  requestedStudentId: optionalStudentIdInput,
   requestedBatch: z.string().trim().max(20).optional(),
   note: z.string().trim().max(600).optional(),
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   isStudentIdFormat,
+  normalizeStudentId,
   optionalStudentIdInput,
   STUDENT_ID_PLACEHOLDER,
   personAdminInput,
@@ -15,7 +16,8 @@ describe("student / alumni ID format", () => {
 
   it("accepts E + exactly 6 digits and rejects other shapes", () => {
     expect(optionalStudentIdInput.safeParse("E112233").success).toBe(true);
-    expect(optionalStudentIdInput.safeParse("e112233").data).toBe("E112233");
+    expect(optionalStudentIdInput.safeParse("e112233").success).toBe(true);
+    expect(normalizeStudentId("e112233")).toBe("E112233");
     expect(optionalStudentIdInput.safeParse("").data).toBe("");
     expect(optionalStudentIdInput.safeParse("E11223").success).toBe(false);
     expect(optionalStudentIdInput.safeParse("E1122334").success).toBe(false);

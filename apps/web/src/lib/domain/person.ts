@@ -1,5 +1,5 @@
 import { buildPersonTokens, normalize, normalizeId } from "@eee/search";
-import type { Person, PersonAdminInput } from "@eee/schemas";
+import { normalizeStudentId, type Person, type PersonAdminInput } from "@eee/schemas";
 
 import { newId, slugWithSuffix } from "@/lib/ids";
 
@@ -40,7 +40,7 @@ export function buildPersonDoc(
   },
 ): Person {
   const id = ctx.id ?? ctx.existing?.id ?? newId();
-  const studentId = blank(input.studentId);
+  const studentId = blank(input.studentId ? normalizeStudentId(input.studentId) : input.studentId);
   const derived = derivePersonFields({
     firstName: input.firstName,
     lastName: input.lastName,

@@ -33,15 +33,20 @@ export function isStudentIdFormat(value: string): boolean {
   return STUDENT_ID_PATTERN.test(value.trim().toUpperCase());
 }
 
+/** Trim + uppercase; empty input stays `""`. Call at write boundaries (forms stay transform-free for RHF). */
+export function normalizeStudentId(value: string): string {
+  return value.trim().toUpperCase();
+}
+
 /**
- * Optional student/alumni ID input: empty, or `E` + 6 digits (normalized to uppercase).
- * Stored documents may still hold older formats; this validates new form/API writes.
+ * Optional student/alumni ID input: empty, or `E` + 6 digits (case-insensitive).
+ * No `.transform()` here — ZodEffects break `zodResolver` / RHF input·output typing.
+ * Persist with `normalizeStudentId` on the server (or before writing a Person doc).
  */
 export const optionalStudentIdInput = z
   .string()
   .trim()
-  .transform((v) => (v ? v.toUpperCase() : ""))
-  .refine((v) => v === "" || STUDENT_ID_PATTERN.test(v), {
+  .refine((v) => v === "" || isStudentIdFormat(v), {
     message: STUDENT_ID_FORMAT_MESSAGE,
   });
 
