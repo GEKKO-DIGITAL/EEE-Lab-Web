@@ -28,6 +28,8 @@ export default defineConfig({
       DATA_SOURCE: "memory",
       AUTH_MODE: "demo",
       NEXT_PUBLIC_AUTH_MODE: "demo",
+      // Lets rate limits stay real in unit tests but not flake parallel Playwright projects.
+      E2E_RELAX_RATE_LIMITS: "1",
       SESSION_SECRET: process.env.SESSION_SECRET ?? "e2e-secret-e2e-secret-e2e-secret-e2e-secret",
       NEXT_PUBLIC_SITE_URL: baseURL,
       SESSION_COOKIE_NAME: "eee_session",
