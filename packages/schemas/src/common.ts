@@ -17,7 +17,12 @@ export const slug = z
 export const shortText = z.string().trim().min(1).max(160);
 export const mediumText = z.string().trim().max(600);
 export const longText = z.string().trim().max(20_000);
-export const url = z.string().url().max(500);
+export const url = z
+  .string()
+  .trim()
+  .url()
+  .max(500)
+  .refine((v) => /^https?:\/\//i.test(v), "URL must start with http:// or https://");
 export const email = z.string().trim().toLowerCase().email().max(254);
 
 /** Placeholder / example for student and alumni IDs in forms. */

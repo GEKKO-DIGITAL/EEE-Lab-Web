@@ -25,9 +25,13 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { runAlumniTransitionNowAction } from "@/features/graduation/actions";
+import {
+  IpBlocklistPanel,
+  type BlockedIpRow,
+} from "@/features/system/components/ip-blocklist-panel";
 import { recomputeStatsAction } from "@/features/site/actions";
 
-type SystemTab = "overview" | "transition" | "export";
+type SystemTab = "overview" | "transition" | "export" | "security";
 
 export type SystemStatItem = { label: string; value: number };
 export type ExportOption = { key: string; label: string };
@@ -38,6 +42,7 @@ export function SystemTabs({
   transition,
   exportOptions,
   canExport,
+  blockedIps,
 }: {
   stats: SystemStatItem[];
   environment: {
@@ -53,6 +58,8 @@ export function SystemTabs({
   };
   exportOptions: ExportOption[];
   canExport: boolean;
+  /** Present only for viewers allowed to manage the IP blocklist. */
+  blockedIps?: BlockedIpRow[];
 }) {
   const [activeTab, setActiveTab] = useState<SystemTab>("overview");
   const tabTriggerClass =
@@ -66,6 +73,7 @@ export function SystemTabs({
       badge: transition.eligibleCount > 0 ? transition.eligibleCount : undefined,
     },
     ...(canExport ? [{ value: "export" as const, label: "Export data" }] : []),
+    ...(blockedIps ? [{ value: "security" as const, label: "Security" }] : []),
   ];
 
   return (
@@ -115,6 +123,11 @@ export function SystemTabs({
                 Export data
               </TabsTrigger>
             ) : null}
+            {blockedIps ? (
+              <TabsTrigger value="security" className={tabTriggerClass}>
+                Security
+              </TabsTrigger>
+            ) : null}
           </TabsList>
         </div>
       </div>
@@ -153,6 +166,17 @@ export function SystemTabs({
       {canExport ? (
         <TabsContent value="export" className="mt-0 flex flex-col gap-6">
           <ExportPanel options={exportOptions} canExport={canExport} />
+        </TabsContent>
+      ) : null}
+
+      {blockedIps ? (
+        <TabsContent value="security" className="mt-0 flex flex-col gap-6">
+          <SystemSection
+            title="IP blocklist"
+            description="Block an address that is abusing the portal. Find addresses in the Activity log."
+          >
+            <IpBlocklistPanel rows={blockedIps} />
+          </SystemSection>
         </TabsContent>
       ) : null}
     </Tabs>

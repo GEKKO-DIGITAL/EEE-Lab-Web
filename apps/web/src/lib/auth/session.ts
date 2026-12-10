@@ -55,8 +55,21 @@ export async function issueSessionCookie(user: User) {
 
 export async function clearSessionCookie() {
   const jar = await cookies();
-  jar.set(env.SESSION_COOKIE_NAME, "", { httpOnly: true, path: "/", maxAge: 0 });
-  jar.set(SIGNED_IN_HINT_COOKIE, "", { httpOnly: false, path: "/", maxAge: 0 });
+  const secure = env.NODE_ENV === "production" && env.NEXT_PUBLIC_SITE_URL.startsWith("https://");
+  jar.set(env.SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  jar.set(SIGNED_IN_HINT_COOKIE, "", {
+    httpOnly: false,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 /** Raw claims from the cookie (no DB). Cached per request. */
@@ -96,7 +109,7 @@ export function toSessionUser(user: User): SessionUser {
 /** Lightweight view for layouts/headers (no DB hit). */
 export async function getViewer(): Promise<SessionUser | null> {
   const c = await getSessionClaims();
-  if (!c) return null;
+  if (!c || c.status === "suspended") return null;
   return {
     uid: c.uid,
     email: c.email,

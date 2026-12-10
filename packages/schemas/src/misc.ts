@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { baseDoc, docId, email, isoDate, longText, mediumText, shortText } from "./common";
+import { baseDoc, docId, email, isoDate, longText, mediumText, shortText, url } from "./common";
 import { roleSchema } from "./user";
 
 /** `messages/{id}` — contact form inbox. */
@@ -107,10 +107,10 @@ export const siteSettingsSchema = z.object({
   address: z.string().trim().max(300),
   social: z
     .object({
-      facebook: z.string().url().optional().or(z.literal("")),
-      linkedin: z.string().url().optional().or(z.literal("")),
-      youtube: z.string().url().optional().or(z.literal("")),
-      twitter: z.string().url().optional().or(z.literal("")),
+      facebook: url.optional().or(z.literal("")),
+      linkedin: url.optional().or(z.literal("")),
+      youtube: url.optional().or(z.literal("")),
+      twitter: url.optional().or(z.literal("")),
     })
     .default({}),
   /** "About the lab" block on the home page; hidden while `body` is empty. */
@@ -131,7 +131,7 @@ export const siteSettingsSchema = z.object({
     .array(
       z.object({
         name: z.string().trim().min(1).max(120),
-        url: z.string().url().optional().or(z.literal("")),
+        url: url.optional().or(z.literal("")),
         scope: collaborationScope.default("international"),
       }),
     )
@@ -181,3 +181,31 @@ export const searchDocSchema = z.object({
 export type SearchDoc = z.infer<typeof searchDocSchema>;
 
 export type SearchHit = Pick<SearchDoc, "type" | "title" | "subtitle" | "href">;
+
+/** `blockedIps/{hash}` — admin-managed IP blocklist entries. */
+export const blockedIpSchema = z.object({
+  id: z.string().min(16).max(64),
+  ip: z.string().trim().min(3).max(64),
+  reason: z.string().trim().min(2).max(200),
+  blockedBy: z.string().min(1).max(128),
+  blockedByName: z.string().trim().max(120).nullable().default(null),
+  createdAt: isoDate,
+  expiresAt: isoDate.nullable().default(null),
+});
+export type BlockedIp = z.infer<typeof blockedIpSchema>;
+
+export const blockIpInput = z
+  .object({
+    ip: z
+      .string()
+      .trim()
+      .min(3, "Enter a valid IPv4 or IPv6 address")
+      .max(64)
+      .refine((v) => z.ipv4().safeParse(v).success || z.ipv6().safeParse(v).success, {
+        message: "Enter a valid IPv4 or IPv6 address",
+      }),
+    reason: z.string().trim().min(2, "Add a short reason").max(200),
+    expiresInHours: z.coerce.number<number>().int().min(0).max(8760).optional().default(0),
+  })
+  .strict();
+export type BlockIpInput = z.infer<typeof blockIpInput>;

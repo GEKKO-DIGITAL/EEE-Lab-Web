@@ -10,14 +10,16 @@ import { SystemTabs } from "@/features/system/components/system-panel";
 import { EXPORT_KEYS, EXPORTABLE } from "@/features/system/export";
 import { requirePermission } from "@/lib/auth/guards";
 import { formatRelative } from "@/lib/format";
+import { listBlockedIps } from "@/lib/security/ip-blocklist";
 
 export const metadata: Metadata = { title: "Data & export" };
 
 export default async function SystemPage() {
   const viewer = await requirePermission("data:export");
-  const [stats, transitionPreview] = await Promise.all([
+  const [stats, transitionPreview, blocked] = await Promise.all([
     getPublicStats(),
     previewAlumniTransition(),
+    listBlockedIps(),
   ]);
   const options = EXPORT_KEYS.map((k) => ({ key: k, label: EXPORTABLE[k].label }));
   return (
@@ -49,6 +51,14 @@ export default async function SystemPage() {
         }}
         exportOptions={options}
         canExport={can(viewer.role, "data:export")}
+        blockedIps={blocked.map((b) => ({
+          id: b.id,
+          ip: b.ip,
+          reason: b.reason,
+          blockedByName: b.blockedByName,
+          createdAt: b.createdAt,
+          expiresAt: b.expiresAt,
+        }))}
       />
     </div>
   );

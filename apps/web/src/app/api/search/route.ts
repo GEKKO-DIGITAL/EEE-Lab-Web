@@ -5,8 +5,11 @@ import { searchDocs } from "@/features/search/search.repo";
 import { errorResponse } from "@/lib/api/error-response";
 import { getViewer } from "@/lib/auth/session";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
+import { enforceIpBlocklist } from "@/lib/security/ip-blocklist";
 
 export async function GET(req: NextRequest) {
+  const blocked = await enforceIpBlocklist(req);
+  if (blocked) return blocked;
   const limited = await enforceRateLimit(req, "search");
   if (limited) return limited;
   try {

@@ -15,6 +15,10 @@ import { setGlobalOptions } from "firebase-functions/v2";
 
 setGlobalOptions({
   region: "asia-south1",
+  // No function here is meant to be called from the internet: they are Firestore/Auth/
+  // scheduled triggers only. Internal-only ingress keeps the underlying Cloud Run services
+  // unreachable from the public internet (Eventarc and Cloud Scheduler still deliver).
+  ingressSettings: "ALLOW_INTERNAL_ONLY",
   maxInstances: 10,
   memory: "256MiB",
   timeoutSeconds: 120,

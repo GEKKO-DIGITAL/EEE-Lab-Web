@@ -7,6 +7,7 @@ import { requestMeta, requireMember } from "@/lib/auth/guards";
 import { strongPasswordSchema } from "@/lib/auth/password-policy";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { assertSameOrigin } from "@/lib/security/upload-guard";
+import { enforceIpBlocklist } from "@/lib/security/ip-blocklist";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,8 @@ const body = z
   });
 
 export async function POST(req: NextRequest) {
+  const blocked = await enforceIpBlocklist(req);
+  if (blocked) return blocked;
   try {
     assertSameOrigin(req);
     const user = await requireMember();
