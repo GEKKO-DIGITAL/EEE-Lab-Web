@@ -154,7 +154,7 @@ export default async function PaperPage({ params }: Props) {
       </div>
 
       <div className="grid gap-10 lg:grid-cols-[1fr_280px]">
-        <article className="flex flex-col gap-6">
+        <article className="flex min-w-0 flex-col gap-6">
           {paper.abstract ? (
             <section className="flex flex-col gap-3">
               <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">

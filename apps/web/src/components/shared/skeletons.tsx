@@ -102,24 +102,33 @@ export function StatRowSkeleton({ count = 4 }: { count?: number }) {
 }
 
 export function TableSkeleton({ rows = 8, cols = 5 }: { rows?: number; cols?: number }) {
+  const smCols =
+    cols <= 2
+      ? "sm:grid-cols-2"
+      : cols === 3
+        ? "sm:grid-cols-3"
+        : cols === 4
+          ? "sm:grid-cols-4"
+          : cols === 5
+            ? "sm:grid-cols-5"
+            : "sm:grid-cols-6";
   return (
     <div className="bg-card overflow-hidden rounded-xl border">
-      <div
-        className="bg-muted/40 grid gap-4 border-b px-4 py-3"
-        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }}
-      >
+      <div className={cn("bg-muted/40 grid grid-cols-2 gap-4 border-b px-4 py-3", smCols)}>
         {Array.from({ length: cols }, (_, i) => (
-          <Skeleton key={i} className="h-3 w-16" />
+          <Skeleton key={i} className={cn("h-3 w-16 max-w-full", i >= 2 && "hidden sm:block")} />
         ))}
       </div>
       {Array.from({ length: rows }, (_, r) => (
         <div
           key={r}
-          className="grid gap-4 border-b px-4 py-3.5 last:border-b-0"
-          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }}
+          className={cn("grid grid-cols-2 gap-4 border-b px-4 py-3.5 last:border-b-0", smCols)}
         >
           {Array.from({ length: cols }, (_, c) => (
-            <Skeleton key={c} className={cn("h-4", c === 0 ? "w-11/12" : "w-2/3")} />
+            <Skeleton
+              key={c}
+              className={cn("h-4", c === 0 ? "w-11/12" : "w-2/3", c >= 2 && "hidden sm:block")}
+            />
           ))}
         </div>
       ))}
@@ -302,12 +311,12 @@ export function HomeSkeleton() {
               <HeroBar className="h-5 w-11/12" />
               <HeroBar className="h-5 w-3/4" />
             </div>
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               <HeroBar className="h-11 w-44 rounded-md" />
               <HeroBar className="h-11 w-36 rounded-md" />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-px self-end overflow-hidden rounded-xl border border-white/20 bg-white/20">
+          <div className="grid grid-cols-1 gap-px self-end overflow-hidden rounded-xl border border-white/20 bg-white/20 sm:grid-cols-3">
             {Array.from({ length: 3 }, (_, i) => (
               <div key={i} className="flex flex-col gap-3 bg-[#0a1f6b]/70 p-4 sm:p-5">
                 <HeroBar className="h-8 w-12 sm:h-9" />
@@ -415,7 +424,7 @@ export function ProfileSkeleton() {
               </div>
             ))}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {Array.from({ length: 3 }, (_, i) => (
               <Skeleton key={i} className="h-8 w-28 rounded-full" />
             ))}
@@ -474,8 +483,8 @@ export function PeopleSectionSkeleton({
             <div className="grid max-w-2xl grid-cols-3 gap-3">
               {Array.from({ length: 3 }, (_, i) => (
                 <div key={i} className="bg-card flex flex-col gap-2 rounded-lg border p-4">
-                  <Skeleton className="h-8 w-12" />
-                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="h-8 w-12 max-w-full" />
+                  <Skeleton className="h-3 w-20 max-w-full" />
                 </div>
               ))}
             </div>

@@ -90,7 +90,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
         header: "Account",
         accessorFn: (r) => r.displayName,
         cell: ({ row }) => (
-          <div className="flex items-center gap-3">
+          <div className="flex max-w-[11rem] items-center gap-3 sm:max-w-none">
             <ProfileIcon kind={profileKindOf(row.original.role)} size="sm" />
             <div className="min-w-0">
               <p className="truncate font-medium">{row.original.displayName}</p>
@@ -104,6 +104,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
         header: "Role",
         accessorFn: (r) => r.role,
         cell: ({ row }) => <span className="text-sm">{ROLE_LABEL[row.original.role]}</span>,
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "status",
@@ -121,6 +122,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
           ) : (
             <span className="text-muted-foreground text-xs">Not linked</span>
           ),
+        meta: { className: "hidden md:table-cell" },
       },
       {
         id: "lastLogin",

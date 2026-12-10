@@ -27,15 +27,15 @@ export async function LabAlumni() {
 
   return (
     <div className="flex flex-col gap-10">
-      <dl className="grid max-w-2xl grid-cols-3 gap-3">
+      <dl className="grid max-w-2xl grid-cols-3 gap-2 sm:gap-3">
         {[
           ["Alumni", alumni.length],
           ["Countries", countries],
           ["Institutions", institutions],
         ].map(([label, n]) => (
-          <div key={label} className="bg-card rounded-lg border p-4">
-            <dd className="font-display text-3xl font-semibold leading-none">{n}</dd>
-            <dt className="text-muted-foreground mt-1.5 text-xs uppercase tracking-wider">
+          <div key={label} className="bg-card min-w-0 rounded-lg border p-3 sm:p-4">
+            <dd className="font-display text-2xl font-semibold leading-none sm:text-3xl">{n}</dd>
+            <dt className="text-muted-foreground mt-1.5 truncate text-[11px] uppercase tracking-wide sm:text-xs sm:tracking-wider">
               {label}
             </dt>
           </div>

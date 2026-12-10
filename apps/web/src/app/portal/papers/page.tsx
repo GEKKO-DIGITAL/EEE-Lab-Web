@@ -79,9 +79,12 @@ export default async function PortalPapersPage() {
         <Card>
           <CardContent className="divide-y p-0">
             {rows.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 px-4 py-3.5 sm:gap-4">
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:flex-nowrap sm:gap-4"
+              >
                 <span className="num text-muted-foreground w-12 shrink-0 text-sm">{p.year}</span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-auto">
                   <Link
                     href={`/portal/papers/${p.id}/edit`}
                     className="hover:text-primary line-clamp-1 text-[15px] font-medium"
@@ -93,21 +96,23 @@ export default async function PortalPapersPage() {
                     {p.venue ? ` · ${p.venue}` : ""} · {PAPER_TYPE_LABEL[p.type]}
                   </p>
                 </div>
-                <StatusPill status={p.status} />
-                <div className="flex shrink-0 items-center gap-1">
-                  {p.status === "published" ? (
-                    <Button variant="ghost" size="icon" asChild aria-label="View public page">
-                      <Link href={`/papers/${p.id}`} target="_blank">
-                        <ExternalLink className="size-4" />
+                <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+                  <StatusPill status={p.status} />
+                  <div className="flex shrink-0 items-center gap-1">
+                    {p.status === "published" ? (
+                      <Button variant="ghost" size="icon" asChild aria-label="View public page">
+                        <Link href={`/papers/${p.id}`} target="_blank">
+                          <ExternalLink className="size-4" />
+                        </Link>
+                      </Button>
+                    ) : null}
+                    <Button variant="ghost" size="icon" asChild aria-label="Edit paper">
+                      <Link href={`/portal/papers/${p.id}/edit`}>
+                        <Pencil className="size-4" />
                       </Link>
                     </Button>
-                  ) : null}
-                  <Button variant="ghost" size="icon" asChild aria-label="Edit paper">
-                    <Link href={`/portal/papers/${p.id}/edit`}>
-                      <Pencil className="size-4" />
-                    </Link>
-                  </Button>
-                  {p.canDelete ? <DeletePaperButton id={p.id} title={p.title} /> : null}
+                    {p.canDelete ? <DeletePaperButton id={p.id} title={p.title} /> : null}
+                  </div>
                 </div>
               </div>
             ))}

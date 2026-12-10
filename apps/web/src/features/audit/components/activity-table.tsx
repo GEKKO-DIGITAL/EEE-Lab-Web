@@ -63,13 +63,14 @@ export function ActivityTable() {
             {formatDate(row.original.at)} · {formatTime(row.original.at)}
           </span>
         ),
+        meta: { className: "hidden md:table-cell" },
       },
       {
         id: "actor",
         header: "Who",
         accessorFn: (r) => r.actorName,
         cell: ({ row }) => (
-          <div className="min-w-0">
+          <div className="min-w-0 max-w-[11rem] sm:max-w-none">
             <p className="truncate font-medium">{row.original.actorName}</p>
             <p className="text-muted-foreground text-xs">{ROLE_LABEL[row.original.actorRole]}</p>
           </div>
@@ -97,6 +98,7 @@ export function ActivityTable() {
             <p className="text-muted-foreground text-xs capitalize">{row.original.targetType}</p>
           </div>
         ),
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "diff",

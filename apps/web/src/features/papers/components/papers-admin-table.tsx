@@ -32,7 +32,7 @@ export function PapersAdminTable() {
         header: "Paper",
         accessorFn: (r) => r.title,
         cell: ({ row }) => (
-          <div className="min-w-0 max-w-xl">
+          <div className="min-w-0 max-w-[11rem] sm:max-w-xl">
             <p className="flex items-center gap-1.5 truncate font-medium">
               {row.original.featured ? (
                 <Star className="fill-warning text-warning size-3.5 shrink-0" />
@@ -50,6 +50,7 @@ export function PapersAdminTable() {
         header: "Year",
         accessorFn: (r) => r.year,
         cell: ({ row }) => <span className="num">{row.original.year}</span>,
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "type",

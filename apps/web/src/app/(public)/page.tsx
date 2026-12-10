@@ -83,7 +83,14 @@ export default async function HomePage() {
         <Suspense fallback={<CardGridSkeleton count={2} cols="lg:grid-cols-2" />}>
           <CommunitySection />
         </Suspense>
-        <Suspense fallback={<CardGridSkeleton count={4} cols="md:grid-cols-2" />}>
+        <Suspense
+          fallback={
+            <div className="flex flex-col gap-16 sm:gap-20">
+              <CardGridSkeleton count={4} cols="md:grid-cols-2" />
+              <CardGridSkeleton count={2} cols="lg:grid-cols-2" />
+            </div>
+          }
+        >
           <UpdatesSection />
         </Suspense>
         <Suspense fallback={<CardGridSkeleton count={2} cols="lg:grid-cols-2" />}>

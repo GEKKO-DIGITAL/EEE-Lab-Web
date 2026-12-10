@@ -18,17 +18,19 @@ export function PortalTopbar({ viewer, badges }: { viewer: ViewerChip; badges: P
   const [open, setOpen] = useState(false);
   return (
     <header className="glass border-border/60 bg-background/65 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-4 backdrop-blur-lg lg:px-6">
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger asChild>
-          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation">
-            <Menu className="size-5" />
-          </Button>
-        </SheetTrigger>
-        <SheetContent side="left" className="w-72 p-0">
-          <SheetTitle className="sr-only">Portal navigation</SheetTitle>
-          <PortalSidebar role={viewer.role} badges={badges} onNavigate={() => setOpen(false)} />
-        </SheetContent>
-      </Sheet>
+      {viewer.role !== "pending" ? (
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation">
+              <Menu className="size-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-72 p-0">
+            <SheetTitle className="sr-only">Portal navigation</SheetTitle>
+            <PortalSidebar role={viewer.role} badges={badges} onNavigate={() => setOpen(false)} />
+          </SheetContent>
+        </Sheet>
+      ) : null}
       <span className="num bg-accent text-accent-foreground hidden rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wider sm:inline">
         {ROLE_LABEL[viewer.role]}
       </span>
