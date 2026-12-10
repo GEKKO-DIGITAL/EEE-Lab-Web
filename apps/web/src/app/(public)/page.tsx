@@ -509,10 +509,10 @@ async function LeadershipSection() {
           </div>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {board.map((member, i) => (
-              <li key={member.id}>
+              <li key={member.id} className="min-w-0">
                 <Link
                   href={`/people/${member.slug}`}
-                  className="hover:bg-accent/50 group flex items-center gap-3 rounded-lg p-2 transition-colors"
+                  className="hover:bg-accent/50 group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg p-2 transition-colors"
                 >
                   <span className="relative block aspect-[4/5] w-10 shrink-0">
                     <PersonPhoto
@@ -523,7 +523,7 @@ async function LeadershipSection() {
                       className="ring-border ring-1"
                     />
                   </span>
-                  <span className="flex min-w-0 flex-col">
+                  <span className="flex min-w-0 flex-1 flex-col">
                     <span className="group-hover:text-primary truncate text-sm font-semibold leading-snug">
                       {member.fullName}
                     </span>

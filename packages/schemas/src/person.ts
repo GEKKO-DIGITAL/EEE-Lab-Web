@@ -41,15 +41,82 @@ export const ADVISORY_BOARD_ROLES = [
   { designation: "Chairman, Department of EEE", seat: "Member", rank: 6 },
 ] as const;
 
+export function matchAdvisoryBoardRole(
+  designation: string | null | undefined,
+): (typeof ADVISORY_BOARD_ROLES)[number] | null {
+  const norm = designation?.trim().toLowerCase() ?? "";
+  if (!norm) return null;
+  const exact = ADVISORY_BOARD_ROLES.find((r) => r.designation.toLowerCase() === norm);
+  if (exact) return exact;
+  if (
+    norm.includes("pro-vice-chancellor") ||
+    norm.includes("pro vice-chancellor") ||
+    norm.includes("pro vice chancellor")
+  ) {
+    return ADVISORY_BOARD_ROLES[1];
+  }
+  if (norm.includes("vice-chancellor") || norm.includes("vice chancellor")) {
+    return ADVISORY_BOARD_ROLES[0];
+  }
+  if (norm.includes("treasurer")) return ADVISORY_BOARD_ROLES[2];
+  if (norm.includes("crp")) return ADVISORY_BOARD_ROLES[3];
+  if (norm.includes("dean")) return ADVISORY_BOARD_ROLES[4];
+  if (norm.includes("chairman") || norm.includes("chair")) return ADVISORY_BOARD_ROLES[5];
+  return null;
+}
+
 export function advisorySeatOf(
   designation: string | null | undefined,
   index?: number,
 ): "Chairman" | "Member" {
-  const norm = designation?.trim().toLowerCase() ?? "";
-  if (norm && norm.includes("vice-chancellor") && !norm.includes("pro-vice-chancellor")) {
-    return "Chairman";
-  }
+  const matched = matchAdvisoryBoardRole(designation);
+  if (matched) return matched.seat;
+  if (designation?.trim()) return "Member";
   return index === 0 ? "Chairman" : "Member";
+}
+
+function advisoryRankOf(designation: string | null | undefined): number {
+  return matchAdvisoryBoardRole(designation)?.rank ?? 9;
+}
+
+function designationOrderOf(designation: string | null | undefined): number {
+  const norm = designation?.trim().toLowerCase() ?? "";
+  if (!norm) return 6;
+  if (norm.includes("joint director") || norm.includes("professor emeritus")) return 0;
+  if (norm.includes("associate professor")) return 2;
+  if (norm.includes("assistant professor")) return 3;
+  if (norm.includes("professor")) return 1;
+  if (norm.includes("lecturer")) return 4;
+  if (norm.includes("adjunct")) return 5;
+  return 6;
+}
+
+/**
+ * Derive numeric display precedence automatically from MRSL organizational position and
+ * academic designation (lower appears first; ties break alphabetically by sortName):
+ *   1–9:    A. Advisory Board (Vice-Chancellor -> Pro-VC -> Treasurer -> CRP -> Dean -> Chairman)
+ *   10–16:  B. Executive Leadership (Joint Directors)
+ *   20–166: C. Research Management & Coordination + D. Research Personnel (official role order)
+ *   200–206: Faculty without a lab role (Professor Emeritus -> Professor -> Associate -> Assistant -> Lecturer)
+ *   300:    Staff
+ *   500:    Students & Alumni
+ */
+export function computePositionRank(p: {
+  type: PersonType;
+  leadershipGroup?: LeadershipGroup | null;
+  labRole?: LabRole | null;
+  designation?: string | null;
+}): number {
+  if (p.leadershipGroup === "advisory") return advisoryRankOf(p.designation);
+  const desig = designationOrderOf(p.designation);
+  if (p.leadershipGroup === "joint-director") return 10 + desig;
+  if (p.labRole) {
+    const idx = labRole.options.indexOf(p.labRole);
+    if (idx >= 0) return 20 + idx * 10 + desig;
+  }
+  if (p.type === "teacher") return 200 + desig;
+  if (p.type === "staff") return 300;
+  return 500;
 }
 
 /**

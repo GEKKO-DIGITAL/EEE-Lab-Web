@@ -17,6 +17,7 @@ import {
   LEADERSHIP_GROUP_LABEL,
   labRole,
   leadershipGroup,
+  matchAdvisoryBoardRole,
   optionalStudentIdInput,
   personType,
   personVisibility,
@@ -94,7 +95,6 @@ const schema = z.object({
   otherInfo: z.string().trim().max(50_000),
   publicEmail: z.string().trim().email("Enter a valid email").or(z.literal("")),
   visibility: personVisibility,
-  rank: z.coerce.number().int().min(0).max(999),
   leadershipGroup: z.enum(["none", ...leadershipGroup.options]),
   labRole: z.enum(["none", ...labRole.options]),
   staffId: z.string().trim().max(20),
@@ -148,7 +148,10 @@ export function PersonForm({
       batch: person?.batch ?? "",
       session: person?.session ?? "",
       graduationYear: person?.graduationYear ? String(person.graduationYear) : "",
-      designation: person?.designation ?? "",
+      designation:
+        person?.leadershipGroup === "advisory"
+          ? (matchAdvisoryBoardRole(person.designation)?.designation ?? person?.designation ?? "")
+          : (person?.designation ?? ""),
       currentPosition: person?.currentPosition ?? "",
       currentOrganization: person?.currentOrganization ?? "",
       // Older docs may omit array fields — never call `.join` on undefined during SSR.
@@ -159,12 +162,13 @@ export function PersonForm({
       otherInfo: person?.otherInfo ?? "",
       publicEmail: person?.publicEmail ?? "",
       visibility: person?.visibility ?? "public",
-      rank: person?.rank ?? 100,
       leadershipGroup:
         person?.leadershipGroup &&
         (leadershipGroup.options as readonly string[]).includes(person.leadershipGroup)
           ? person.leadershipGroup
-          : "none",
+          : !person && defaultType === "staff"
+            ? "advisory"
+            : "none",
       labRole:
         person?.labRole && (labRole.options as readonly string[]).includes(person.labRole)
           ? person.labRole
@@ -181,7 +185,6 @@ export function PersonForm({
   const faculty = type === "teacher" || type === "staff";
   const isAdvisory = leadership === "advisory";
   const academicProfile = type === "teacher" || leadership !== "none";
-  const advisoryPresetNames = new Set<string>(ADVISORY_BOARD_ROLES.map((r) => r.designation));
 
   function onSubmit(v: Values) {
     setPubError(null);
@@ -274,7 +277,17 @@ export function PersonForm({
               render={({ field }) => (
                 <FormItem className="min-w-0">
                   <FormLabel>Type</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+                  <Select
+                    value={field.value}
+                    onValueChange={(next) => {
+                      field.onChange(next);
+                      if (next === "staff" && form.getValues("leadershipGroup") === "none") {
+                        form.setValue("leadershipGroup", "advisory", { shouldDirty: true });
+                      } else if (next !== "staff" && next !== "teacher") {
+                        form.setValue("leadershipGroup", "none", { shouldDirty: true });
+                      }
+                    }}
+                  >
                     <FormControl>
                       <SelectTrigger className="w-full">
                         <SelectValue />
@@ -442,7 +455,7 @@ export function PersonForm({
             </div>
           ) : null}
           {faculty ? (
-            <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
+            <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
               <FormField
                 control={form.control}
                 name="leadershipGroup"
@@ -472,118 +485,99 @@ export function PersonForm({
               <FormField
                 control={form.control}
                 name="designation"
-                render={({ field }) => (
-                  <FormItem className="min-w-0">
-                    <FormLabel>{isAdvisory ? "Advisory Board position" : "Designation"}</FormLabel>
-                    {isAdvisory ? (
-                      <div className="flex flex-col gap-2">
-                        <Select
-                          value={
-                            advisoryPresetNames.has(field.value)
-                              ? field.value
-                              : field.value
-                                ? "__custom__"
-                                : ""
-                          }
-                          onValueChange={(next) => {
-                            if (next === "__custom__") return;
-                            field.onChange(next);
-                            const preset = ADVISORY_BOARD_ROLES.find((r) => r.designation === next);
-                            if (preset) {
-                              const currentRank = Number(form.getValues("rank"));
-                              if (
-                                !person ||
-                                currentRank === 100 ||
-                                (currentRank >= 1 && currentRank <= ADVISORY_BOARD_ROLES.length)
-                              ) {
-                                form.setValue("rank", preset.rank, { shouldDirty: true });
-                              }
-                            }
-                          }}
-                        >
+                render={({ field }) => {
+                  const matchedAdvisory = isAdvisory ? matchAdvisoryBoardRole(field.value) : null;
+                  const advisorySelectValue = matchedAdvisory
+                    ? matchedAdvisory.designation
+                    : field.value
+                      ? "__custom__"
+                      : "";
+                  return (
+                    <FormItem className="min-w-0">
+                      <FormLabel>
+                        {isAdvisory ? "Advisory Board position" : "Designation"}
+                      </FormLabel>
+                      {isAdvisory ? (
+                        <div className="flex min-w-0 flex-col gap-2">
+                          <Select
+                            value={advisorySelectValue}
+                            onValueChange={(next) => {
+                              if (next === "__custom__") return;
+                              field.onChange(next);
+                            }}
+                          >
+                            <FormControl>
+                              <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Select Advisory Board seat" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {ADVISORY_BOARD_ROLES.map((r) => (
+                                <SelectItem key={r.designation} value={r.designation}>
+                                  {r.designation} — {r.seat}
+                                </SelectItem>
+                              ))}
+                              {field.value && !matchedAdvisory ? (
+                                <SelectItem value="__custom__">Other: {field.value}</SelectItem>
+                              ) : null}
+                            </SelectContent>
+                          </Select>
+                          {field.value && !matchedAdvisory ? (
+                            <Input
+                              className="w-full"
+                              placeholder="Custom advisory title"
+                              value={field.value}
+                              onChange={field.onChange}
+                            />
+                          ) : null}
+                        </div>
+                      ) : type === "teacher" ? (
+                        <Select value={field.value} onValueChange={field.onChange}>
                           <FormControl>
                             <SelectTrigger className="w-full">
-                              <SelectValue placeholder="Select Advisory Board seat" />
+                              <SelectValue placeholder="Select" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {ADVISORY_BOARD_ROLES.map((r) => (
-                              <SelectItem key={r.designation} value={r.designation}>
-                                {r.designation} — {r.seat}
+                            {teacherDesignations.map((d) => (
+                              <SelectItem key={d} value={d}>
+                                {d}
                               </SelectItem>
                             ))}
-                            {field.value && !advisoryPresetNames.has(field.value) ? (
-                              <SelectItem value="__custom__">Custom: {field.value}</SelectItem>
+                            {field.value &&
+                            !(teacherDesignations as readonly string[]).includes(field.value) ? (
+                              <SelectItem value={field.value}>{field.value}</SelectItem>
                             ) : null}
                           </SelectContent>
                         </Select>
-                        {field.value && !advisoryPresetNames.has(field.value) ? (
-                          <Input
-                            className="w-full"
-                            placeholder="Custom advisory title"
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        ) : null}
-                      </div>
-                    ) : type === "teacher" ? (
-                      <Select value={field.value} onValueChange={field.onChange}>
+                      ) : (
                         <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Select" />
-                          </SelectTrigger>
+                          <Input className="w-full" placeholder="Lab Technician" {...field} />
                         </FormControl>
-                        <SelectContent>
-                          {teacherDesignations.map((d) => (
-                            <SelectItem key={d} value={d}>
-                              {d}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <FormControl>
-                        <Input className="w-full" placeholder="Lab Technician" {...field} />
-                      </FormControl>
-                    )}
-                    <FormDescription className="text-xs">
-                      {isAdvisory
-                        ? "Official seat on the MRSL Advisory Board (sets Chairman/Member and order)."
-                        : type === "teacher"
-                          ? "Academic title shown on public pages."
-                          : "Role or title shown on public pages."}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                      )}
+                      <FormDescription className="text-xs">
+                        {isAdvisory
+                          ? "Official seat on the MRSL Advisory Board (sets Chairman/Member and order)."
+                          : type === "teacher"
+                            ? "Academic title shown on public pages."
+                            : "Role or title shown on public pages."}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
               <FormField
                 control={form.control}
                 name="publicEmail"
                 render={({ field }) => (
-                  <FormItem className="min-w-0">
+                  <FormItem className="min-w-0 sm:col-span-2 lg:col-span-1">
                     <FormLabel>Institutional email</FormLabel>
                     <FormControl>
                       <Input className="w-full" type="email" {...field} />
                     </FormControl>
                     <FormDescription className="text-xs">
                       Shown on the public profile.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="rank"
-                render={({ field }) => (
-                  <FormItem className="min-w-0">
-                    <FormLabel>Display order</FormLabel>
-                    <FormControl>
-                      <Input type="number" className="num w-full" min={0} max={999} {...field} />
-                    </FormControl>
-                    <FormDescription className="text-xs">
-                      Lower numbers appear first.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
