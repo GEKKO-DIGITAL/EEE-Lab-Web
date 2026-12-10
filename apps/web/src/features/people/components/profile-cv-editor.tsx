@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +23,6 @@ function formatBytes(bytes: number): string {
  * My Profile CV control. Upload/replace/remove commits immediately — no form Save needed.
  */
 export function ProfileCvEditor({ person }: { person: PersonPublic }) {
-  const router = useRouter();
   const qc = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(person.cvPath ?? null);
@@ -64,7 +62,6 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
         qc.invalidateQueries({ queryKey: keys.people.all }),
         qc.invalidateQueries({ queryKey: ["search"] }),
       ]);
-      router.refresh();
       return true;
     } catch {
       setPreviewUrl(previous.previewUrl);

@@ -6,7 +6,6 @@ import { personType, type PersonType, DEFAULT_PAGE_SIZE } from "@eee/schemas";
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { PeopleDirectory } from "@/features/people/components/people-directory";
 import { listBatches, listPeople } from "@/features/people/people.repo";
-import { listResearchAreas } from "@/features/research/research.repo";
 import { requirePermission } from "@/lib/auth/guards";
 import { cn } from "@/lib/utils";
 
@@ -27,10 +26,9 @@ export default async function DirectoryPage({
   const sp = await searchParams;
   const parsed = personType.safeParse(sp.type);
   const type: PersonType = parsed.success && parsed.data !== "staff" ? parsed.data : "student";
-  const [initialPage, batches, areas] = await Promise.all([
+  const [initialPage, batches] = await Promise.all([
     listPeople({ type, limit: DEFAULT_PAGE_SIZE, includeMembersOnly: true }),
     type === "teacher" ? Promise.resolve([]) : listBatches(type),
-    listResearchAreas(),
   ]);
 
   return (
@@ -56,13 +54,7 @@ export default async function DirectoryPage({
           </Link>
         ))}
       </nav>
-      <PeopleDirectory
-        key={type}
-        type={type}
-        initialPage={initialPage}
-        batches={batches}
-        areas={type === "alumni" ? [] : areas}
-      />
+      <PeopleDirectory key={type} type={type} initialPage={initialPage} batches={batches} />
     </div>
   );
 }

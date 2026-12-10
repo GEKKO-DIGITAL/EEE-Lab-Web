@@ -272,11 +272,13 @@ export async function updateMyProfilePhotoAction(input: unknown) {
     if (person.labRole !== null) revalidateTag(CACHE_TAGS.peopleRoles);
     revalidatePath(`/people/${person.slug}`);
     revalidatePath("/portal/profile");
-    revalidatePath("/portal");
+    revalidatePath("/portal", "layout");
     if (person.leadershipGroup !== null) {
       revalidateTag(CACHE_TAGS.peopleLeadership);
       revalidatePath("/");
       revalidatePath("/leadership");
+    } else if (person.featured || person.mentor) {
+      revalidatePath("/");
     }
     return { slug: person.slug, photoPath: nextPhotoPath };
   });
@@ -325,7 +327,7 @@ export async function updateMyProfileCvAction(input: unknown) {
     revalidateTag(entityTag.person(person.slug));
     revalidatePath(`/people/${person.slug}`);
     revalidatePath("/portal/profile");
-    revalidatePath("/portal");
+    revalidatePath("/portal", "layout");
     return { slug: person.slug, cvPath: nextCvPath };
   });
 }

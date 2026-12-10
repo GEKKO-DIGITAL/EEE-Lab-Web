@@ -31,6 +31,7 @@ export function ImageUploadField({
   emptyTitle = "Upload a cover image",
   alt = "Cover preview",
   aspectClassName = "aspect-[16/9]",
+  imageClassName,
   disabled,
   className,
 }: {
@@ -42,8 +43,10 @@ export function ImageUploadField({
   description?: string;
   emptyTitle?: string;
   alt?: string;
-  /** Tailwind aspect utility for the preview frame (e.g. `aspect-square` for portraits). */
+  /** Tailwind aspect utility for the preview frame (e.g. `aspect-[4/5]` for portraits). */
   aspectClassName?: string;
+  /** Optional classes applied to the preview `<img>` (e.g. `object-top` for portraits). */
+  imageClassName?: string;
   disabled?: boolean;
   className?: string;
 }) {
@@ -118,7 +121,15 @@ export function ImageUploadField({
           >
             {/* Uploaded preview served by signed Storage URL or local demo route; avoids redundant next/image hop. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value.previewUrl} alt={alt} className="size-full object-cover" />
+            <img
+              src={value.previewUrl}
+              alt={alt}
+              className={cn(
+                "size-full object-cover",
+                kind === "person-photo" && "object-top",
+                imageClassName,
+              )}
+            />
           </div>
           <div className="flex flex-wrap gap-2">
             <Button

@@ -581,7 +581,7 @@ const listBatchesCached = cachedRead(
       limit: 500,
     });
     return [...new Set(rows.map((r) => r.batch).filter((b): b is string => !!b))].sort((a, b) =>
-      b.localeCompare(a),
+      b.localeCompare(a, undefined, { numeric: true }),
     );
   },
   {

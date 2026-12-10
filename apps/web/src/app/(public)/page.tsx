@@ -6,15 +6,7 @@ import { ArrowRight, ArrowUpRight, ChevronRight, Globe2, Landmark } from "lucide
 import { JsonLd } from "@/components/shared/json-ld";
 import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
 
-import {
-  advisorySeatOf,
-  ALUMNI_SPOTLIGHT_LIMIT,
-  EVENT_TYPE_LABEL,
-  LAB_ROLE_LABEL,
-  MENTOR_SPOTLIGHT_LIMIT,
-  STUDENT_SPOTLIGHT_LIMIT,
-  type PersonPublic,
-} from "@eee/schemas";
+import { advisorySeatOf, EVENT_TYPE_LABEL, type PersonPublic } from "@eee/schemas";
 import { isPublicRouteDisabled } from "@eee/rbac";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
@@ -29,7 +21,6 @@ import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { MoleculeField } from "@/components/eee/molecule-field";
 import { MediaCarousel } from "@/components/shared/media-carousel";
 import { NewsTicker } from "@/components/shared/news-ticker";
-import { PersonPhoto } from "@/components/shared/person-photo";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import { CardGridSkeleton, RowListSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
@@ -46,7 +37,7 @@ import {
   listLeadership,
   listMentors,
 } from "@/features/people/people.repo";
-import { MentorSpotlightCarousel } from "@/features/people/components/mentor-spotlight-carousel";
+import { PeopleSpotlightCarousel } from "@/features/people/components/mentor-spotlight-carousel";
 import { listResearchAreas } from "@/features/research/research.repo";
 import { getSiteSettings } from "@/features/site/site.repo";
 import { formatDate } from "@/lib/format";
@@ -569,85 +560,38 @@ async function ResearchSection() {
   );
 }
 
-function pickHighlightedStudents(
-  students: PersonPublic[],
-  limit = STUDENT_SPOTLIGHT_LIMIT,
-): PersonPublic[] {
-  return [...students]
-    .sort((a, b) => {
-      if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1;
-      if (a.featured && b.featured) {
-        const fa = a.featuredAt ?? "";
-        const fb = b.featuredAt ?? "";
-        if (fa !== fb) return fb.localeCompare(fa);
-      }
-      const aLead = a.labRole === "student-group-leader" ? 1 : 0;
-      const bLead = b.labRole === "student-group-leader" ? 1 : 0;
-      if (aLead !== bLead) return bLead - aLead;
-      if (a.paperCount !== b.paperCount) return b.paperCount - a.paperCount;
-      if (Boolean(a.photoPath) !== Boolean(b.photoPath)) return a.photoPath ? -1 : 1;
-      const aBatch = Number(a.batch) || 0;
-      const bBatch = Number(b.batch) || 0;
-      if (aBatch !== bBatch) return bBatch - aBatch;
-      return a.fullName.localeCompare(b.fullName);
-    })
-    .slice(0, limit);
+function sortHighlighted(people: PersonPublic[]): PersonPublic[] {
+  return [...people].sort((a, b) => {
+    const fa = a.featuredAt ?? "";
+    const fb = b.featuredAt ?? "";
+    if (fa !== fb) return fb.localeCompare(fa);
+    return a.fullName.localeCompare(b.fullName);
+  });
 }
 
-function pickHighlightedAlumni(
-  alumni: PersonPublic[],
-  limit = ALUMNI_SPOTLIGHT_LIMIT,
-): PersonPublic[] {
-  return [...alumni]
-    .sort((a, b) => {
-      if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1;
-      if (a.featured && b.featured) {
-        const fa = a.featuredAt ?? "";
-        const fb = b.featuredAt ?? "";
-        if (fa !== fb) return fb.localeCompare(fa);
-      }
-      const aRich = (a.country ? 2 : 0) + (a.currentPosition || a.currentOrganization ? 1 : 0);
-      const bRich = (b.country ? 2 : 0) + (b.currentPosition || b.currentOrganization ? 1 : 0);
-      if (aRich !== bRich) return bRich - aRich;
-      if (Boolean(a.photoPath) !== Boolean(b.photoPath)) return a.photoPath ? -1 : 1;
-      if ((a.graduationYear ?? 0) !== (b.graduationYear ?? 0)) {
-        return (b.graduationYear ?? 0) - (a.graduationYear ?? 0);
-      }
-      return a.fullName.localeCompare(b.fullName);
-    })
-    .slice(0, limit);
+function pickFeaturedPeople(people: PersonPublic[]): PersonPublic[] {
+  return sortHighlighted(people.filter((p) => Boolean(p.featured)));
+}
+
+function pickHighlightedMentors(mentors: PersonPublic[]): PersonPublic[] {
+  const featured = pickFeaturedPeople(mentors);
+  if (featured.length > 0) return featured;
+  return [...mentors].sort((a, b) => {
+    if (Boolean(a.photoPath) !== Boolean(b.photoPath)) return a.photoPath ? -1 : 1;
+    return a.fullName.localeCompare(b.fullName);
+  });
 }
 
 async function CommunitySection() {
-  const [students, alumni, mentors, directors] = await Promise.all([
+  const [students, alumni, mentors] = await Promise.all([
     listLabStudents(),
     listAllAlumni(),
     listMentors(),
-    listLeadership("joint-director"),
   ]);
-  const latestBatches = [...new Set(students.map((s) => s.batch).filter(Boolean))]
-    .sort((a, b) => Number(b) - Number(a))
-    .slice(0, 4);
-  const byCountry = new Map<string, number>();
-  for (const a of alumni) {
-    const c = a.country?.trim();
-    if (!c) continue;
-    byCountry.set(c, (byCountry.get(c) ?? 0) + 1);
-  }
-  const topCountries = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const bySupervisor = directors
-    .map((d) => ({
-      person: d,
-      count: students.filter(
-        (s) =>
-          s.supervisorPersonId === d.id ||
-          (Boolean(s.supervisorKey) && s.supervisorKey === d.supervisorKey),
-      ).length,
-    }))
-    .filter((g) => g.count > 0);
-  const highlightedStudents = pickHighlightedStudents(students, STUDENT_SPOTLIGHT_LIMIT);
-  const highlightedAlumni = pickHighlightedAlumni(alumni, ALUMNI_SPOTLIGHT_LIMIT);
-  const highlightedMentors = pickHighlightedAlumni(mentors, MENTOR_SPOTLIGHT_LIMIT);
+  const countryCount = new Set(alumni.map((a) => a.country?.trim()).filter(Boolean)).size;
+  const highlightedStudents = pickFeaturedPeople(students);
+  const highlightedAlumni = pickFeaturedPeople(alumni);
+  const highlightedMentors = pickHighlightedMentors(mentors);
 
   return (
     <section className="flex flex-col gap-8">
@@ -678,106 +622,9 @@ async function CommunitySection() {
               </span>
             </div>
 
-            {latestBatches.length ? (
-              <div className="relative z-10 flex flex-wrap items-center gap-2">
-                <span className="text-muted-foreground text-xs uppercase tracking-wider">
-                  Batches
-                </span>
-                {latestBatches.map((b) => (
-                  <span
-                    key={b}
-                    className="num rounded-full border px-2.5 py-0.5 text-xs font-medium"
-                  >
-                    {b}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-
-            {bySupervisor.length ? (
-              <ul className="relative z-10 flex min-w-0 flex-col gap-2.5">
-                {bySupervisor.map(({ person, count }) => (
-                  <li key={person.id} className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                    <span className="relative block aspect-[4/5] w-8 shrink-0">
-                      <PersonPhoto person={person} fill rounded="rounded-md" sizes="32px" />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
-                      <span className="flex min-w-0 items-baseline justify-between gap-2 text-xs sm:text-sm">
-                        <Link
-                          href={`/people/${person.slug}`}
-                          className="min-w-0 truncate font-medium hover:underline"
-                        >
-                          {person.fullName}
-                        </Link>
-                        <span
-                          className="num text-muted-foreground shrink-0 whitespace-nowrap text-xs"
-                          title={`${count} students`}
-                        >
-                          {count}
-                          <span className="hidden sm:inline"> students</span>
-                        </span>
-                      </span>
-                      <span className="bg-surface-2 h-1.5 overflow-hidden rounded-full">
-                        <span
-                          className="bar-grow bg-primary block h-full rounded-full"
-                          style={{ width: `${(count / Math.max(1, students.length)) * 100}%` }}
-                        />
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {highlightedStudents.length ? (
-              <div className="relative z-10 flex flex-col gap-2">
-                <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
-                  Student spotlight
-                </span>
-                <ul className="flex flex-col divide-y">
-                  {highlightedStudents.map((s) => {
-                    const meta = [
-                      s.labRole ? LAB_ROLE_LABEL[s.labRole] : null,
-                      s.batch ? `Batch ${s.batch}` : null,
-                      s.paperCount > 0
-                        ? `${s.paperCount} ${s.paperCount === 1 ? "paper" : "papers"}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ");
-                    return (
-                      <li key={s.id} className="py-2 first:pt-1 last:pb-1">
-                        <Link
-                          href={`/people/${s.slug}`}
-                          className="hover:bg-accent/50 group -mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
-                        >
-                          <span className="relative block aspect-[4/5] w-9 shrink-0 overflow-hidden rounded-md">
-                            <PersonPhoto
-                              person={s}
-                              fill
-                              rounded="rounded-md"
-                              sizes="36px"
-                              className="ring-border ring-1"
-                            />
-                          </span>
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="group-hover:text-primary truncate text-sm font-medium leading-snug">
-                              {s.fullName}
-                            </span>
-                            {meta || s.headline ? (
-                              <span className="text-muted-foreground truncate text-xs">
-                                {meta || s.headline}
-                              </span>
-                            ) : null}
-                          </span>
-                          <ChevronRight className="text-muted-foreground/60 group-hover:text-primary size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ) : null}
+            <div className="relative z-10">
+              <PeopleSpotlightCarousel people={highlightedStudents} kind="student" />
+            </div>
 
             <div className="relative z-10 mt-auto pt-1">
               <MoreLink href="/people/students">See all students</MoreLink>
@@ -799,8 +646,8 @@ async function CommunitySection() {
               <div className="flex flex-col gap-1">
                 <h3 className="font-display text-xl font-semibold">Alumni network</h3>
                 <p className="text-muted-foreground text-sm">
-                  {byCountry.size > 0
-                    ? `Graduates continuing across ${byCountry.size} ${byCountry.size === 1 ? "country" : "countries"} in research and industry.`
+                  {countryCount > 0
+                    ? `Graduates continuing across ${countryCount} ${countryCount === 1 ? "country" : "countries"} in research and industry.`
                     : "Graduates continuing in graduate programmes and industry."}
                 </p>
               </div>
@@ -809,72 +656,9 @@ async function CommunitySection() {
               </span>
             </div>
 
-            {topCountries.length ? (
-              <ul className="relative z-10 flex flex-wrap gap-2">
-                {topCountries.map(([c, n]) => (
-                  <li
-                    key={c}
-                    className="bg-accent text-accent-foreground rounded-full px-3 py-1 text-xs font-medium sm:text-sm"
-                  >
-                    <span aria-hidden="true">{flagOf(c)}</span> {c}{" "}
-                    <span className="num opacity-70">{n}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {highlightedAlumni.length ? (
-              <div className="relative z-10 flex flex-col gap-2">
-                <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
-                  Alumni spotlight
-                </span>
-                <ul className="flex flex-col divide-y">
-                  {highlightedAlumni.map((a) => {
-                    const roleLine = [a.currentPosition, a.currentOrganization]
-                      .filter(Boolean)
-                      .join(" · ");
-                    return (
-                      <li key={a.id} className="py-2 first:pt-1 last:pb-1">
-                        <Link
-                          href={`/people/${a.slug}`}
-                          className="hover:bg-accent/50 group -mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
-                        >
-                          <span className="relative block aspect-[4/5] w-9 shrink-0 overflow-hidden rounded-md">
-                            <PersonPhoto
-                              person={a}
-                              fill
-                              rounded="rounded-md"
-                              sizes="36px"
-                              className="ring-border ring-1"
-                            />
-                          </span>
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="group-hover:text-primary truncate text-sm font-medium leading-snug">
-                              {a.fullName}
-                            </span>
-                            {roleLine || a.country ? (
-                              <span className="text-muted-foreground truncate text-xs">
-                                {roleLine || a.country}
-                              </span>
-                            ) : null}
-                          </span>
-                          {a.country ? (
-                            <span
-                              className="bg-muted text-muted-foreground hidden shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] sm:inline-flex"
-                              title={a.country}
-                            >
-                              <span aria-hidden="true">{flagOf(a.country)}</span>
-                              {a.country}
-                            </span>
-                          ) : null}
-                          <ChevronRight className="text-muted-foreground/60 group-hover:text-primary size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ) : null}
+            <div className="relative z-10">
+              <PeopleSpotlightCarousel people={highlightedAlumni} kind="alumni" />
+            </div>
 
             <div className="relative z-10 mt-auto pt-1">
               <MoreLink href="/people/alumni">Where alumni went</MoreLink>
@@ -907,7 +691,7 @@ async function CommunitySection() {
               </div>
 
               <div className="relative z-10">
-                <MentorSpotlightCarousel mentors={highlightedMentors} />
+                <PeopleSpotlightCarousel people={highlightedMentors} kind="mentor" />
               </div>
 
               <div className="relative z-10 mt-auto pt-1">
@@ -968,42 +752,6 @@ function JoinBand() {
       </section>
     </Reveal>
   );
-}
-
-const COUNTRY_CODES: Record<string, string> = {
-  Japan: "JP",
-  Australia: "AU",
-  Italy: "IT",
-  USA: "US",
-  "United States": "US",
-  Canada: "CA",
-  China: "CN",
-  Germany: "DE",
-  "South Korea": "KR",
-  Korea: "KR",
-  Malaysia: "MY",
-  UK: "GB",
-  "United Kingdom": "GB",
-  Sweden: "SE",
-  Finland: "FI",
-  Taiwan: "TW",
-  Singapore: "SG",
-  Saudi: "SA",
-  "Saudi Arabia": "SA",
-  Turkey: "TR",
-  France: "FR",
-  Netherlands: "NL",
-  Bangladesh: "BD",
-  India: "IN",
-  "New Zealand": "NZ",
-  Belgium: "BE",
-  Spain: "ES",
-};
-
-/** Flag emoji for a country name we know; empty otherwise. */
-function flagOf(country: string): string {
-  const code = COUNTRY_CODES[country];
-  return code ? String.fromCodePoint(...[...code].map((ch) => 0x1f1a5 + ch.charCodeAt(0))) : "";
 }
 
 function MoreLink({ href, children }: { href: string; children: React.ReactNode }) {

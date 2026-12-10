@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, GraduationCap, UserRound } from "lucide-react";
 
 import type { PersonPublic } from "@eee/schemas";
 
@@ -10,6 +10,51 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const AUTO_SLIDE_MS = 3000;
+const MIN_STATIC_SLOTS = 3;
+const MAX_DOT_INDICATORS = 10;
+
+export type SpotlightKind = "student" | "alumni" | "mentor";
+
+const SPOTLIGHT_COPY: Record<
+  SpotlightKind,
+  {
+    regionLabel: string;
+    tablistLabel: string;
+    prevLabel: string;
+    nextLabel: string;
+    upcomingTitle: string;
+    upcomingSubtitle: string;
+    upcomingAria: string;
+  }
+> = {
+  student: {
+    regionLabel: "Highlighted students",
+    tablistLabel: "Student spotlight slides",
+    prevLabel: "Previous student",
+    nextLabel: "Next student",
+    upcomingTitle: "Upcoming Student",
+    upcomingSubtitle: "MRSL student researcher",
+    upcomingAria: "Upcoming student slot",
+  },
+  alumni: {
+    regionLabel: "Highlighted alumni",
+    tablistLabel: "Alumni spotlight slides",
+    prevLabel: "Previous alumnus",
+    nextLabel: "Next alumnus",
+    upcomingTitle: "Upcoming Alumni",
+    upcomingSubtitle: "MRSL graduate",
+    upcomingAria: "Upcoming alumni slot",
+  },
+  mentor: {
+    regionLabel: "Highlighted mentors",
+    tablistLabel: "Mentor spotlight slides",
+    prevLabel: "Previous mentor",
+    nextLabel: "Next mentor",
+    upcomingTitle: "Upcoming Mentor",
+    upcomingSubtitle: "Senior MRSL alumnus",
+    upcomingAria: "Upcoming mentor slot",
+  },
+};
 
 function useVisibleSlots(): number {
   const [visible, setVisible] = useState(3);
@@ -31,14 +76,22 @@ function useVisibleSlots(): number {
 }
 
 /**
- * Displays 3 mentor `PersonCard`s at a time on desktop (2 on small tablets, 1 on narrow mobile)
- * and slides one card after another through up to 5 highlighted mentors, using the same
- * centered arrow + dot controls as the Featured events carousel.
+ * Displays up to 3 person cards statically when 0–3 people are highlighted (padding empty slots
+ * with academic "Upcoming" placeholder cards when fewer than 3 exist), and activates the sliding
+ * carousel only when 4 or more people are highlighted (no upper limit).
  */
-export function MentorSpotlightCarousel({ mentors }: { mentors: PersonPublic[] }) {
+export function PeopleSpotlightCarousel({
+  people,
+  kind,
+}: {
+  people: PersonPublic[];
+  kind: SpotlightKind;
+}) {
+  const copy = SPOTLIGHT_COPY[kind];
   const visible = useVisibleSlots();
-  const count = mentors.length;
-  const shouldSlide = count > visible;
+  const count = people.length;
+  const shouldSlide = count > MIN_STATIC_SLOTS;
+  const placeholderCount = Math.max(0, MIN_STATIC_SLOTS - count);
 
   const [index, setIndex] = useState(0);
   const [animate, setAnimate] = useState(true);
@@ -93,31 +146,25 @@ export function MentorSpotlightCarousel({ mentors }: { mentors: PersonPublic[] }
 
   if (!shouldSlide) {
     return (
-      <div
-        className={cn(
-          "mx-auto grid w-full gap-3",
-          count === 1
-            ? "max-w-[238px] grid-cols-1"
-            : count === 2
-              ? "max-w-[238px] grid-cols-1 sm:max-w-[460px] sm:grid-cols-2"
-              : "max-w-[238px] grid-cols-1 sm:max-w-[460px] sm:grid-cols-2 md:max-w-full md:grid-cols-3",
-        )}
-      >
-        {mentors.map((mentor) => (
-          <PersonCard key={mentor.id} person={mentor} className="min-w-0" />
+      <div className="mx-auto grid w-full max-w-[238px] grid-cols-1 gap-3 sm:max-w-[460px] sm:grid-cols-2 md:max-w-full md:grid-cols-3">
+        {people.map((person) => (
+          <PersonCard key={person.id} person={person} className="h-full min-w-0" />
+        ))}
+        {Array.from({ length: placeholderCount }, (_, i) => (
+          <UpcomingSpotlightCard key={`upcoming-${kind}-${i}`} kind={kind} />
         ))}
       </div>
     );
   }
 
-  const extended = [...mentors, ...mentors.slice(0, visible)];
+  const extended = [...people, ...people.slice(0, visible)];
   const activeDot = ((index % count) + count) % count;
 
   return (
     <div
       role="region"
       aria-roledescription="carousel"
-      aria-label="Highlighted mentors"
+      aria-label={copy.regionLabel}
       className="mx-auto flex w-full max-w-[244px] flex-col gap-3 sm:max-w-[460px] md:max-w-full"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -132,13 +179,13 @@ export function MentorSpotlightCarousel({ mentors }: { mentors: PersonPublic[] }
           style={{ transform: `translateX(-${(index * 100) / visible}%)` }}
           onTransitionEnd={handleTransitionEnd}
         >
-          {extended.map((mentor, i) => (
+          {extended.map((person, i) => (
             <div
-              key={`${mentor.id}-${i}`}
+              key={`${person.id}-${i}`}
               className="min-w-0 shrink-0 grow-0 px-1.5"
               style={{ width: `${100 / visible}%`, flexBasis: `${100 / visible}%` }}
             >
-              <PersonCard person={mentor} className="h-full min-w-0" />
+              <PersonCard person={person} className="h-full min-w-0" />
             </div>
           ))}
         </div>
@@ -149,45 +196,80 @@ export function MentorSpotlightCarousel({ mentors }: { mentors: PersonPublic[] }
           type="button"
           size="icon-xs"
           variant="outline"
-          aria-label="Previous mentor"
+          aria-label={copy.prevLabel}
           onClick={stepPrev}
         >
           <ChevronLeft className="size-3.5" />
         </Button>
-        <div
-          className="flex items-center gap-1"
-          role="tablist"
-          aria-label="Mentor spotlight slides"
-        >
-          {mentors.map((m, i) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={activeDot === i}
-              aria-label={`Go to ${m.fullName}`}
-              onClick={() => {
-                setAnimate(true);
-                setIndex(i);
-              }}
-              className={cn(
-                "size-1.5 rounded-full transition-[width,background-color]",
-                activeDot === i
-                  ? "bg-primary w-4"
-                  : "bg-muted-foreground/35 hover:bg-muted-foreground/55",
-              )}
-            />
-          ))}
-        </div>
+        {count <= MAX_DOT_INDICATORS ? (
+          <div className="flex items-center gap-1" role="tablist" aria-label={copy.tablistLabel}>
+            {people.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                role="tab"
+                aria-selected={activeDot === i}
+                aria-label={`Go to ${p.fullName}`}
+                onClick={() => {
+                  setAnimate(true);
+                  setIndex(i);
+                }}
+                className={cn(
+                  "size-1.5 rounded-full transition-[width,background-color]",
+                  activeDot === i
+                    ? "bg-primary w-4"
+                    : "bg-muted-foreground/35 hover:bg-muted-foreground/55",
+                )}
+              />
+            ))}
+          </div>
+        ) : (
+          <span className="num text-muted-foreground min-w-[3.25rem] text-center text-xs font-medium">
+            {activeDot + 1} / {count}
+          </span>
+        )}
         <Button
           type="button"
           size="icon-xs"
           variant="outline"
-          aria-label="Next mentor"
+          aria-label={copy.nextLabel}
           onClick={stepNext}
         >
           <ChevronRight className="size-3.5" />
         </Button>
+      </div>
+    </div>
+  );
+}
+
+export function MentorSpotlightCarousel({ mentors }: { mentors: PersonPublic[] }) {
+  return <PeopleSpotlightCarousel people={mentors} kind="mentor" />;
+}
+
+function UpcomingSpotlightCard({ kind }: { kind: SpotlightKind }) {
+  const copy = SPOTLIGHT_COPY[kind];
+  const Icon = kind === "student" ? UserRound : GraduationCap;
+
+  return (
+    <div
+      aria-label={copy.upcomingAria}
+      className="bg-card/60 border-border/80 flex h-full min-w-0 flex-col gap-3 rounded-xl border border-dashed p-3 sm:p-4"
+    >
+      <div className="bg-surface-2/60 border-border/60 relative flex aspect-[4/5] w-full flex-col items-center justify-center gap-2.5 overflow-hidden rounded-lg border border-dashed px-4 text-center">
+        <span className="bg-background/80 border-border/70 flex size-12 items-center justify-center rounded-full border">
+          <Icon className="text-muted-foreground/75 size-6" aria-hidden="true" />
+        </span>
+        <span className="text-muted-foreground text-[10px] font-semibold uppercase tracking-wider">
+          To Be Announced
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-muted-foreground truncate text-[15px] font-semibold leading-tight">
+          {copy.upcomingTitle}
+        </span>
+        <span className="text-muted-foreground/80 truncate text-[13px]">
+          {copy.upcomingSubtitle}
+        </span>
       </div>
     </div>
   );

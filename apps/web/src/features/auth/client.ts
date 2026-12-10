@@ -84,6 +84,19 @@ export function confirmPasswordReset(password: string) {
   return postAuthJson<null>("/api/auth/password-reset/confirm", { password });
 }
 
+export async function changeOwnPasswordRequest(payload: {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}): Promise<ActionResult<null>> {
+  const res = await fetch("/api/portal/change-password", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return (await res.json()) as ActionResult<null>;
+}
+
 /** Map Firebase Auth error codes to calm, user-facing copy. */
 export function friendlyAuthError(code: string | undefined): string {
   switch (code) {

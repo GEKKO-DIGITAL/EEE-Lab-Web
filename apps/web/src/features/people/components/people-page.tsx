@@ -6,7 +6,6 @@ import { isMember } from "@eee/rbac";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { getViewer } from "@/lib/auth/session";
 import { listBatches, listPeople } from "@/features/people/people.repo";
-import { listResearchAreas } from "@/features/research/research.repo";
 import { cn } from "@/lib/utils";
 
 import { PEOPLE_COPY, PEOPLE_SEGMENTS, type PeopleSegment } from "../params";
@@ -34,8 +33,8 @@ export async function PeoplePage({
   const isDirectoryView = view === "search" || view === "table" || view === "grid";
   const grouped = (segment === "students" || segment === "alumni" || isMentors) && !isDirectoryView;
   const viewer = grouped || type === "teacher" ? null : await getViewer();
-  const [initialPage, batches, areas] = grouped
-    ? [{ items: [], nextCursor: null, hasMore: false } as never, [], []]
+  const [initialPage, batches] = grouped
+    ? [{ items: [], nextCursor: null, hasMore: false } as never, []]
     : await Promise.all([
         listPeople({
           type,
@@ -43,8 +42,7 @@ export async function PeoplePage({
           limit: DEFAULT_PAGE_SIZE,
           includeMembersOnly: isMember(viewer?.role),
         }),
-        type === "teacher" || isMentors ? Promise.resolve([]) : listBatches(type),
-        listResearchAreas(),
+        type === "teacher" ? Promise.resolve([]) : listBatches(type),
       ]);
   const copy = PEOPLE_COPY[segment];
 
@@ -75,9 +73,9 @@ export async function PeoplePage({
         segment === "students" ? (
           <LabStudents batch={batch} gender={gender} />
         ) : segment === "mentors" ? (
-          <LabMentors />
+          <LabMentors batch={batch} gender={gender} />
         ) : (
-          <LabAlumni />
+          <LabAlumni batch={batch} gender={gender} />
         )
       ) : (
         <PeopleDirectory
@@ -85,7 +83,6 @@ export async function PeoplePage({
           mentorOnly={isMentors}
           initialPage={initialPage}
           batches={batches}
-          areas={type === "alumni" ? [] : areas}
         />
       )}
     </Container>
