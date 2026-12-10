@@ -17,13 +17,19 @@ import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
 import { withCoverUpdate } from "@/lib/media/commit";
 
-import { getResearchArea, saveResearchArea, updateResearchArea } from "./research.repo";
+import {
+  getResearchArea,
+  listResearchAreas,
+  saveResearchArea,
+  updateResearchArea,
+} from "./research.repo";
 
 const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
 
 function invalidate(slug?: string) {
   revalidateTag(CACHE_TAGS.research);
   revalidateTag(CACHE_TAGS.stats);
+  revalidatePath("/");
   revalidatePath("/portal/admin/research-areas");
   revalidatePath("/research");
   if (slug) revalidatePath(`/research/${slug}`);
@@ -42,6 +48,16 @@ export async function saveResearchAreaAction(raw: unknown) {
       throw new AppError("validation", undefined, {
         fieldErrors: { headPersonId: "That person no longer exists." },
       });
+    const nextOrder =
+      existing !== null
+        ? existing.order
+        : Math.min(
+            999,
+            (await listResearchAreas({ includeInactive: true })).reduce(
+              (max, a) => Math.max(max, a.order),
+              0,
+            ) + 1,
+          );
     const now = new Date().toISOString();
     const { change: coverChange, result: area } = await withCoverUpdate(
       {
@@ -69,7 +85,7 @@ export async function saveResearchAreaAction(raw: unknown) {
           memberCount: existing?.memberCount ?? 0,
           paperCount: existing?.paperCount ?? 0,
           projectCount: existing?.projectCount ?? 0,
-          order: data.order,
+          order: nextOrder,
           active: data.active,
         };
         await saveResearchArea(next);
@@ -122,5 +138,25 @@ export async function toggleResearchAreaAction(raw: unknown) {
       ...(await requestMeta()),
     });
     invalidate(area.slug);
+  });
+}
+
+export async function reorderResearchAreasAction(raw: unknown) {
+  return safeAction("research.reorder", async () => {
+    const actor = await requirePermission("research:manage");
+    const { orderedIds } = z
+      .object({ orderedIds: z.array(z.string().min(1)).min(1).max(50) })
+      .parse(raw);
+    const unique = [...new Set(orderedIds)];
+    await Promise.all(unique.map((id, idx) => updateResearchArea(id, { order: idx + 1 })));
+    await writeAudit({
+      actor,
+      action: "research.reorder",
+      targetType: "researchArea",
+      targetId: unique[0]!,
+      targetLabel: `${unique.length} research areas`,
+      ...(await requestMeta()),
+    });
+    invalidate();
   });
 }
