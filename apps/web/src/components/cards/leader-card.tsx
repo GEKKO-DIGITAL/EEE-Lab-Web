@@ -4,6 +4,7 @@ import { Quote } from "lucide-react";
 import { advisorySeatOf, type PersonPublic } from "@eee/schemas";
 
 import { LeaderMessagePreview } from "@/components/cards/leader-message-preview";
+import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { cn } from "@/lib/utils";
 
@@ -30,33 +31,53 @@ export function LeaderCard({
   className?: string;
 }) {
   const vertical = size === "xl";
+  const featured = vertical || seat === "Chairman";
   return (
     <article
       className={cn(
-        "reveal glow-card bg-card hover:border-foreground/20 has-[a:focus-visible]:ring-ring ease-out-quart group relative flex h-full gap-4 rounded-xl border transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md has-[a:focus-visible]:ring-2",
+        "reveal glow-card bg-card hover:border-foreground/20 has-[a:focus-visible]:ring-ring ease-out-quart group relative isolate flex h-full gap-4 overflow-hidden rounded-xl border transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md has-[a:focus-visible]:ring-2",
         vertical
           ? "border-primary/25 flex-col items-center p-6 text-center shadow-sm sm:flex-row sm:items-start sm:text-left"
           : "items-start p-3.5 sm:p-4",
         className,
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px]",
+          featured
+            ? "from-primary/80 via-trace/70 bg-gradient-to-r to-transparent"
+            : "from-primary/40 via-trace/35 bg-gradient-to-r to-transparent",
+        )}
+      />
+      <span
+        aria-hidden="true"
+        className="bg-primary/[0.04] pointer-events-none absolute -right-10 -top-10 z-0 size-40 rounded-full blur-2xl dark:bg-sky-400/[0.06]"
+      />
+      <MaterialsWatermark
+        className={cn(
+          "text-primary/[0.065] pointer-events-none -bottom-5 -right-6 z-0 w-auto transition-transform duration-500 group-hover:scale-[1.03] dark:text-sky-200/[0.055]",
+          { xl: "h-44", lg: "h-36", md: "h-28" }[size],
+        )}
+      />
       <div
         className={cn(
-          "relative aspect-[4/5] shrink-0",
-          { xl: "w-32 sm:w-36", lg: "w-24 sm:w-28", md: "w-[72px]" }[size],
+          "relative z-10 aspect-[4/5] shrink-0",
+          { xl: "w-32 sm:w-36", lg: "w-24 sm:w-28", md: "w-20 sm:w-[88px]" }[size],
         )}
       >
         <PersonPhoto
           person={person}
           fill
           rounded="rounded-lg"
-          sizes={size === "md" ? "72px" : "144px"}
+          sizes={size === "md" ? "88px" : "144px"}
           className="ring-border ring-1"
         />
       </div>
       <div
         className={cn(
-          "flex min-w-0 flex-1 flex-col gap-1.5",
+          "z-10 flex min-w-0 flex-1 flex-col gap-1.5",
           vertical ? "items-center sm:items-start" : "items-start",
         )}
       >
@@ -69,7 +90,9 @@ export function LeaderCard({
           <span
             className={cn(
               "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-              vertical ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground",
+              vertical || seat === "Chairman"
+                ? "bg-primary text-primary-foreground"
+                : "bg-accent text-accent-foreground",
             )}
           >
             {person.designation}
@@ -79,7 +102,7 @@ export function LeaderCard({
           href={`/people/${person.slug}`}
           className={cn(
             "font-display group-hover:text-primary font-semibold leading-snug transition-colors after:absolute after:inset-0 focus-visible:outline-none",
-            { xl: "text-2xl", lg: "text-lg", md: "text-[15px]" }[size],
+            { xl: "text-2xl", lg: "text-lg", md: "text-base" }[size],
           )}
         >
           {person.fullName}

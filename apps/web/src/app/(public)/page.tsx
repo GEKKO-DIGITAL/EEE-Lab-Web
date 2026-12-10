@@ -470,21 +470,44 @@ async function CollaborationSection() {
 }
 
 async function LeadershipSection() {
-  const [directors, board] = await Promise.all([
-    listLeadership("joint-director"),
+  const [board, directors] = await Promise.all([
     listLeadership("advisory"),
+    listLeadership("joint-director"),
   ]);
-  if (directors.length === 0 && board.length === 0) return null;
+  if (board.length === 0 && directors.length === 0) return null;
   return (
     <section className="flex flex-col gap-8">
       <Reveal>
         <SectionHeader
           eyebrow="Leadership"
-          title="Directed by two Joint Directors, guided by university leadership"
-          description="Executive leadership guides day-to-day research and thesis supervision, backed by an Advisory Board across the university."
+          title="Guided by university leadership, directed by two Joint Directors"
+          description="An Advisory Board of university leadership guides MRSL's strategic direction, while two Joint Directors lead day-to-day research and thesis supervision."
           action={<MoreLink href="/leadership">Full leadership &amp; structure</MoreLink>}
         />
       </Reveal>
+      {board.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+            Advisory Board
+          </h3>
+          <ul className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {board.map((member, i) => {
+              const seat = advisorySeatOf(member.designation, i);
+              return (
+                <li key={member.id} className="min-w-0">
+                  <LeaderCard
+                    person={member}
+                    size="md"
+                    seat={seat}
+                    clampMessage
+                    className={seat === "Chairman" ? "border-primary/35 shadow-sm" : undefined}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
       {directors.length > 0 ? (
         <div className="flex flex-col gap-3">
           <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
@@ -492,51 +515,12 @@ async function LeadershipSection() {
           </h3>
           <ul className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((d) => (
-              <li key={d.id}>
+              <li key={d.id} className="min-w-0">
                 <LeaderCard person={d} size="lg" clampMessage />
               </li>
             ))}
           </ul>
         </div>
-      ) : null}
-      {board.length > 0 ? (
-        <Reveal className="bg-card flex flex-col gap-4 rounded-xl border p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-              Advisory Board
-            </h3>
-            <MoreLink href="/leadership">Messages &amp; full board</MoreLink>
-          </div>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {board.map((member, i) => (
-              <li key={member.id} className="min-w-0">
-                <Link
-                  href={`/people/${member.slug}`}
-                  className="hover:bg-accent/50 group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg p-2 transition-colors"
-                >
-                  <span className="relative block aspect-[4/5] w-10 shrink-0">
-                    <PersonPhoto
-                      person={member}
-                      fill
-                      rounded="rounded-md"
-                      sizes="40px"
-                      className="ring-border ring-1"
-                    />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="group-hover:text-primary truncate text-sm font-semibold leading-snug">
-                      {member.fullName}
-                    </span>
-                    <span className="text-muted-foreground truncate text-xs">
-                      {advisorySeatOf(member.designation, i)}
-                      {member.designation ? ` · ${member.designation}` : ""}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Reveal>
       ) : null}
     </section>
   );
