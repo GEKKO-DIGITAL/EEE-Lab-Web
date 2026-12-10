@@ -3,9 +3,9 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { parseAsBoolean, parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
-import { Link2, Plus, Star } from "lucide-react";
+import { Award, Link2, Plus, Star } from "lucide-react";
 
-import { LAB_ROLE_LABEL, personType, type PersonType } from "@eee/schemas";
+import { LAB_ROLE_LABEL, type PersonType } from "@eee/schemas";
 
 import { AdminTable } from "@/components/admin/admin-table";
 import type { ColumnDef } from "@/components/admin/data-table";
@@ -29,9 +29,20 @@ const VIS_TONE: Record<string, string> = {
   hidden: "archived",
 };
 
+const ADMIN_TYPE_FILTERS = ["student", "alumni", "mentor", "teacher", "staff"] as const;
+type AdminTypeFilter = (typeof ADMIN_TYPE_FILTERS)[number];
+
+const ADMIN_TYPE_FILTER_LABEL: Record<AdminTypeFilter, string> = {
+  student: PERSON_TYPE_LABEL_PLURAL.student,
+  alumni: PERSON_TYPE_LABEL_PLURAL.alumni,
+  mentor: "Mentors",
+  teacher: PERSON_TYPE_LABEL_PLURAL.teacher,
+  staff: PERSON_TYPE_LABEL_PLURAL.staff,
+};
+
 export function PeopleAdminTable() {
   const [filters, setFilters] = useQueryStates({
-    type: parseAsStringEnum([...personType.options]),
+    type: parseAsStringEnum([...ADMIN_TYPE_FILTERS]),
     q: parseAsString.withDefault(""),
     supervisorPending: parseAsBoolean.withDefault(false),
   });
@@ -51,7 +62,9 @@ export function PeopleAdminTable() {
         header: "Name",
         accessorFn: (r) => r.fullName,
         cell: ({ row }) => {
-          const typeLabel = PERSON_TYPE_LABEL[row.original.type as PersonType];
+          const typeLabel = row.original.mentor
+            ? "Mentor"
+            : PERSON_TYPE_LABEL[row.original.type as PersonType];
           const sub =
             row.original.type === "teacher" || row.original.type === "staff"
               ? (row.original.designation ?? "—")
@@ -68,6 +81,12 @@ export function PeopleAdminTable() {
                   />
                 ) : null}
                 <p className="truncate font-medium">{row.original.fullName}</p>
+                {row.original.mentor ? (
+                  <span className="bg-primary/10 text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+                    <Award className="size-3" aria-hidden="true" />
+                    Mentor
+                  </span>
+                ) : null}
                 {row.original.pendingSupervisorRequest ? (
                   <StatusPill status="pending" label="Pending" className="max-sm:text-[9px]" />
                 ) : null}
@@ -86,7 +105,7 @@ export function PeopleAdminTable() {
         accessorFn: (r) => r.type,
         cell: ({ row }) => (
           <span className="whitespace-nowrap text-sm">
-            {PERSON_TYPE_LABEL[row.original.type as PersonType]}
+            {row.original.mentor ? "Mentor" : PERSON_TYPE_LABEL[row.original.type as PersonType]}
           </span>
         ),
         meta: { className: "hidden sm:table-cell" },
@@ -162,6 +181,7 @@ export function PeopleAdminTable() {
             type: row.original.type,
             fullName: row.original.fullName,
             featured: Boolean(row.original.featured),
+            mentor: Boolean(row.original.mentor),
             supervisorPersonId: row.original.supervisorPersonId,
             pendingSupervisorRequest: row.original.pendingSupervisorRequest,
             preferredSupervisorId: row.original.preferredSupervisorId,
@@ -204,10 +224,10 @@ export function PeopleAdminTable() {
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <FilterChips
               value={filters.type ?? ""}
-              onChange={(v) => void setFilters({ type: v ? (v as PersonType) : null })}
-              options={personType.options.map((t) => ({
+              onChange={(v) => void setFilters({ type: v ? (v as AdminTypeFilter) : null })}
+              options={ADMIN_TYPE_FILTERS.map((t) => ({
                 value: t,
-                label: PERSON_TYPE_LABEL_PLURAL[t],
+                label: ADMIN_TYPE_FILTER_LABEL[t],
               }))}
               allLabel="Everyone"
             />

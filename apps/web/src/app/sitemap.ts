@@ -5,7 +5,7 @@ import { listEvents } from "@/features/events/events.repo";
 import { listAlbums } from "@/features/gallery/gallery.repo";
 import { listNews } from "@/features/news/news.repo";
 import { listPapers } from "@/features/papers/papers.repo";
-import { listLeadership, listPeople } from "@/features/people/people.repo";
+import { listLeadership, listMentors, listPeople } from "@/features/people/people.repo";
 import { listResearchAreas } from "@/features/research/research.repo";
 
 export const revalidate = 3600;
@@ -22,6 +22,7 @@ const STATIC: Array<{
   { path: "/people/teachers", changeFrequency: "weekly", priority: 0.8 },
   { path: "/people/students", changeFrequency: "weekly", priority: 0.8 },
   { path: "/people/alumni", changeFrequency: "weekly", priority: 0.8 },
+  { path: "/people/mentors", changeFrequency: "weekly", priority: 0.8 },
   { path: "/achievements", changeFrequency: "weekly", priority: 0.8 },
   { path: "/events", changeFrequency: "daily", priority: 0.8 },
   { path: "/news", changeFrequency: "daily", priority: 0.8 },
@@ -40,6 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     teachers,
     students,
     alumni,
+    mentors,
     papers,
     news,
     upcomingEvents,
@@ -51,6 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     listPeople({ type: "teacher", limit: 200 }).catch(() => emptyPage),
     listPeople({ type: "student", limit: 500 }).catch(() => emptyPage),
     listPeople({ type: "alumni", limit: 500 }).catch(() => emptyPage),
+    listMentors(500).catch(() => []),
     listPapers({ limit: 500, mrslOnly: true }).catch(() => emptyPage),
     listNews({ limit: 200, role: null }).catch(() => emptyPage),
     listEvents({ scope: "upcoming", limit: 100 }).catch(() => emptyPage),
@@ -94,7 +97,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "monthly",
   );
   push(
-    [...students.items, ...alumni.items].map((p) => ({ path: `/people/${p.slug}` })),
+    [...students.items, ...alumni.items, ...mentors].map((p) => ({ path: `/people/${p.slug}` })),
     0.6,
     "monthly",
   );

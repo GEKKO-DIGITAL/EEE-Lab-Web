@@ -78,6 +78,7 @@ type PersonCacheSnapshot = {
   currentPosition: string | null;
   graduationYear: number | null;
   featured?: boolean;
+  mentor?: boolean;
 };
 
 function invalidatePerson(person: PersonCacheSnapshot, existing?: PersonCacheSnapshot | null) {
@@ -121,9 +122,19 @@ function invalidatePerson(person: PersonCacheSnapshot, existing?: PersonCacheSna
     existing.country !== person.country ||
     existing.currentPosition !== person.currentPosition ||
     existing.graduationYear !== person.graduationYear ||
-    Boolean(existing.featured) !== Boolean(person.featured);
+    Boolean(existing.featured) !== Boolean(person.featured) ||
+    Boolean(existing.mentor) !== Boolean(person.mentor);
   if (affectsHome) {
     revalidatePath("/");
+  }
+  if (
+    person.type === "alumni" ||
+    existing?.type === "alumni" ||
+    Boolean(person.mentor) ||
+    Boolean(existing?.mentor)
+  ) {
+    revalidatePath("/people/alumni");
+    revalidatePath("/people/mentors");
   }
   revalidatePath("/portal/profile");
   revalidatePath("/portal/admin/people");
@@ -134,19 +145,27 @@ function spotlightOrderKey(p: Pick<Person, "featuredAt" | "updatedAt" | "created
   return p.featuredAt ?? p.updatedAt ?? p.createdAt ?? "";
 }
 
+function spotlightBucketFor(
+  p: Pick<Person, "type" | "mentor">,
+): "student" | "alumni" | "mentor" | null {
+  if (p.type === "student") return "student";
+  if (p.type === "alumni") return p.mentor ? "mentor" : "alumni";
+  return null;
+}
+
 /**
- * Keep at most `spotlightLimitFor(type)` highlighted people (including `keepId`).
+ * Keep at most `spotlightLimitFor(bucket)` highlighted people (including `keepId`).
  * When over capacity, automatically un-highlights the oldest highlighted profile(s).
  */
 async function enforceSpotlightCap(opts: {
-  type: "student" | "alumni";
+  bucket: "student" | "alumni" | "mentor";
   keepId: string;
   now: string;
   actor: Awaited<ReturnType<typeof requirePermission>>;
   meta: Awaited<ReturnType<typeof requestMeta>>;
 }): Promise<string[]> {
-  const cap = spotlightLimitFor(opts.type);
-  const others = (await listFeaturedPeopleByType(opts.type)).filter((p) => p.id !== opts.keepId);
+  const cap = spotlightLimitFor(opts.bucket);
+  const others = (await listFeaturedPeopleByType(opts.bucket)).filter((p) => p.id !== opts.keepId);
   if (others.length < cap) return [];
 
   // Keep the newest (cap - 1) others; evict the oldest highlighted ones.
@@ -269,10 +288,11 @@ export async function savePersonAction(raw: unknown) {
     }
 
     const meta = await requestMeta();
+    const bucket = spotlightBucketFor(person);
     const unhighlighted =
-      person.featured && (person.type === "student" || person.type === "alumni")
+      person.featured && bucket
         ? await enforceSpotlightCap({
-            type: person.type,
+            bucket,
             keepId: person.id,
             now,
             actor,
@@ -318,8 +338,11 @@ export async function setPersonFeaturedAction(raw: unknown) {
     const existing = await getPersonById(id);
     if (!existing) throw new AppError("not-found", "Profile");
     await assertCanManagePerson(actor, existing);
-    if (existing.type !== "student" && existing.type !== "alumni") {
-      throw blocked("Only students and alumni can be highlighted in the homepage spotlight.");
+    const bucket = spotlightBucketFor(existing);
+    if (!bucket) {
+      throw blocked(
+        "Only students, alumni, and mentors can be highlighted in the homepage spotlight.",
+      );
     }
     const nextFeatured = Boolean(featured);
     if (Boolean(existing.featured) === nextFeatured) {
@@ -332,7 +355,7 @@ export async function setPersonFeaturedAction(raw: unknown) {
     const meta = await requestMeta();
     const unhighlighted = nextFeatured
       ? await enforceSpotlightCap({
-          type: existing.type,
+          bucket,
           keepId: existing.id,
           now,
           actor,
@@ -350,6 +373,49 @@ export async function setPersonFeaturedAction(raw: unknown) {
     });
     invalidatePerson(updated, existing);
     return { id: existing.id, featured: nextFeatured, unhighlighted };
+  });
+}
+
+const mentorInput = z.object({
+  id: z.string().min(1),
+  mentor: z.boolean(),
+});
+
+export async function setPersonMentorAction(raw: unknown) {
+  return safeAction("people.setMentor", async () => {
+    const actor = await requirePermission("people:edit");
+    const { id, mentor } = mentorInput.parse(raw);
+    const existing = await getPersonById(id);
+    if (!existing) throw new AppError("not-found", "Profile");
+    await assertCanManagePerson(actor, existing);
+    if (existing.type !== "alumni") {
+      throw blocked("Only alumni profiles can be assigned to the Mentor category.");
+    }
+    const nextMentor = Boolean(mentor);
+    if (Boolean(existing.mentor) === nextMentor) {
+      return { id: existing.id, mentor: nextMentor };
+    }
+    const now = new Date().toISOString();
+    const patch: Partial<Person> = nextMentor
+      ? { mentor: true, featured: false, featuredAt: null, updatedAt: now }
+      : { mentor: false, updatedAt: now };
+    await updatePerson(existing.id, patch);
+    const updated: Person = { ...existing, ...patch };
+    await upsertSearchDoc(personToSearchDoc(updated, now));
+    await writeAudit({
+      actor,
+      action: "person.update",
+      targetType: "person",
+      targetId: existing.id,
+      targetLabel: existing.fullName,
+      diff: {
+        mentor: { from: Boolean(existing.mentor), to: nextMentor },
+        ...(nextMentor && existing.featured ? { featured: { from: true, to: false } } : {}),
+      },
+      ...(await requestMeta()),
+    });
+    invalidatePerson(updated, existing);
+    return { id: existing.id, mentor: nextMentor };
   });
 }
 
@@ -428,6 +494,7 @@ function diffOf<T extends Record<string, unknown>>(a: T, b: T) {
     "designation",
     "visibility",
     "featured",
+    "mentor",
     "rank",
     "graduationYear",
     "leadershipGroup",
