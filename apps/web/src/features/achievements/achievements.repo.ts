@@ -52,7 +52,10 @@ const listPublishedAchievementsCached = cachedRead(
       cursor: cursor || null,
       includeDrafts: false,
     }),
-  { tags: [CACHE_TAGS.achievements], revalidate: CACHE_TTL.catalog },
+  {
+    tags: [CACHE_TAGS.achievements, CACHE_TAGS.achievementsList],
+    revalidate: CACHE_TTL.catalog,
+  },
 );
 
 export async function listAchievements(params: {
@@ -102,7 +105,10 @@ const listFeaturedAchievementsCached = cachedRead(
     });
     return rows.map(toAchievementPublic);
   },
-  { tags: [CACHE_TAGS.achievements], revalidate: CACHE_TTL.catalog },
+  {
+    tags: [CACHE_TAGS.achievements, CACHE_TAGS.achievementsFeatured],
+    revalidate: CACHE_TTL.catalog,
+  },
 );
 
 export async function listFeaturedAchievements(limit = 3): Promise<AchievementPublic[]> {

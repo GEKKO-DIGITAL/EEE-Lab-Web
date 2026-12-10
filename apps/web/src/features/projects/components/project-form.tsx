@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { saveProjectAction } from "@/features/projects/actions";
 import { applyFieldErrors } from "@/lib/forms";
+import { keys } from "@/lib/query/keys";
 
 const optionalUrl = z
   .string()
@@ -75,6 +77,7 @@ export function ProjectForm({
   areas: ResearchAreaPublic[];
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const [pending, start] = useTransition();
   const [cover, setCover] = useState<CoverMediaValue>({
     mediaId: undefined,
@@ -135,6 +138,10 @@ export function ProjectForm({
             ? undefined
             : "Add an abstract and a supervisor, then submit for review.",
         });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["admin", "table", "projects"] }),
+          qc.invalidateQueries({ queryKey: keys.projects.all }),
+        ]);
         router.push(`/portal/projects/${res.data.id}`);
         router.refresh();
       } else {
@@ -283,28 +290,36 @@ export function ProjectForm({
         <Section title="Classification">
           <div className="flex flex-col gap-2">
             <FormLabel>Research areas</FormLabel>
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {areas.map((a) => {
-                const checked = areaIds.includes(a.id);
-                return (
-                  <li key={a.id}>
-                    <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
-                      <Checkbox
-                        checked={checked}
-                        disabled={pending || (!checked && areaIds.length >= 4)}
-                        onCheckedChange={(v) =>
-                          setAreaIds((prev) =>
-                            v ? [...prev, a.id] : prev.filter((x) => x !== a.id),
-                          )
-                        }
-                      />
-                      {a.name}
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="text-muted-foreground text-xs">Up to four.</p>
+            {areas.length > 0 ? (
+              <>
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {areas.map((a) => {
+                    const checked = areaIds.includes(a.id);
+                    return (
+                      <li key={a.id}>
+                        <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                          <Checkbox
+                            checked={checked}
+                            disabled={pending || (!checked && areaIds.length >= 4)}
+                            onCheckedChange={(v) =>
+                              setAreaIds((prev) =>
+                                v ? [...prev, a.id] : prev.filter((x) => x !== a.id),
+                              )
+                            }
+                          />
+                          {a.name}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="text-muted-foreground text-xs">Up to four.</p>
+              </>
+            ) : (
+              <p className="text-muted-foreground rounded-md border border-dashed px-3 py-2.5 text-xs">
+                No active research areas configured yet.
+              </p>
+            )}
           </div>
           <FormField
             control={form.control}

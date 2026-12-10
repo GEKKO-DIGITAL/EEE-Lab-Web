@@ -3,7 +3,7 @@ import { PAPER_TYPE_LABEL } from "@eee/schemas";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronRight, Globe2, Landmark } from "lucide-react";
 
-import { EVENT_TYPE_LABEL } from "@eee/schemas";
+import { advisorySeatOf, EVENT_TYPE_LABEL } from "@eee/schemas";
 import { isPublicRouteDisabled } from "@eee/rbac";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
@@ -493,7 +493,7 @@ async function LeadershipSection() {
           <ul className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((d) => (
               <li key={d.id}>
-                <LeaderCard person={d} size="lg" />
+                <LeaderCard person={d} size="lg" clampMessage />
               </li>
             ))}
           </ul>
@@ -528,7 +528,7 @@ async function LeadershipSection() {
                       {member.fullName}
                     </span>
                     <span className="text-muted-foreground truncate text-xs">
-                      {i === 0 ? "Chairman" : "Member"}
+                      {advisorySeatOf(member.designation, i)}
                       {member.designation ? ` · ${member.designation}` : ""}
                     </span>
                   </span>

@@ -57,7 +57,15 @@ export function PagedList<T extends { id: string }>({
 }: Props<T>) {
   const [pageSize, setPageSize] = usePageSize();
   const [view, setView] = useViewMode();
-  const pager = usePager<T>({ queryKey, path, params, pageSize, initialPage, pristine });
+  const pager = usePager<T>({
+    queryKey,
+    path,
+    params,
+    pageSize,
+    initialPage,
+    pristine,
+    prefetchNext: true,
+  });
   const mode = columns ? view : "grid";
   const Wrapper = as;
 

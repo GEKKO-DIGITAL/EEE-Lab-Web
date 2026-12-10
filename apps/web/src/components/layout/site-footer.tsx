@@ -54,7 +54,7 @@ export async function SiteFooter() {
               </>
             ) : null}
           </address>
-          <SocialLinks email={email} social={s?.social} tone="inverse" />
+          <SocialLinks social={s?.social} tone="inverse" />
         </div>
         {FOOTER_NAV.map((group) => (
           <nav key={group.heading} aria-label={group.heading} className="flex flex-col gap-2.5">

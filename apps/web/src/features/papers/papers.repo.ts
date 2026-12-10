@@ -10,7 +10,7 @@ import {
   type PublishStatus,
 } from "@eee/schemas";
 
-import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
+import { CACHE_TAGS, CACHE_TTL, cachedRead, entityTag } from "@/lib/cache";
 import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
 
 export type PapersListParams = {
@@ -51,7 +51,7 @@ async function runListPapers(params: PapersListParams): Promise<Page<PaperPublic
   if (params.year) where.push(["year", "==", params.year]);
   if (params.type) where.push(["type", "==", params.type]);
   if (params.createdBy) where.push(["createdBy", "==", params.createdBy]);
-  const order = status === "all" ? ORDER_ALL : ORDER;
+  const order = status === "all" && !params.createdBy ? ORDER_ALL : ORDER;
 
   // Only one array-contains per query: search > author > research area.
   if (params.q && params.q.trim()) {
@@ -103,7 +103,7 @@ const listPublishedPapersCached = cachedRead(
       limit,
       cursor: cursor || null,
     }),
-  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+  { tags: [CACHE_TAGS.papers, CACHE_TAGS.papersList], revalidate: CACHE_TTL.catalog },
 );
 
 export async function listPapers(params: PapersListParams): Promise<Page<PaperPublic>> {
@@ -129,7 +129,7 @@ export async function getPaper(id: string): Promise<Paper | null> {
 const getPaperCachedById = cachedRead(
   ["papers-by-id"],
   async (id: string): Promise<Paper | null> => (await col()).get(id),
-  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+  { tags: (id) => [CACHE_TAGS.papers, entityTag.paper(id)], revalidate: CACHE_TTL.catalog },
 );
 
 /** Cached single-paper lookup for public detail pages (admin editors use uncached `getPaper`). */
@@ -151,7 +151,7 @@ const listFeaturedPapersCached = cachedRead(
     });
     return rows.map(toPaperPublic);
   },
-  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+  { tags: [CACHE_TAGS.papers, CACHE_TAGS.papersFeatured], revalidate: CACHE_TTL.catalog },
 );
 
 export async function listFeaturedPapers(limit = 4): Promise<PaperPublic[]> {
@@ -165,7 +165,7 @@ const listRecentPapersCached = cachedRead(
     const rows = await c.query({ where: [["status", "==", "published"]], orderBy: ORDER, limit });
     return rows.map(toPaperPublic);
   },
-  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+  { tags: [CACHE_TAGS.papers, CACHE_TAGS.papersRecent], revalidate: CACHE_TTL.catalog },
 );
 
 export async function listRecentPapers(limit = 6): Promise<PaperPublic[]> {
@@ -186,7 +186,10 @@ const listPapersByAuthorCached = cachedRead(
     });
     return rows.map(toPaperPublic);
   },
-  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+  {
+    tags: (personId) => [CACHE_TAGS.papers, entityTag.papersByAuthor(personId)],
+    revalidate: CACHE_TTL.catalog,
+  },
 );
 
 export async function listPapersByAuthor(personId: string, limit = 50): Promise<PaperPublic[]> {
@@ -210,7 +213,7 @@ const listPaperYearsCached = cachedRead(
     });
     return [...new Set(rows.map((r) => r.year))];
   },
-  { tags: [CACHE_TAGS.papers], revalidate: CACHE_TTL.catalog },
+  { tags: [CACHE_TAGS.papers, CACHE_TAGS.papersYears], revalidate: CACHE_TTL.facets },
 );
 
 /** Distinct years present among published papers (bounded scan, cached across requests). */

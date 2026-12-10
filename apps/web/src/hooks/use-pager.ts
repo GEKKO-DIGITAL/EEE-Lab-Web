@@ -27,8 +27,21 @@ export function usePager<T>(opts: {
   initialPage?: Page<T>;
   pristine?: boolean;
   enabled?: boolean;
+  /** Prefetch the next cursor page in the background (off for admin tables to cut DB reads in half). */
+  prefetchNext?: boolean;
+  /** Optional staleTime override for this pager query. */
+  staleTime?: number;
 }) {
-  const { queryKey, path, params, pageSize, initialPage, pristine = true } = opts;
+  const {
+    queryKey,
+    path,
+    params,
+    pageSize,
+    initialPage,
+    pristine = true,
+    prefetchNext = false,
+    staleTime,
+  } = opts;
   const qc = useQueryClient();
   const resetKey = JSON.stringify([queryKey, pageSize]);
   const [raw, setRaw] = useState(() => freshPager(resetKey));
@@ -50,17 +63,18 @@ export function usePager<T>(opts: {
     queryFn: () => load(cursor),
     placeholderData: keepPreviousData,
     enabled: opts.enabled ?? true,
+    ...(staleTime !== undefined ? { staleTime } : {}),
     ...(seeded ? { initialData: initialPage, initialDataUpdatedAt: Date.now() } : {}),
   });
 
   const nextCursor = query.data?.nextCursor ?? null;
   const settled = !query.isPlaceholderData && !query.isFetching;
 
-  // Warm the next page while the reader looks at this one.
+  // Optionally warm the next page while the reader looks at this one (public cached lists only).
   useEffect(() => {
-    if (!nextCursor || !settled) return;
+    if (!prefetchNext || !nextCursor || !settled) return;
     void qc.prefetchQuery({ queryKey: keyFor(nextCursor), queryFn: () => load(nextCursor) });
-  }, [nextCursor, settled, qc, keyFor, load]);
+  }, [prefetchNext, nextCursor, settled, qc, keyFor, load]);
 
   const next = useCallback(() => {
     if (nextCursor) setRaw(advancePager(state, nextCursor));

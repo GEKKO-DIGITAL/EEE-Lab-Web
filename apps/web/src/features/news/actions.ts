@@ -10,7 +10,7 @@ import { audienceToRoleRooms, newsInput, publishStatus, type News } from "@eee/s
 import { writeAudit } from "@/features/audit/audit.repo";
 import { emitBroadcastNotification } from "@/features/notifications/emit";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, entityTag } from "@/lib/cache";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildNewsDoc } from "@/lib/domain/content";
 import { AppError } from "@/lib/errors/app-error";
@@ -25,13 +25,17 @@ const saveInput = z.object({
   data: newsInput,
 });
 
-function invalidateNews(slug: string) {
-  revalidateTag(CACHE_TAGS.news);
-  revalidatePath("/");
-  revalidatePath("/news");
-  revalidatePath(`/news/${slug}`);
+function invalidateNews(opts: { slug: string; affectsPublic: boolean; affectsPinned: boolean }) {
   revalidatePath("/portal/news");
   revalidatePath("/portal/admin/news");
+  if (!opts.affectsPublic) return;
+
+  revalidateTag(entityTag.news(opts.slug));
+  revalidateTag(CACHE_TAGS.newsList);
+  if (opts.affectsPinned) revalidateTag(CACHE_TAGS.newsPinned);
+  revalidatePath("/");
+  revalidatePath("/news");
+  revalidatePath(`/news/${opts.slug}`);
 }
 
 export async function saveNewsAction(raw: unknown) {
@@ -107,7 +111,12 @@ export async function saveNewsAction(raw: unknown) {
         dedupeKey: `news:publish:${doc.id}`,
       });
     }
-    invalidateNews(doc.slug);
+    const affectsPublic = input.status === "published" || existing?.status === "published";
+    invalidateNews({
+      slug: doc.slug,
+      affectsPublic,
+      affectsPinned: affectsPublic && (doc.pinned || Boolean(existing?.pinned)),
+    });
     return { id: doc.id, slug: doc.slug };
   });
 }
@@ -153,7 +162,11 @@ export async function setNewsStatusAction(raw: unknown) {
         dedupeKey: `news:publish:${next.id}`,
       });
     }
-    invalidateNews(n.slug);
+    invalidateNews({
+      slug: n.slug,
+      affectsPublic: status === "published" || n.status === "published",
+      affectsPinned: (status === "published" || n.status === "published") && n.pinned,
+    });
   });
 }
 
@@ -172,7 +185,11 @@ export async function togglePinAction(raw: unknown) {
       targetLabel: n.title,
       ...(await requestMeta()),
     });
-    invalidateNews(n.slug);
+    invalidateNews({
+      slug: n.slug,
+      affectsPublic: n.status === "published",
+      affectsPinned: n.status === "published",
+    });
   });
 }
 
@@ -193,6 +210,10 @@ export async function deleteNewsAction(raw: unknown) {
       targetLabel: n.title,
       ...(await requestMeta()),
     });
-    invalidateNews(n.slug);
+    invalidateNews({
+      slug: n.slug,
+      affectsPublic: n.status === "published",
+      affectsPinned: n.status === "published" && n.pinned,
+    });
   });
 }

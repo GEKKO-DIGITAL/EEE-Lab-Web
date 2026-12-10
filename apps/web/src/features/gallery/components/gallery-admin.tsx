@@ -197,8 +197,10 @@ export function AlbumDialog({
       });
       if (res.ok) {
         toast.success(album ? "Album updated" : "Album created");
-        void qc.invalidateQueries({ queryKey: ["admin", "table", "gallery"] });
-        void qc.invalidateQueries({ queryKey: ["admin", "gallery", "album-cap"] });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["admin", "table", "gallery"] }),
+          qc.invalidateQueries({ queryKey: ["admin", "gallery", "album-cap"] }),
+        ]);
         onClose();
         if (album) router.refresh();
         else router.push(`/portal/admin/gallery/${res.data.id}`);

@@ -61,7 +61,7 @@ export default async function ContactPage() {
               </div>
             ))}
           </dl>
-          <SocialLinks email={email} social={s?.social} />
+          <SocialLinks social={s?.social} />
           <div className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm">
             Lab students and alumni: sign in to the portal to update your own profile.
           </div>

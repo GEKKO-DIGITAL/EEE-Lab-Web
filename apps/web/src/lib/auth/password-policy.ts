@@ -65,7 +65,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrength {
   return { level, label: labels[level], rules, allMet };
 }
 
-/** Shared client + server Zod schema for new passwords on password reset. */
+/** Shared client + server Zod schema for new passwords (sign-up, invites, and password reset). */
 export const strongPasswordSchema = z
   .string()
   .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)

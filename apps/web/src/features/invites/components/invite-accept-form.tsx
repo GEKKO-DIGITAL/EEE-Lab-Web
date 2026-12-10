@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -20,12 +19,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { AuthError, GoogleButton, OrDivider } from "@/features/auth/components/auth-shared";
+import { PasswordStrengthMeter } from "@/features/auth/components/password-strength-meter";
 import { useFirebaseAuth } from "@/features/auth/components/use-firebase-auth";
 import { acceptInviteDemoAction } from "@/features/invites/actions";
+import { strongPasswordSchema } from "@/lib/auth/password-policy";
 
 const schema = z.object({
   displayName: z.string().trim().max(120),
-  password: z.string().min(8, "Use at least 8 characters"),
+  password: z.string().min(1, "Enter your password"),
+  confirmPassword: z.string(),
 });
 type Values = z.infer<typeof schema>;
 
@@ -44,13 +46,27 @@ export function InviteAcceptForm({
   const [mode, setMode] = useState<"create" | "existing">("create");
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { displayName: "", password: "" },
+    defaultValues: { displayName: "", password: "", confirmPassword: "" },
   });
+  const watchedPassword = form.watch("password");
 
   async function submit(v: Values) {
-    if (mode === "create" && v.displayName.length < 2) {
-      form.setError("displayName", { message: "Enter your name" });
-      return;
+    if (mode === "create") {
+      if (v.displayName.length < 2) {
+        form.setError("displayName", { message: "Enter your name" });
+        return;
+      }
+      const pw = strongPasswordSchema.safeParse(v.password);
+      if (!pw.success) {
+        form.setError("password", {
+          message: pw.error.issues[0]?.message ?? "Use a stronger password",
+        });
+        return;
+      }
+      if (v.password !== v.confirmPassword) {
+        form.setError("confirmPassword", { message: "Passwords do not match" });
+        return;
+      }
     }
     // Existing Firebase account: plain sign-in; the invite token rides along in the exchange.
     if (mode === "existing")
@@ -105,13 +121,26 @@ export function InviteAcceptForm({
                     {...field}
                   />
                 </FormControl>
-                {mode === "create" ? (
-                  <FormDescription>At least 8 characters.</FormDescription>
-                ) : null}
+                {mode === "create" ? <PasswordStrengthMeter password={watchedPassword} /> : null}
                 <FormMessage />
               </FormItem>
             )}
           />
+          {mode === "create" ? (
+            <FormField
+              control={form.control}
+              name="confirmPassword"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Confirm password</FormLabel>
+                  <FormControl>
+                    <PasswordInput autoComplete="new-password" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : null}
           <Button type="submit" className="w-full" disabled={!firebaseReady || auth.busy !== null}>
             {auth.busy === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
             {mode === "create" ? "Create account and accept" : "Sign in and accept"}

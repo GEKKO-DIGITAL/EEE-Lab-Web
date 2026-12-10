@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -18,15 +18,12 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import {
-  evaluatePasswordStrength,
-  strongPasswordSchema,
-  type PasswordStrengthLevel,
-} from "@/lib/auth/password-policy";
+import { strongPasswordSchema } from "@/lib/auth/password-policy";
 import { cn } from "@/lib/utils";
 
 import { confirmPasswordReset, requestPasswordResetOtp, verifyPasswordResetOtp } from "../client";
 import { AuthError, AuthHeading } from "./auth-shared";
+import { PasswordStrengthMeter } from "./password-strength-meter";
 
 type Step = "email" | "otp" | "password" | "done";
 
@@ -53,22 +50,6 @@ const passwordSchema = z
     path: ["confirmPassword"],
     message: "Passwords do not match",
   });
-
-const STRENGTH_BAR_TONE: Record<PasswordStrengthLevel, string> = {
-  0: "bg-border",
-  1: "bg-destructive",
-  2: "bg-warning",
-  3: "bg-info",
-  4: "bg-success",
-};
-
-const STRENGTH_TEXT_TONE: Record<PasswordStrengthLevel, string> = {
-  0: "text-muted-foreground",
-  1: "text-destructive",
-  2: "text-warning",
-  3: "text-info",
-  4: "text-success",
-};
 
 const STEPS: Array<{ id: Exclude<Step, "done">; label: string }> = [
   { id: "email", label: "Email" },
@@ -100,7 +81,6 @@ export function ForgotPasswordForm({ resetReady }: { resetReady: boolean }) {
     defaultValues: { password: "", confirmPassword: "" },
   });
   const watchedPassword = passwordForm.watch("password");
-  const passwordStrength = evaluatePasswordStrength(watchedPassword);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -409,61 +389,7 @@ export function ForgotPasswordForm({ resetReady }: { resetReady: boolean }) {
                     <FormControl>
                       <PasswordInput autoComplete="new-password" {...field} />
                     </FormControl>
-                    <div className="flex flex-col gap-2 pt-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Password strength</span>
-                        {passwordStrength.level > 0 ? (
-                          <span
-                            aria-live="polite"
-                            className={cn(
-                              "font-medium",
-                              STRENGTH_TEXT_TONE[passwordStrength.level],
-                            )}
-                          >
-                            {passwordStrength.label}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-label="Password strength"
-                        aria-valuemin={0}
-                        aria-valuemax={4}
-                        aria-valuenow={passwordStrength.level}
-                        aria-valuetext={passwordStrength.label || "Empty"}
-                        className="grid grid-cols-4 gap-1.5"
-                      >
-                        {[1, 2, 3, 4].map((segment) => (
-                          <span
-                            key={segment}
-                            className={cn(
-                              "h-1.5 rounded-full transition-colors duration-200",
-                              passwordStrength.level >= segment
-                                ? STRENGTH_BAR_TONE[passwordStrength.level]
-                                : "bg-border",
-                            )}
-                          />
-                        ))}
-                      </div>
-                      <ul className="grid grid-cols-1 gap-1 pt-0.5 text-xs sm:grid-cols-2">
-                        {passwordStrength.rules.map((rule) => (
-                          <li
-                            key={rule.id}
-                            className={cn(
-                              "flex items-center gap-1.5 transition-colors",
-                              rule.met ? "text-success" : "text-muted-foreground",
-                            )}
-                          >
-                            {rule.met ? (
-                              <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                            ) : (
-                              <Circle className="size-3 shrink-0 opacity-60" aria-hidden="true" />
-                            )}
-                            <span>{rule.label}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    <PasswordStrengthMeter password={watchedPassword} />
                     <FormMessage />
                   </FormItem>
                 )}

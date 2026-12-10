@@ -21,7 +21,7 @@ import { getPaper, savePaper, updatePaper } from "@/features/papers/papers.repo"
 import { getPeopleByIds } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, entityTag } from "@/lib/cache";
 import { requireMember, requirePermission, requestMeta } from "@/lib/auth/guards";
 import { getDb, inc } from "@/lib/db";
 import { AppError } from "@/lib/errors/app-error";
@@ -121,17 +121,33 @@ async function applyCounterDiff(
   if (writes > 0) await batch.commit();
 }
 
-function invalidatePapers(id: string, authorSlugs: string[]) {
-  revalidateTag(CACHE_TAGS.papers);
-  revalidateTag(CACHE_TAGS.stats);
-  revalidatePath("/");
-  revalidatePath("/papers");
-  revalidatePath(`/papers/${id}`);
-  revalidatePath("/research");
-  for (const s of new Set(authorSlugs)) revalidatePath(`/people/${s}`);
+function invalidatePapers(opts: {
+  id: string;
+  authorIds: string[];
+  authorSlugs: string[];
+  affectsPublic: boolean;
+  affectsFeatured: boolean;
+  affectsYears: boolean;
+  statusChanged: boolean;
+}) {
   revalidatePath("/portal/papers");
   revalidatePath("/portal/teach/papers");
   revalidatePath("/portal/admin/papers");
+  if (!opts.affectsPublic) return;
+
+  revalidateTag(entityTag.paper(opts.id));
+  revalidateTag(CACHE_TAGS.papersList);
+  revalidateTag(CACHE_TAGS.papersRecent);
+  for (const aid of new Set(opts.authorIds)) revalidateTag(entityTag.papersByAuthor(aid));
+  if (opts.affectsFeatured) revalidateTag(CACHE_TAGS.papersFeatured);
+  if (opts.affectsYears) revalidateTag(CACHE_TAGS.papersYears);
+  if (opts.statusChanged) revalidateTag(CACHE_TAGS.stats);
+
+  revalidatePath("/");
+  revalidatePath("/papers");
+  revalidatePath(`/papers/${opts.id}`);
+  revalidatePath("/research");
+  for (const s of new Set(opts.authorSlugs)) revalidatePath(`/people/${s}`);
 }
 
 export async function savePaperAction(raw: unknown) {
@@ -244,7 +260,15 @@ export async function savePaperAction(raw: unknown) {
       const removedAuthorIds = existing.authorIds.filter((id) => !authorIds.includes(id));
       const removedAuthors =
         removedAuthorIds.length > 0 ? await getPeopleByIds(removedAuthorIds) : [];
-      invalidatePapers(existing.id, [...authorSlugs, ...removedAuthors.map((p) => p.slug)]);
+      invalidatePapers({
+        id: existing.id,
+        authorIds: [...authorIds, ...removedAuthorIds],
+        authorSlugs: [...authorSlugs, ...removedAuthors.map((p) => p.slug)],
+        affectsPublic: wasPublished || wantsPublish,
+        affectsFeatured: existing.featured || updateFields.featured,
+        affectsYears: wasPublished !== wantsPublish || existing.year !== d.year,
+        statusChanged: wasPublished !== wantsPublish,
+      });
       return { id: existing.id };
     }
 
@@ -284,7 +308,15 @@ export async function savePaperAction(raw: unknown) {
         dedupeKey: `paper:publish:${paper.id}`,
       });
     }
-    invalidatePapers(paper.id, authorSlugs);
+    invalidatePapers({
+      id: paper.id,
+      authorIds,
+      authorSlugs,
+      affectsPublic: wantsPublish,
+      affectsFeatured: wantsPublish && paper.featured,
+      affectsYears: wantsPublish,
+      statusChanged: wantsPublish,
+    });
     return { id: paper.id };
   });
 }
@@ -344,10 +376,15 @@ export async function approvePaperAction(id: string) {
       });
     }
     const people = await getPeopleByIds(paper.authorIds);
-    invalidatePapers(
-      paper.id,
-      people.map((p) => p.slug),
-    );
+    invalidatePapers({
+      id: paper.id,
+      authorIds: paper.authorIds,
+      authorSlugs: people.map((p) => p.slug),
+      affectsPublic: true,
+      affectsFeatured: paper.featured,
+      affectsYears: true,
+      statusChanged: true,
+    });
     return { id: paper.id };
   });
 }
@@ -393,6 +430,14 @@ export async function deletePaperAction(id: string) {
       existingPeople.length > 0
         ? existingPeople.map((p) => p.slug)
         : (await getPeopleByIds(paper.authorIds)).map((p) => p.slug);
-    invalidatePapers(paper.id, authorSlugs);
+    invalidatePapers({
+      id: paper.id,
+      authorIds: paper.authorIds,
+      authorSlugs,
+      affectsPublic: paper.status === "published",
+      affectsFeatured: paper.status === "published" && paper.featured,
+      affectsYears: paper.status === "published",
+      statusChanged: paper.status === "published",
+    });
   });
 }

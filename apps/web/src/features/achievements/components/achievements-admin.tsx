@@ -212,7 +212,10 @@ function AchievementDialog({
       });
       if (res.ok) {
         toast.success(item ? "Achievement updated" : "Achievement added");
-        void qc.invalidateQueries({ queryKey: ["admin", "table", "achievements"] });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["admin", "table", "achievements"] }),
+          qc.invalidateQueries({ queryKey: ["search"] }),
+        ]);
         router.refresh();
         onClose();
       } else {
