@@ -3,20 +3,22 @@ import { describe, expect, it } from "vitest";
 import {
   ADVISORY_BOARD_ROLES,
   advisorySeatOf,
+  computePositionRank,
   LAB_ROLE_LABEL,
   LAB_ROLE_TIERS,
   labRole,
+  matchAdvisoryBoardRole,
   personAdminInput,
   personSchema,
   personSelfUpdateInput,
 } from "./person";
 
 describe("labRole", () => {
-  it("includes supervisor under Research Management and Coordination", () => {
-    expect(labRole.safeParse("supervisor").success).toBe(true);
-    expect(LAB_ROLE_LABEL.supervisor).toBe("Supervisor");
+  it("matches the 7 official Research Management and Coordination roles (without supervisor)", () => {
+    expect(labRole.safeParse("supervisor").success).toBe(false);
     const coordination = LAB_ROLE_TIERS.find((t) => t.key === "coordination");
-    expect(coordination?.roles).toContain("supervisor");
+    expect(coordination?.roles).toHaveLength(7);
+    expect(LAB_ROLE_LABEL["chief-research-coordinator"]).toBe("Chief Research Coordinator");
   });
 });
 
@@ -51,7 +53,7 @@ describe("person contact fields", () => {
         studentId: "",
         contactEmails: emails,
         contactPhones: phones,
-        labRole: "supervisor",
+        labRole: "faculty-research-member",
       }).success,
     ).toBe(true);
     expect(
@@ -77,10 +79,18 @@ describe("Advisory Board seats and expanded profile text limits", () => {
   it("lists all six MRSL Advisory Board seats and distinguishes Chairman from Member", () => {
     expect(ADVISORY_BOARD_ROLES).toHaveLength(6);
     expect(advisorySeatOf("Honorable Vice-Chancellor")).toBe("Chairman");
-    expect(advisorySeatOf("Vice-Chancellor")).toBe("Chairman");
+    expect(advisorySeatOf("Vice-Chancellor", 1)).toBe("Chairman");
+    expect(advisorySeatOf("Pro Vice-Chancellor", 0)).toBe("Member");
     expect(advisorySeatOf("Honorable Pro-Vice-Chancellor")).toBe("Member");
-    expect(advisorySeatOf("Dean, FSE")).toBe("Member");
-    expect(advisorySeatOf("Chairman, Department of EEE")).toBe("Member");
+    expect(advisorySeatOf("Dean, Faculty of Science and Engineering", 0)).toBe("Member");
+    expect(advisorySeatOf("Chairman, Dept. of Electrical & Electronic Engineering", 0)).toBe(
+      "Member",
+    );
+    expect(matchAdvisoryBoardRole("Dean, Faculty of Science and Engineering")?.rank).toBe(5);
+    expect(
+      matchAdvisoryBoardRole("Chairman, Dept. of Electrical & Electronic Engineering")?.designation,
+    ).toBe("Chairman, Department of EEE");
+    expect(matchAdvisoryBoardRole("Pro Vice-Chancellor")?.rank).toBe(2);
   });
 
   it("allows longer research interests, biographies, and leadership messages", () => {
@@ -109,5 +119,77 @@ describe("Advisory Board seats and expanded profile text limits", () => {
         message: longMessage,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("computePositionRank", () => {
+  it("orders Advisory Board seats strictly 1..6 and custom seats after", () => {
+    const ranks = ADVISORY_BOARD_ROLES.map((r) =>
+      computePositionRank({
+        type: "staff",
+        leadershipGroup: "advisory",
+        designation: r.designation,
+      }),
+    );
+    expect(ranks).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(
+      computePositionRank({
+        type: "staff",
+        leadershipGroup: "advisory",
+        designation: "Special Advisor",
+      }),
+    ).toBe(9);
+  });
+
+  it("orders Executive Leadership -> Coordination -> Personnel -> Faculty -> Staff -> Students", () => {
+    const ordered = [
+      computePositionRank({
+        type: "teacher",
+        leadershipGroup: "joint-director",
+        designation: "Associate Professor",
+      }),
+      computePositionRank({
+        type: "teacher",
+        labRole: "chief-research-coordinator",
+        designation: "Professor",
+      }),
+      computePositionRank({
+        type: "teacher",
+        labRole: "research-coordinator",
+        designation: "Associate Professor",
+      }),
+      computePositionRank({
+        type: "teacher",
+        labRole: "faculty-research-member",
+        designation: "Professor",
+      }),
+      computePositionRank({
+        type: "teacher",
+        labRole: "faculty-research-member",
+        designation: "Associate Professor",
+      }),
+      computePositionRank({
+        type: "teacher",
+        labRole: "faculty-research-member",
+        designation: "Assistant Professor",
+      }),
+      computePositionRank({
+        type: "teacher",
+        designation: "Professor",
+      }),
+      computePositionRank({
+        type: "teacher",
+        designation: "Associate Professor",
+      }),
+      computePositionRank({
+        type: "teacher",
+        designation: "Lecturer",
+      }),
+      computePositionRank({ type: "staff" }),
+      computePositionRank({ type: "student" }),
+    ];
+    for (let i = 1; i < ordered.length; i++) {
+      expect(ordered[i]!).toBeGreaterThan(ordered[i - 1]!);
+    }
   });
 });

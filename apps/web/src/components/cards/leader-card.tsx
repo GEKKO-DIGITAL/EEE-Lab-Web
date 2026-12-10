@@ -3,6 +3,7 @@ import { Quote } from "lucide-react";
 
 import { advisorySeatOf, type PersonPublic } from "@eee/schemas";
 
+import { LeaderMessagePreview } from "@/components/cards/leader-message-preview";
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { cn } from "@/lib/utils";
 
@@ -24,16 +25,15 @@ export function LeaderCard({
   size?: Size;
   /** Role on the body the card sits in, e.g. "Chairman" or "Member" of the Advisory Board. */
   seat?: string;
-  /** Clamp long messages on compact overview bands (full message renders on /leadership). */
+  /** Clamp long messages on compact overview bands with a modal trigger (full message renders on /leadership). */
   clampMessage?: boolean;
   className?: string;
 }) {
   const vertical = size === "xl";
   return (
-    <Link
-      href={`/people/${person.slug}`}
+    <article
       className={cn(
-        "reveal glow-card bg-card hover:border-foreground/20 focus-visible:ring-ring ease-out-quart group flex h-full gap-4 rounded-xl border transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2",
+        "reveal glow-card bg-card hover:border-foreground/20 has-[a:focus-visible]:ring-ring ease-out-quart group relative flex h-full gap-4 rounded-xl border transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md has-[a:focus-visible]:ring-2",
         vertical
           ? "border-primary/25 flex-col items-center p-6 text-center shadow-sm sm:flex-row sm:items-start sm:text-left"
           : "items-start p-3.5 sm:p-4",
@@ -56,7 +56,7 @@ export function LeaderCard({
       </div>
       <div
         className={cn(
-          "flex min-w-0 flex-col gap-1.5",
+          "flex min-w-0 flex-1 flex-col gap-1.5",
           vertical ? "items-center sm:items-start" : "items-start",
         )}
       >
@@ -75,14 +75,15 @@ export function LeaderCard({
             {person.designation}
           </span>
         ) : null}
-        <span
+        <Link
+          href={`/people/${person.slug}`}
           className={cn(
-            "font-display font-semibold leading-snug",
+            "font-display group-hover:text-primary font-semibold leading-snug transition-colors after:absolute after:inset-0 focus-visible:outline-none",
             { xl: "text-2xl", lg: "text-lg", md: "text-[15px]" }[size],
           )}
         >
           {person.fullName}
-        </span>
+        </Link>
         {person.headline && size !== "md" ? (
           <span className="text-muted-foreground text-[13px] leading-snug">{person.headline}</span>
         ) : null}
@@ -90,22 +91,25 @@ export function LeaderCard({
           <span className="num text-muted-foreground text-xs">ID-{person.staffId}</span>
         ) : null}
         {person.message?.trim() ? (
-          <blockquote
-            className={cn(
-              "text-foreground/85 border-primary/30 relative mt-1.5 whitespace-pre-line border-l-2 pl-3 text-left text-[13.5px] italic leading-relaxed",
-              size === "xl" && "sm:text-[14.5px]",
-              clampMessage && (size === "xl" ? "line-clamp-5" : "line-clamp-4"),
-            )}
-          >
-            <Quote
-              className="text-primary/30 absolute -left-1 -top-3 size-3.5 bg-[var(--card)] not-italic"
-              aria-hidden="true"
-            />
-            {person.message}
-          </blockquote>
+          clampMessage ? (
+            <LeaderMessagePreview person={person} seat={seat} size={size} />
+          ) : (
+            <blockquote
+              className={cn(
+                "text-foreground/85 border-primary/30 relative mt-1.5 w-full border-l-2 pl-3 text-left text-[13.5px] italic leading-relaxed",
+                size === "xl" && "sm:text-[14.5px]",
+              )}
+            >
+              <Quote
+                className="text-primary/35 absolute -left-2 -top-2 size-3.5 bg-[var(--card)] not-italic"
+                aria-hidden="true"
+              />
+              <p className="whitespace-pre-line break-words">{person.message}</p>
+            </blockquote>
+          )
         ) : null}
       </div>
-    </Link>
+    </article>
   );
 }
 
