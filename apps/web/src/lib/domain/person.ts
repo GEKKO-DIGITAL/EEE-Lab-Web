@@ -142,6 +142,7 @@ export function buildPersonDoc(
     paperCount: ctx.existing?.paperCount ?? 0,
     projectCount: ctx.existing?.projectCount ?? 0,
     visibility: input.visibility,
+    featured: input.featured ?? false,
     userUid: ctx.existing?.userUid ?? null,
     rank: computePositionRank({
       type: input.type,

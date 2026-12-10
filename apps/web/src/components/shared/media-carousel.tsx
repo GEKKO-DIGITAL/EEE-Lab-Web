@@ -136,17 +136,39 @@ export function MediaCarousel({
                 )}
               >
                 {item.imageUrl ? (
-                  <Image
-                    src={item.imageUrl}
-                    alt={item.title}
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 40vw"
-                    priority={i === 0}
-                    className={cn(
-                      "object-center transition-transform duration-500 group-hover:scale-[1.02]",
-                      variant === "photo" ? "object-contain p-1.5" : "object-cover",
-                    )}
-                  />
+                  variant === "photo" ? (
+                    <>
+                      <Image
+                        src={item.imageUrl}
+                        alt=""
+                        aria-hidden="true"
+                        fill
+                        sizes="(max-width: 1024px) 100vw, 40vw"
+                        className="saturate-125 scale-110 object-cover opacity-55 blur-2xl brightness-90 dark:opacity-45 dark:brightness-75"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10"
+                      />
+                      <Image
+                        src={item.imageUrl}
+                        alt={item.title}
+                        fill
+                        sizes="(max-width: 1024px) 100vw, 40vw"
+                        priority={i === 0}
+                        className="relative z-10 object-contain object-center drop-shadow-md transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                    </>
+                  ) : (
+                    <Image
+                      src={item.imageUrl}
+                      alt={item.title}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 40vw"
+                      priority={i === 0}
+                      className="object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                  )
                 ) : (
                   <div className="dotted-slot absolute inset-0" />
                 )}

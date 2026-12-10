@@ -3,7 +3,7 @@ import { PAPER_TYPE_LABEL } from "@eee/schemas";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronRight, Globe2, Landmark } from "lucide-react";
 
-import { advisorySeatOf, EVENT_TYPE_LABEL } from "@eee/schemas";
+import { advisorySeatOf, EVENT_TYPE_LABEL, LAB_ROLE_LABEL, type PersonPublic } from "@eee/schemas";
 import { isPublicRouteDisabled } from "@eee/rbac";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
@@ -14,6 +14,7 @@ import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
 import { HeroStatsDeck, type HeroStatItem } from "@/components/eee/hero-stats-deck";
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
+import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { MoleculeField } from "@/components/eee/molecule-field";
 import { MediaCarousel } from "@/components/shared/media-carousel";
 import { NewsTicker } from "@/components/shared/news-ticker";
@@ -314,7 +315,7 @@ async function UpdatesSection() {
       <MediaCarousel
         label="Gallery photos"
         variant="photo"
-        mediaClassName="aspect-[16/9] max-h-60 sm:max-h-64"
+        mediaClassName="aspect-[16/10] max-h-72 sm:max-h-80"
         items={slides.map((s) => ({
           id: s.id,
           href: `/gallery/${s.albumSlug}`,
@@ -551,6 +552,39 @@ async function ResearchSection() {
   );
 }
 
+function pickHighlightedStudents(students: PersonPublic[], limit = 4): PersonPublic[] {
+  return [...students]
+    .sort((a, b) => {
+      if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1;
+      const aLead = a.labRole === "student-group-leader" ? 1 : 0;
+      const bLead = b.labRole === "student-group-leader" ? 1 : 0;
+      if (aLead !== bLead) return bLead - aLead;
+      if (a.paperCount !== b.paperCount) return b.paperCount - a.paperCount;
+      if (Boolean(a.photoPath) !== Boolean(b.photoPath)) return a.photoPath ? -1 : 1;
+      const aBatch = Number(a.batch) || 0;
+      const bBatch = Number(b.batch) || 0;
+      if (aBatch !== bBatch) return bBatch - aBatch;
+      return a.fullName.localeCompare(b.fullName);
+    })
+    .slice(0, limit);
+}
+
+function pickHighlightedAlumni(alumni: PersonPublic[], limit = 4): PersonPublic[] {
+  return [...alumni]
+    .sort((a, b) => {
+      if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1;
+      const aRich = (a.country ? 2 : 0) + (a.currentPosition || a.currentOrganization ? 1 : 0);
+      const bRich = (b.country ? 2 : 0) + (b.currentPosition || b.currentOrganization ? 1 : 0);
+      if (aRich !== bRich) return bRich - aRich;
+      if (Boolean(a.photoPath) !== Boolean(b.photoPath)) return a.photoPath ? -1 : 1;
+      if ((a.graduationYear ?? 0) !== (b.graduationYear ?? 0)) {
+        return (b.graduationYear ?? 0) - (a.graduationYear ?? 0);
+      }
+      return a.fullName.localeCompare(b.fullName);
+    })
+    .slice(0, limit);
+}
+
 async function CommunitySection() {
   const [students, alumni, directors] = await Promise.all([
     listLabStudents(),
@@ -561,20 +595,24 @@ async function CommunitySection() {
     .sort((a, b) => Number(b) - Number(a))
     .slice(0, 4);
   const byCountry = new Map<string, number>();
-  for (const a of alumni)
-    byCountry.set(a.country ?? "Elsewhere", (byCountry.get(a.country ?? "Elsewhere") ?? 0) + 1);
-  const top = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  // Supervisors are the Joint Directors themselves, so reuse their profiles (and photos).
+  for (const a of alumni) {
+    const c = a.country?.trim();
+    if (!c) continue;
+    byCountry.set(c, (byCountry.get(c) ?? 0) + 1);
+  }
+  const topCountries = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   const bySupervisor = directors
     .map((d) => ({
       person: d,
-      count: students.filter((s) => s.supervisorKey && s.supervisorKey === d.supervisorKey).length,
+      count: students.filter(
+        (s) =>
+          s.supervisorPersonId === d.id ||
+          (Boolean(s.supervisorKey) && s.supervisorKey === d.supervisorKey),
+      ).length,
     }))
     .filter((g) => g.count > 0);
-  const recentAlumni = [...alumni]
-    .filter((a) => a.currentPosition || a.country)
-    .sort((a, b) => (b.graduationYear ?? 0) - (a.graduationYear ?? 0))
-    .slice(0, 3);
+  const highlightedStudents = pickHighlightedStudents(students, 4);
+  const highlightedAlumni = pickHighlightedAlumni(alumni, 4);
 
   return (
     <section className="flex flex-col gap-8">
@@ -582,118 +620,232 @@ async function CommunitySection() {
         <SectionHeader
           eyebrow="People"
           title="Students today, researchers tomorrow"
-          description="Lab members work in thesis teams under a Joint Director. Many continue to graduate programmes abroad."
+          description="Lab members work in thesis teams under our supervisors, publish in peer-reviewed venues, and continue to graduate programmes and industry worldwide."
         />
       </Reveal>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Reveal className="glow-card bg-card flex min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-4 sm:p-6">
-          <div className="flex min-w-0 items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <h3 className="font-display text-xl font-semibold">Running students</h3>
-              <p className="text-muted-foreground text-pretty text-sm">
-                Thesis teams grouped by supervisor, newest batches first.
-              </p>
+        <Spotlight variant="card" className="h-full rounded-xl">
+          <Reveal className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-5 sm:p-6">
+            <span
+              aria-hidden="true"
+              className="from-primary/45 via-trace/35 pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] bg-gradient-to-r to-transparent"
+            />
+            <MaterialsWatermark className="text-primary/[0.05] pointer-events-none -bottom-6 -right-8 z-0 h-32 w-auto dark:text-sky-200/[0.045]" />
+            <div className="relative z-10 flex min-w-0 items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 className="font-display text-xl font-semibold">Running students</h3>
+                <p className="text-muted-foreground text-pretty text-sm">
+                  Active researchers across thesis teams, newest batches first.
+                </p>
+              </div>
+              <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
+                {students.length}
+              </span>
             </div>
-            <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
-              {students.length}
-            </span>
-          </div>
-          {bySupervisor.length ? (
-            <ul className="flex min-w-0 flex-col gap-2.5">
-              {bySupervisor.map(({ person, count }) => (
-                <li key={person.id} className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                  <span className="relative block aspect-[4/5] w-9 shrink-0 sm:w-10">
-                    <PersonPhoto person={person} fill rounded="rounded-md" sizes="40px" />
+
+            {latestBatches.length ? (
+              <div className="relative z-10 flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground text-xs uppercase tracking-wider">
+                  Batches
+                </span>
+                {latestBatches.map((b) => (
+                  <span
+                    key={b}
+                    className="num rounded-full border px-2.5 py-0.5 text-xs font-medium"
+                  >
+                    {b}
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
-                    <span className="flex min-w-0 items-baseline justify-between gap-2 text-sm">
-                      <Link
-                        href={`/people/${person.slug}`}
-                        className="min-w-0 truncate font-medium hover:underline"
-                      >
-                        {person.fullName}
-                      </Link>
-                      <span
-                        className="num text-muted-foreground shrink-0 whitespace-nowrap text-xs sm:text-sm"
-                        title={`${count} students`}
-                      >
-                        {count}
-                        <span className="hidden sm:inline"> students</span>
+                ))}
+              </div>
+            ) : null}
+
+            {bySupervisor.length ? (
+              <ul className="relative z-10 flex min-w-0 flex-col gap-2.5">
+                {bySupervisor.map(({ person, count }) => (
+                  <li key={person.id} className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                    <span className="relative block aspect-[4/5] w-8 shrink-0">
+                      <PersonPhoto person={person} fill rounded="rounded-md" sizes="32px" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
+                      <span className="flex min-w-0 items-baseline justify-between gap-2 text-xs sm:text-sm">
+                        <Link
+                          href={`/people/${person.slug}`}
+                          className="min-w-0 truncate font-medium hover:underline"
+                        >
+                          {person.fullName}
+                        </Link>
+                        <span
+                          className="num text-muted-foreground shrink-0 whitespace-nowrap text-xs"
+                          title={`${count} students`}
+                        >
+                          {count}
+                          <span className="hidden sm:inline"> students</span>
+                        </span>
+                      </span>
+                      <span className="bg-surface-2 h-1.5 overflow-hidden rounded-full">
+                        <span
+                          className="bar-grow bg-primary block h-full rounded-full"
+                          style={{ width: `${(count / Math.max(1, students.length)) * 100}%` }}
+                        />
                       </span>
                     </span>
-                    <span className="bg-surface-2 h-1.5 overflow-hidden rounded-full">
-                      <span
-                        className="bar-grow bg-primary block h-full rounded-full"
-                        style={{ width: `${(count / Math.max(1, students.length)) * 100}%` }}
-                      />
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {latestBatches.length ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-muted-foreground text-xs uppercase tracking-wider">
-                Batches
-              </span>
-              {latestBatches.map((b) => (
-                <span key={b} className="num rounded-full border px-2.5 py-0.5 text-xs font-medium">
-                  {b}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {highlightedStudents.length ? (
+              <div className="relative z-10 flex flex-col gap-2">
+                <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                  Student spotlight
                 </span>
-              ))}
+                <ul className="flex flex-col divide-y">
+                  {highlightedStudents.map((s) => {
+                    const meta = [
+                      s.labRole ? LAB_ROLE_LABEL[s.labRole] : null,
+                      s.batch ? `Batch ${s.batch}` : null,
+                      s.paperCount > 0
+                        ? `${s.paperCount} ${s.paperCount === 1 ? "paper" : "papers"}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
+                      <li key={s.id} className="py-2 first:pt-1 last:pb-1">
+                        <Link
+                          href={`/people/${s.slug}`}
+                          className="hover:bg-accent/50 group -mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
+                        >
+                          <span className="relative block aspect-[4/5] w-9 shrink-0 overflow-hidden rounded-md">
+                            <PersonPhoto
+                              person={s}
+                              fill
+                              rounded="rounded-md"
+                              sizes="36px"
+                              className="ring-border ring-1"
+                            />
+                          </span>
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="group-hover:text-primary truncate text-sm font-medium leading-snug">
+                              {s.fullName}
+                            </span>
+                            {meta || s.headline ? (
+                              <span className="text-muted-foreground truncate text-xs">
+                                {meta || s.headline}
+                              </span>
+                            ) : null}
+                          </span>
+                          <ChevronRight className="text-muted-foreground/60 group-hover:text-primary size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="relative z-10 mt-auto pt-1">
+              <MoreLink href="/people/students">See all students</MoreLink>
             </div>
-          ) : null}
-          <div className="mt-auto">
-            <MoreLink href="/people/students">See all students</MoreLink>
-          </div>
-        </Reveal>
-        <Reveal
-          delay={0.08}
-          className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <h3 className="font-display text-xl font-semibold">Alumni abroad</h3>
-              <p className="text-muted-foreground text-sm">
-                Graduates continuing in {byCountry.size} countries, mostly in graduate programmes.
-              </p>
+          </Reveal>
+        </Spotlight>
+
+        <Spotlight variant="card" className="h-full rounded-xl">
+          <Reveal
+            delay={0.08}
+            className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-5 sm:p-6"
+          >
+            <span
+              aria-hidden="true"
+              className="from-primary/45 via-trace/35 pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] bg-gradient-to-r to-transparent"
+            />
+            <MaterialsWatermark className="text-primary/[0.05] pointer-events-none -bottom-6 -right-8 z-0 h-32 w-auto dark:text-sky-200/[0.045]" />
+            <div className="relative z-10 flex items-start justify-between gap-4">
+              <div className="flex flex-col gap-1">
+                <h3 className="font-display text-xl font-semibold">Alumni network</h3>
+                <p className="text-muted-foreground text-sm">
+                  {byCountry.size > 0
+                    ? `Graduates continuing across ${byCountry.size} ${byCountry.size === 1 ? "country" : "countries"} in research and industry.`
+                    : "Graduates continuing in graduate programmes and industry."}
+                </p>
+              </div>
+              <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
+                {alumni.length}
+              </span>
             </div>
-            <span className="font-display text-primary text-4xl font-semibold leading-none">
-              {alumni.length}
-            </span>
-          </div>
-          {top.length ? (
-            <ul className="flex flex-wrap gap-2">
-              {top.map(([c, n]) => (
-                <li
-                  key={c}
-                  className="bg-accent text-accent-foreground rounded-full px-3 py-1 text-sm font-medium"
-                >
-                  <span aria-hidden="true">{flagOf(c)}</span> {c}{" "}
-                  <span className="num opacity-70">{n}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {recentAlumni.length ? (
-            <ul className="flex flex-col divide-y text-sm">
-              {recentAlumni.map((a) => (
-                <li key={a.id} className="flex items-baseline justify-between gap-3 py-2">
-                  <Link href={`/people/${a.slug}`} className="truncate font-medium hover:underline">
-                    {a.fullName}
-                  </Link>
-                  <span className="text-muted-foreground truncate text-xs">
-                    {a.currentPosition ?? a.country}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="mt-auto">
-            <MoreLink href="/people/alumni">Where alumni went</MoreLink>
-          </div>
-        </Reveal>
+
+            {topCountries.length ? (
+              <ul className="relative z-10 flex flex-wrap gap-2">
+                {topCountries.map(([c, n]) => (
+                  <li
+                    key={c}
+                    className="bg-accent text-accent-foreground rounded-full px-3 py-1 text-xs font-medium sm:text-sm"
+                  >
+                    <span aria-hidden="true">{flagOf(c)}</span> {c}{" "}
+                    <span className="num opacity-70">{n}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {highlightedAlumni.length ? (
+              <div className="relative z-10 flex flex-col gap-2">
+                <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                  Alumni spotlight
+                </span>
+                <ul className="flex flex-col divide-y">
+                  {highlightedAlumni.map((a) => {
+                    const roleLine = [a.currentPosition, a.currentOrganization]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
+                      <li key={a.id} className="py-2 first:pt-1 last:pb-1">
+                        <Link
+                          href={`/people/${a.slug}`}
+                          className="hover:bg-accent/50 group -mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
+                        >
+                          <span className="relative block aspect-[4/5] w-9 shrink-0 overflow-hidden rounded-md">
+                            <PersonPhoto
+                              person={a}
+                              fill
+                              rounded="rounded-md"
+                              sizes="36px"
+                              className="ring-border ring-1"
+                            />
+                          </span>
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="group-hover:text-primary truncate text-sm font-medium leading-snug">
+                              {a.fullName}
+                            </span>
+                            {roleLine || a.country ? (
+                              <span className="text-muted-foreground truncate text-xs">
+                                {roleLine || a.country}
+                              </span>
+                            ) : null}
+                          </span>
+                          {a.country ? (
+                            <span
+                              className="bg-muted text-muted-foreground hidden shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] sm:inline-flex"
+                              title={a.country}
+                            >
+                              <span aria-hidden="true">{flagOf(a.country)}</span>
+                              {a.country}
+                            </span>
+                          ) : null}
+                          <ChevronRight className="text-muted-foreground/60 group-hover:text-primary size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="relative z-10 mt-auto pt-1">
+              <MoreLink href="/people/alumni">Where alumni went</MoreLink>
+            </div>
+          </Reveal>
+        </Spotlight>
       </div>
     </section>
   );

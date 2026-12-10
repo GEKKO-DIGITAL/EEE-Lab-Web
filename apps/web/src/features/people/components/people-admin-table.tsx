@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { parseAsBoolean, parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
-import { Link2, Plus } from "lucide-react";
+import { Link2, Plus, Star } from "lucide-react";
 
 import { LAB_ROLE_LABEL, personType, type PersonType } from "@eee/schemas";
 
@@ -61,6 +61,12 @@ export function PeopleAdminTable() {
           return (
             <div className="min-w-0 max-w-[16rem] sm:max-w-xs md:max-w-sm">
               <div className="flex flex-wrap items-center gap-1.5">
+                {row.original.featured ? (
+                  <Star
+                    className="fill-warning text-warning size-3.5 shrink-0"
+                    aria-label="Highlighted on homepage"
+                  />
+                ) : null}
                 <p className="truncate font-medium">{row.original.fullName}</p>
                 {row.original.pendingSupervisorRequest ? (
                   <StatusPill status="pending" label="Pending" className="max-sm:text-[9px]" />
