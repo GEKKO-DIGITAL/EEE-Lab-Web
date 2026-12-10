@@ -59,4 +59,15 @@ describe("cache helpers", () => {
     expect(first).toEqual({ calls: 1, limit: 10 });
     expect(second).toEqual({ calls: 2, limit: 10 });
   });
+
+  it("produces narrow per-entity and per-type cache tags", async () => {
+    const { CACHE_TAGS, entityTag, personTypeTag } = await import("./cache");
+    expect(entityTag.person("dr-md-zahid-hasan")).toBe("person:dr-md-zahid-hasan");
+    expect(entityTag.paper("abc123")).toBe("paper:abc123");
+    expect(entityTag.papersByAuthor("p-1")).toBe("papers:author:p-1");
+    expect(personTypeTag("student")).toBe(CACHE_TAGS.peopleStudents);
+    expect(personTypeTag("alumni")).toBe(CACHE_TAGS.peopleAlumni);
+    expect(personTypeTag("teacher")).toBe(CACHE_TAGS.peopleTeachers);
+    expect(personTypeTag("staff")).toBe(CACHE_TAGS.peopleStaff);
+  });
 });

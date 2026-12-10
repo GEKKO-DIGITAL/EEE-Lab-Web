@@ -32,7 +32,14 @@ export function AdminTable<T extends { id: string }>({
   dense?: boolean;
 }) {
   const [pageSize, setPageSize] = usePageSize();
-  const pager = usePager<T>({ queryKey, path, params, pageSize });
+  const pager = usePager<T>({
+    queryKey,
+    path,
+    params,
+    pageSize,
+    prefetchNext: false,
+    staleTime: 30_000,
+  });
   return (
     <div className="flex flex-col gap-4">
       {toolbar}

@@ -367,7 +367,7 @@ describe("signUpInput Student ID format", () => {
     }
   });
 
-  it("rejects legacy and malformed Student IDs", () => {
+  it("accepts legacy and free-form Student IDs without format restrictions", () => {
     for (const requestedStudentId of [
       "C221022",
       "ET241322",
@@ -384,10 +384,20 @@ describe("signUpInput Student ID format", () => {
         requestedStudentId,
         requestedBatch: "2024",
       });
-      expect(res.success, requestedStudentId).toBe(false);
-      if (!res.success) {
-        expect(res.error.issues.some((i) => i.path.join(".") === "requestedStudentId")).toBe(true);
-      }
+      expect(res.success, requestedStudentId).toBe(true);
+    }
+
+    const tooLong = signUpInput.safeParse({
+      displayName: "Test Student",
+      requestedRole: "student",
+      requestedStudentId: "E".repeat(41),
+      requestedBatch: "2024",
+    });
+    expect(tooLong.success).toBe(false);
+    if (!tooLong.success) {
+      expect(tooLong.error.issues.some((i) => i.path.join(".") === "requestedStudentId")).toBe(
+        true,
+      );
     }
   });
 

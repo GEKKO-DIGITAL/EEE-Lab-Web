@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Quote } from "lucide-react";
 
-import type { PersonPublic } from "@eee/schemas";
+import { advisorySeatOf, type PersonPublic } from "@eee/schemas";
 
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { cn } from "@/lib/utils";
@@ -17,12 +17,15 @@ export function LeaderCard({
   person,
   size = "md",
   seat,
+  clampMessage = false,
   className,
 }: {
   person: PersonPublic;
   size?: Size;
   /** Role on the body the card sits in, e.g. "Chairman" or "Member" of the Advisory Board. */
   seat?: string;
+  /** Clamp long messages on compact overview bands (full message renders on /leadership). */
+  clampMessage?: boolean;
   className?: string;
 }) {
   const vertical = size === "xl";
@@ -89,8 +92,9 @@ export function LeaderCard({
         {person.message?.trim() ? (
           <blockquote
             className={cn(
-              "text-foreground/85 border-primary/30 relative mt-1.5 border-l-2 pl-3 text-left text-[13.5px] italic leading-relaxed",
-              size === "xl" ? "line-clamp-5 sm:text-[14.5px]" : "line-clamp-4",
+              "text-foreground/85 border-primary/30 relative mt-1.5 whitespace-pre-line border-l-2 pl-3 text-left text-[13.5px] italic leading-relaxed",
+              size === "xl" && "sm:text-[14.5px]",
+              clampMessage && (size === "xl" ? "line-clamp-5" : "line-clamp-4"),
             )}
           >
             <Quote
@@ -119,22 +123,26 @@ export function LeadershipTiers({ board }: { board: PersonPublic[] }) {
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="w-full max-w-3xl">
-        <LeaderCard person={head!} size="xl" seat="Chairman" />
+        <LeaderCard person={head!} size="xl" seat={advisorySeatOf(head!.designation, 0)} />
       </div>
       {second.length ? (
         <ul className="grid w-full gap-4 md:grid-cols-2">
-          {second.map((p) => (
+          {second.map((p, idx) => (
             <li key={p.id}>
-              <LeaderCard person={p} size="lg" seat="Member" />
+              <LeaderCard person={p} size="lg" seat={advisorySeatOf(p.designation, idx + 1)} />
             </li>
           ))}
         </ul>
       ) : null}
       {third.length ? (
         <ul className="flex w-full flex-wrap justify-center gap-4">
-          {third.map((p) => (
+          {third.map((p, idx) => (
             <li key={p.id} className="w-full md:w-[calc(50%-0.5rem)]">
-              <LeaderCard person={p} size="lg" seat="Member" />
+              <LeaderCard
+                person={p}
+                size="lg"
+                seat={advisorySeatOf(p.designation, second.length + idx + 1)}
+              />
             </li>
           ))}
         </ul>

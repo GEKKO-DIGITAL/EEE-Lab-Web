@@ -31,7 +31,7 @@ export async function issueSessionCookie(user: User) {
   const jar = await cookies();
   jar.set(env.SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: env.NODE_ENV === "production",
+    secure: env.NODE_ENV === "production" && env.NEXT_PUBLIC_SITE_URL.startsWith("https://"),
     sameSite: "lax",
     path: "/",
     maxAge: MAX_AGE,

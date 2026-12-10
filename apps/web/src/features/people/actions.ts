@@ -14,7 +14,7 @@ import {
   updatePersonWithPrivateContact,
 } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, entityTag, personTypeTag } from "@/lib/cache";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
@@ -162,14 +162,31 @@ export async function updateMyProfileAction(input: unknown) {
       ...(photoChange !== "unchanged" ? { diff: { photo: photoChange } } : {}),
       ...(await requestMeta()),
     });
-    revalidateTag(CACHE_TAGS.people);
-    revalidatePath(`/people/${person.slug}`);
-    revalidatePath("/portal/profile");
-    revalidatePath("/portal");
-    if (person.leadershipGroup !== null) {
+    revalidateTag(entityTag.person(person.slug));
+    const listCardChanged =
+      patch.headline !== person.headline ||
+      photoChange !== "unchanged" ||
+      JSON.stringify(patch.interests) !== JSON.stringify(person.interests) ||
+      (person.type === "alumni" &&
+        (patch.currentPosition !== person.currentPosition ||
+          patch.currentOrganization !== person.currentOrganization));
+    if (listCardChanged) {
+      revalidateTag(personTypeTag(person.type));
+      if (person.labRole !== null) revalidateTag(CACHE_TAGS.peopleRoles);
+    }
+    const leaderCardChanged =
+      person.leadershipGroup !== null &&
+      (photoChange !== "unchanged" ||
+        patch.headline !== person.headline ||
+        (patch.message !== undefined && patch.message !== person.message));
+    if (leaderCardChanged) {
+      revalidateTag(CACHE_TAGS.peopleLeadership);
       revalidatePath("/");
       revalidatePath("/leadership");
     }
+    revalidatePath(`/people/${person.slug}`);
+    revalidatePath("/portal/profile");
+    revalidatePath("/portal");
     return { slug: person.slug };
   });
 }
@@ -215,11 +232,14 @@ export async function updateMyProfilePhotoAction(input: unknown) {
       diff: { photo: photoChange },
       ...(await requestMeta()),
     });
-    revalidateTag(CACHE_TAGS.people);
+    revalidateTag(entityTag.person(person.slug));
+    revalidateTag(personTypeTag(person.type));
+    if (person.labRole !== null) revalidateTag(CACHE_TAGS.peopleRoles);
     revalidatePath(`/people/${person.slug}`);
     revalidatePath("/portal/profile");
     revalidatePath("/portal");
     if (person.leadershipGroup !== null) {
+      revalidateTag(CACHE_TAGS.peopleLeadership);
       revalidatePath("/");
       revalidatePath("/leadership");
     }

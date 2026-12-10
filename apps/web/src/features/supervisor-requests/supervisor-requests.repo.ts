@@ -2,6 +2,7 @@ import "server-only";
 
 import { COLLECTIONS, type SupervisorRequest } from "@eee/schemas";
 
+import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 
 async function col() {
@@ -14,14 +15,22 @@ export async function getSupervisorRequest(personId: string): Promise<Supervisor
   return requests.get(personId);
 }
 
+const listPendingSupervisorRequestPersonIdsCached = cachedRead(
+  ["supervisor-requests-pending-ids"],
+  async (): Promise<string[]> => {
+    const { requests } = await col();
+    // Equality-only query: no composite index required (ordering is unnecessary for a Set).
+    const rows = await requests.query({
+      where: [["status", "==", "pending"]],
+      limit: 500,
+    });
+    return rows.map((r) => r.personId);
+  },
+  { tags: [CACHE_TAGS.badges], revalidate: CACHE_TTL.badges },
+);
+
 export async function listPendingSupervisorRequestPersonIds(): Promise<Set<string>> {
-  const { requests } = await col();
-  // Equality-only query: no composite index required (ordering is unnecessary for a Set).
-  const rows = await requests.query({
-    where: [["status", "==", "pending"]],
-    limit: 500,
-  });
-  return new Set(rows.map((r) => r.personId));
+  return new Set(await listPendingSupervisorRequestPersonIdsCached());
 }
 
 /** Cheap aggregate for the People sidebar indicator. */

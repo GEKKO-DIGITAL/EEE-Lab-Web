@@ -10,7 +10,7 @@ import {
   type PublishStatus,
 } from "@eee/schemas";
 
-import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
+import { CACHE_TAGS, CACHE_TTL, cachedRead, entityTag } from "@/lib/cache";
 import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
 import { resolveUrl } from "@/lib/storage";
 
@@ -84,7 +84,7 @@ const listPublishedNewsCached = cachedRead(
     const page = toPage(rows, limit, ORDER);
     return { ...page, items: await Promise.all(page.items.map(toNewsPublic)) };
   },
-  { tags: [CACHE_TAGS.news], revalidate: CACHE_TTL.feed },
+  { tags: [CACHE_TAGS.news, CACHE_TAGS.newsList], revalidate: CACHE_TTL.feed },
 );
 
 export async function listNews(params: NewsListParams): Promise<Page<NewsPublic>> {
@@ -130,7 +130,7 @@ const listPinnedNewsCached = cachedRead(
     });
     return Promise.all(rows.map(toNewsPublic));
   },
-  { tags: [CACHE_TAGS.news], revalidate: CACHE_TTL.feed },
+  { tags: [CACHE_TAGS.news, CACHE_TAGS.newsPinned], revalidate: CACHE_TTL.feed },
 );
 
 export async function listPinnedNews(role: Role | null, limit = 3): Promise<NewsPublic[]> {
@@ -143,7 +143,7 @@ const getNewsBySlugCached = cachedRead(
     const rows = await (await col()).query({ where: [["slug", "==", slug]], limit: 1 });
     return rows[0] ?? null;
   },
-  { tags: [CACHE_TAGS.news], revalidate: CACHE_TTL.feed },
+  { tags: (slug) => [CACHE_TAGS.news, entityTag.news(slug)], revalidate: CACHE_TTL.feed },
 );
 
 export async function getNewsBySlug(slug: string): Promise<News | null> {

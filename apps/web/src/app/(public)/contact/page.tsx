@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin } from "lucide-react";
 
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { ContactForm } from "@/features/contact/components/contact-form";
@@ -61,7 +61,7 @@ export default async function ContactPage() {
               </div>
             ))}
           </dl>
-          <SocialLinks email={email} social={s?.social} />
+          <SocialLinks social={s?.social} />
           <div className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm">
             Lab students and alumni: sign in to the portal to update your own profile.
           </div>

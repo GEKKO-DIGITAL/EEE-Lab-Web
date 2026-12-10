@@ -5,16 +5,14 @@ import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 
-import { signUpFields, STUDENT_ID_PLACEHOLDER, validateStudentIdAndBatch } from "@eee/schemas";
+import { signUpFields, STUDENT_ID_PLACEHOLDER } from "@eee/schemas";
 
 import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -23,16 +21,24 @@ import {
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Textarea } from "@/components/ui/textarea";
+import { strongPasswordSchema } from "@/lib/auth/password-policy";
 import { cn } from "@/lib/utils";
 
 import { AuthError, AuthHeading, GoogleButton, OrDivider } from "./auth-shared";
 import { AuthStatusOverlay } from "./auth-status-overlay";
+import { PasswordStrengthMeter } from "./password-strength-meter";
 import { useFirebaseAuth } from "./use-firebase-auth";
 
-const schema = signUpFields.extend({
-  email: z.string().trim().email("Enter a valid email address"),
-  password: z.string().min(8, "Use at least 8 characters"),
-});
+const schema = signUpFields
+  .extend({
+    email: z.string().trim().email("Enter a valid email address"),
+    password: strongPasswordSchema,
+    confirmPassword: z.string().min(1, "Confirm your password"),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
 type Values = z.infer<typeof schema>;
 
 export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
@@ -44,6 +50,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
       displayName: "",
       email: "",
       password: "",
+      confirmPassword: "",
       requestedRole: "student",
       requestedStudentId: "",
       requestedBatch: "",
@@ -51,6 +58,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
     },
   });
   const role = form.watch("requestedRole");
+  const watchedPassword = form.watch("password");
 
   async function submitGoogle() {
     // Validate the profile fields directly against signUpFields so hidden email/password
@@ -80,11 +88,6 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
       }
       return;
     }
-    const check = validateStudentIdAndBatch(parsed.data);
-    if (!check.ok) {
-      toast.error("Student ID and batch don't match", { description: check.message });
-      return;
-    }
     await auth.withGoogle(parsed.data);
   }
 
@@ -111,11 +114,6 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
               return;
             }
             void form.handleSubmit((v) => {
-              const check = validateStudentIdAndBatch(v);
-              if (!check.ok) {
-                toast.error("Student ID and batch don't match", { description: check.message });
-                return;
-              }
               return auth.withEmail(v.email, v.password, {
                 displayName: v.displayName,
                 requestedRole: v.requestedRole,
@@ -186,7 +184,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
                     <Input
                       className="num"
                       placeholder={STUDENT_ID_PLACEHOLDER}
-                      maxLength={7}
+                      maxLength={40}
                       autoCapitalize="characters"
                       {...field}
                     />
@@ -239,7 +237,20 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
                     <FormControl>
                       <PasswordInput autoComplete="new-password" {...field} />
                     </FormControl>
-                    <FormDescription>At least 8 characters.</FormDescription>
+                    <PasswordStrengthMeter password={watchedPassword} />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="confirmPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Confirm password</FormLabel>
+                    <FormControl>
+                      <PasswordInput autoComplete="new-password" {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

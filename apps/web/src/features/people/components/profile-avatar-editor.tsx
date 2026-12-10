@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { updateMyProfilePhotoAction } from "@/features/people/actions";
+import { keys } from "@/lib/query/keys";
 import { uploadFile } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +27,7 @@ import { cn } from "@/lib/utils";
  */
 export function ProfileAvatarEditor({ person }: { person: PersonPublic }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(person.photoPath ?? null);
@@ -43,6 +46,11 @@ export function ProfileAvatarEditor({ person }: { person: PersonPublic }) {
       return false;
     }
     toast.success(photoMediaId === null ? "Photo removed" : "Photo updated");
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["admin", "table", "people"] }),
+      qc.invalidateQueries({ queryKey: keys.people.all }),
+      qc.invalidateQueries({ queryKey: ["search"] }),
+    ]);
     router.refresh();
     return true;
   }

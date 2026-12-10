@@ -37,7 +37,7 @@ import {
 } from "@/features/notifications/notifications.repo";
 import { getPeopleByIds } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, entityTag } from "@/lib/cache";
 import { requireMember, requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
@@ -58,15 +58,25 @@ function canEditEvent(user: User, ev: Event) {
   return ev.createdBy === user.uid || (!!user.personId && ev.organizerIds.includes(user.personId));
 }
 
-function invalidateEvents(slug: string) {
-  revalidateTag(CACHE_TAGS.events);
-  revalidateTag(CACHE_TAGS.stats);
-  revalidatePath("/events");
-  revalidatePath(`/events/${slug}`);
+function invalidateEvents(opts: {
+  slug: string;
+  affectsPublic: boolean;
+  affectsFeatured: boolean;
+  statusChanged: boolean;
+}) {
   revalidatePath("/portal/events");
-  revalidatePath(`/portal/events/${slug}`);
+  revalidatePath(`/portal/events/${opts.slug}`);
   revalidatePath("/portal/teach/events");
   revalidatePath("/portal/admin/events");
+  if (!opts.affectsPublic) return;
+
+  revalidateTag(entityTag.event(opts.slug));
+  revalidateTag(CACHE_TAGS.eventsList);
+  if (opts.affectsFeatured) revalidateTag(CACHE_TAGS.eventsFeatured);
+  if (opts.statusChanged) revalidateTag(CACHE_TAGS.stats);
+  revalidatePath("/events");
+  revalidatePath(`/events/${opts.slug}`);
+  if (opts.affectsFeatured) revalidatePath("/");
 }
 
 export async function saveEventAction(raw: unknown) {
@@ -208,7 +218,14 @@ export async function saveEventAction(raw: unknown) {
           });
         }
       }
-      invalidateEvents(existing.slug);
+      const affectsPublic = input.status === "published" || existing.status === "published";
+      invalidateEvents({
+        slug: existing.slug,
+        affectsPublic,
+        affectsFeatured:
+          affectsPublic && (merged.audience === "public" || existing.audience === "public"),
+        statusChanged: (input.status === "published") !== (existing.status === "published"),
+      });
       return { id: existing.id, slug: existing.slug };
     }
 
@@ -274,7 +291,13 @@ export async function saveEventAction(raw: unknown) {
         dedupeKey: `event:publish:${ev.id}`,
       });
     }
-    invalidateEvents(ev.slug);
+    const isPub = ev.status === "published";
+    invalidateEvents({
+      slug: ev.slug,
+      affectsPublic: isPub,
+      affectsFeatured: isPub && ev.audience === "public",
+      statusChanged: isPub,
+    });
     return { id: ev.id, slug: ev.slug };
   });
 }
@@ -312,7 +335,13 @@ export async function deleteEventAction(eventId: string) {
         dedupeKey: `event:delete:${ev.id}`,
       });
     }
-    invalidateEvents(ev.slug);
+    const wasPub = ev.status === "published";
+    invalidateEvents({
+      slug: ev.slug,
+      affectsPublic: wasPub,
+      affectsFeatured: wasPub && ev.audience === "public",
+      statusChanged: wasPub,
+    });
   });
 }
 

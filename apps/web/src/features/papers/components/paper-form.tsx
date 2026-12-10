@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
@@ -273,27 +274,45 @@ export function PaperForm({
         <Section title="Classification">
           <div className="flex flex-col gap-2">
             <FormLabel>Research areas</FormLabel>
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {areas.map((a) => {
-                const checked = areaIds.includes(a.id);
-                return (
-                  <li key={a.id}>
-                    <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
-                      <Checkbox
-                        checked={checked}
-                        disabled={pending || (!checked && areaIds.length >= 6)}
-                        onCheckedChange={(v) =>
-                          setAreaIds((prev) =>
-                            v ? [...prev, a.id] : prev.filter((x) => x !== a.id),
-                          )
-                        }
-                      />
-                      {a.name}
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
+            {areas.length > 0 ? (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {areas.map((a) => {
+                  const checked = areaIds.includes(a.id);
+                  return (
+                    <li key={a.id}>
+                      <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                        <Checkbox
+                          checked={checked}
+                          disabled={pending || (!checked && areaIds.length >= 6)}
+                          onCheckedChange={(v) =>
+                            setAreaIds((prev) =>
+                              v ? [...prev, a.id] : prev.filter((x) => x !== a.id),
+                            )
+                          }
+                        />
+                        {a.name}
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground rounded-md border border-dashed px-3 py-2.5 text-xs">
+                No active research areas yet.
+                {canFeature ? (
+                  <>
+                    {" "}
+                    <Link
+                      href="/portal/admin/research-areas"
+                      className="text-primary font-medium hover:underline"
+                    >
+                      Manage research areas
+                    </Link>{" "}
+                    to tag publications here.
+                  </>
+                ) : null}
+              </p>
+            )}
           </div>
           <FormField
             control={form.control}

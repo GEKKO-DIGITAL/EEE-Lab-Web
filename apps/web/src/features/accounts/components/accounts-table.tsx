@@ -79,6 +79,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
   const router = useRouter();
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["admin", "accounts"] });
+    void qc.invalidateQueries({ queryKey: ["admin", "table", "people"] });
     router.refresh();
   };
 

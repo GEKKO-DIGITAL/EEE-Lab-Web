@@ -106,8 +106,11 @@ export function NewsForm({
         });
         if (res.ok) {
           toast.success(status === "published" ? "Published" : "Draft saved");
-          void qc.invalidateQueries({ queryKey: ["admin", "news"] });
-          void qc.invalidateQueries({ queryKey: keys.news.all });
+          await Promise.all([
+            qc.invalidateQueries({ queryKey: ["admin", "table", "news"] }),
+            qc.invalidateQueries({ queryKey: keys.news.all }),
+            qc.invalidateQueries({ queryKey: ["search"] }),
+          ]);
           router.push(backHref);
           router.refresh();
         } else {

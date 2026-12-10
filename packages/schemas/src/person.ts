@@ -5,7 +5,6 @@ import {
   docId,
   email,
   linksSchema,
-  longText,
   mediumText,
   optionalStudentIdInput,
   shortText,
@@ -28,6 +27,30 @@ export const LEADERSHIP_GROUP_LABEL: Record<LeadershipGroup, string> = {
   advisory: "Advisory Board",
   "joint-director": "Executive Leadership (Joint Director)",
 };
+
+/**
+ * Official MRSL Advisory Board seats in precedence order (A. Advisory Board).
+ * Used in the admin People editor so admins can pick the exact governance seat.
+ */
+export const ADVISORY_BOARD_ROLES = [
+  { designation: "Honorable Vice-Chancellor", seat: "Chairman", rank: 1 },
+  { designation: "Honorable Pro-Vice-Chancellor", seat: "Member", rank: 2 },
+  { designation: "Honorable Treasurer", seat: "Member", rank: 3 },
+  { designation: "CRP Director", seat: "Member", rank: 4 },
+  { designation: "Dean, FSE", seat: "Member", rank: 5 },
+  { designation: "Chairman, Department of EEE", seat: "Member", rank: 6 },
+] as const;
+
+export function advisorySeatOf(
+  designation: string | null | undefined,
+  index?: number,
+): "Chairman" | "Member" {
+  const norm = designation?.trim().toLowerCase() ?? "";
+  if (norm && norm.includes("vice-chancellor") && !norm.includes("pro-vice-chancellor")) {
+    return "Chairman";
+  }
+  return index === 0 ? "Chairman" : "Member";
+}
 
 /**
  * MRSL positions below the Executive Leadership, from the lab's organisational structure:
@@ -176,6 +199,8 @@ export const profilePublicationSchema = z.object({
 });
 export type ProfilePublication = z.infer<typeof profilePublicationSchema>;
 
+const profileBioText = z.string().trim().max(50_000);
+const leadershipMessageText = z.string().trim().max(10_000);
 const profileListItem = z.string().trim().min(1).max(300);
 
 /** `people/{personId}` — unified directory for students, alumni, teachers, staff. */
@@ -203,17 +228,17 @@ export const personSchema = baseDoc.extend({
   currentOrganization: z.string().trim().max(160).nullable().default(null),
   researchAreaIds: z.array(docId).default([]),
   researchAreaNames: z.array(z.string()).default([]),
-  interests: z.array(z.string().trim().max(60)).max(20).default([]),
+  interests: z.array(z.string().trim().max(300)).max(50).default([]),
   headline: mediumText.nullable().default(null),
-  bio: longText.nullable().default(null),
-  /** Leadership: a short message to visitors, shown on the home page. Entered by an admin. */
-  message: z.string().trim().max(1500).nullable().default(null),
+  bio: profileBioText.nullable().default(null),
+  /** Leadership: a message to visitors, shown on the Leadership and home pages. */
+  message: leadershipMessageText.nullable().default(null),
   /** Academic profile sections (Advisory Board, Joint Directors, and teachers). */
   teachingExpertise: z.array(profileListItem).max(50).optional(),
   researchPublications: z.array(profilePublicationSchema).max(100).optional(),
   projectsAndAwards: z.array(profileListItem).max(50).optional(),
   books: z.array(profileListItem).max(50).optional(),
-  otherInfo: longText.nullable().optional(),
+  otherInfo: profileBioText.nullable().optional(),
   photoPath: storagePath.nullable().default(null),
   links: linksSchema.default({}),
   /** Institutional email shown publicly for teachers only. */
@@ -291,14 +316,14 @@ const contactPhonesInput = z.array(phoneEntrySchema).max(3).default([]);
 /** Fields editable by the person themself. */
 export const personSelfUpdateInput = z.object({
   headline: mediumText.optional(),
-  bio: longText.optional(),
-  message: z.string().trim().max(1500).optional(),
+  bio: profileBioText.optional(),
+  message: leadershipMessageText.optional(),
   teachingExpertise: z.array(profileListItem).max(50).optional(),
   researchPublications: z.array(profilePublicationSchema).max(100).optional(),
   projectsAndAwards: z.array(profileListItem).max(50).optional(),
   books: z.array(profileListItem).max(50).optional(),
-  otherInfo: longText.optional(),
-  interests: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+  otherInfo: profileBioText.optional(),
+  interests: z.array(z.string().trim().min(1).max(300)).max(50).optional(),
   links: linksSchema.optional(),
   currentPosition: z.string().trim().max(160).optional(),
   currentOrganization: z.string().trim().max(160).optional(),
@@ -327,15 +352,15 @@ export const personAdminInput = z.object({
   currentPosition: z.string().trim().max(160).optional().or(z.literal("")),
   currentOrganization: z.string().trim().max(160).optional().or(z.literal("")),
   researchAreaIds: z.array(docId).max(6).default([]),
-  interests: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+  interests: z.array(z.string().trim().min(1).max(300)).max(50).default([]),
   headline: mediumText.optional().or(z.literal("")),
-  bio: longText.optional().or(z.literal("")),
-  message: z.string().trim().max(1500).optional().or(z.literal("")),
+  bio: profileBioText.optional().or(z.literal("")),
+  message: leadershipMessageText.optional().or(z.literal("")),
   teachingExpertise: z.array(profileListItem).max(50).optional(),
   researchPublications: z.array(profilePublicationSchema).max(100).optional(),
   projectsAndAwards: z.array(profileListItem).max(50).optional(),
   books: z.array(profileListItem).max(50).optional(),
-  otherInfo: longText.optional().or(z.literal("")),
+  otherInfo: profileBioText.optional().or(z.literal("")),
   publicEmail: email.optional().or(z.literal("")),
   contactEmails: contactEmailsInput,
   contactPhones: contactPhonesInput,

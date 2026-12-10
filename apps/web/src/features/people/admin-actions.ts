@@ -24,7 +24,8 @@ import {
 } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
+import { recountPublicStatsIfMemory } from "@/features/site/site.repo";
+import { CACHE_TAGS, entityTag, personTypeTag } from "@/lib/cache";
 import { canManageLinkedPerson } from "@/lib/auth/admin-profile-guard";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildPersonDoc } from "@/lib/domain/person";
@@ -49,14 +50,72 @@ async function assertCanManagePerson(
   }
 }
 
-function invalidate(slug?: string) {
-  revalidateTag(CACHE_TAGS.people);
-  revalidateTag(CACHE_TAGS.stats);
-  revalidatePath("/");
+type PersonCacheSnapshot = {
+  slug: string;
+  type: "student" | "alumni" | "teacher" | "staff";
+  leadershipGroup: string | null;
+  labRole: string | null;
+  batch: string | null;
+  visibility: string;
+  fullName: string;
+  designation: string | null;
+  headline: string | null;
+  message: string | null;
+  photoPath: string | null;
+  rank: number;
+  supervisorKey: string | null;
+  country: string | null;
+  currentPosition: string | null;
+  graduationYear: number | null;
+};
+
+function invalidatePerson(person: PersonCacheSnapshot, existing?: PersonCacheSnapshot | null) {
+  revalidateTag(entityTag.person(person.slug));
+  if (existing && existing.slug !== person.slug) {
+    revalidateTag(entityTag.person(existing.slug));
+    revalidatePath(`/people/${existing.slug}`);
+  }
+  const typeChanged = !existing || existing.type !== person.type;
+  const visibilityChanged = !existing || existing.visibility !== person.visibility;
+  const leadershipChanged = Boolean(person.leadershipGroup) || Boolean(existing?.leadershipGroup);
+  const labRoleChanged = Boolean(person.labRole) || Boolean(existing?.labRole);
+  const batchChanged = !existing || existing.batch !== person.batch || typeChanged;
+
+  revalidateTag(personTypeTag(person.type));
+  if (existing && existing.type !== person.type) {
+    revalidateTag(personTypeTag(existing.type));
+  }
+  if (leadershipChanged) {
+    revalidateTag(CACHE_TAGS.peopleLeadership);
+    revalidatePath("/leadership");
+  }
+  if (labRoleChanged) {
+    revalidateTag(CACHE_TAGS.peopleRoles);
+    revalidatePath("/leadership");
+  }
+  if (batchChanged) {
+    revalidateTag(CACHE_TAGS.peopleBatches);
+  }
+  if (typeChanged || visibilityChanged) {
+    revalidateTag(CACHE_TAGS.stats);
+  }
+
+  const affectsHome =
+    typeChanged ||
+    visibilityChanged ||
+    leadershipChanged ||
+    batchChanged ||
+    !existing ||
+    existing.supervisorKey !== person.supervisorKey ||
+    existing.country !== person.country ||
+    existing.currentPosition !== person.currentPosition ||
+    existing.graduationYear !== person.graduationYear;
+  if (affectsHome) {
+    revalidatePath("/");
+  }
   revalidatePath("/portal/profile");
   revalidatePath("/portal/admin/people");
-  revalidatePath("/leadership");
-  if (slug) revalidatePath(`/people/${slug}`);
+  revalidatePath(`/people/${person.slug}`);
 }
 
 export async function savePersonAction(raw: unknown) {
@@ -146,7 +205,7 @@ export async function savePersonAction(raw: unknown) {
       diff,
       ...(await requestMeta()),
     });
-    invalidate(person.slug);
+    invalidatePerson(person, existing);
     if (existing && existing.fullName !== person.fullName) {
       revalidateTag(CACHE_TAGS.papers);
       revalidateTag(CACHE_TAGS.events);
@@ -211,7 +270,7 @@ export async function deletePersonAction(raw: unknown) {
       targetLabel: person.fullName,
       ...(await requestMeta()),
     });
-    invalidate(person.slug);
+    invalidatePerson(person, null);
   });
 }
 

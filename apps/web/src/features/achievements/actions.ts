@@ -10,7 +10,7 @@ import { writeAudit } from "@/features/audit/audit.repo";
 import { emitDirectToPeople } from "@/features/notifications/emit";
 import { getPeopleByIds, toRef } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS } from "@/lib/cache";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
@@ -20,11 +20,15 @@ import { deleteAchievement, getAchievement, saveAchievement } from "./achievemen
 
 const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
 
-function invalidate() {
-  revalidateTag(CACHE_TAGS.achievements);
-  revalidatePath("/");
-  revalidatePath("/achievements");
+function invalidate(opts: { affectsPublic: boolean; affectsFeatured: boolean }) {
   revalidatePath("/portal/admin/achievements");
+  if (!opts.affectsPublic) return;
+  revalidateTag(CACHE_TAGS.achievementsList);
+  if (opts.affectsFeatured) {
+    revalidateTag(CACHE_TAGS.achievementsFeatured);
+    revalidatePath("/");
+  }
+  revalidatePath("/achievements");
 }
 
 export async function saveAchievementAction(raw: unknown) {
@@ -86,8 +90,14 @@ export async function saveAchievementAction(raw: unknown) {
         dedupeKey: `achievement:publish:${doc.id}`,
       });
     }
-    invalidate();
-    for (const r of recipients) if (r.slug) revalidatePath(`/people/${r.slug}`);
+    const affectsPublic = status === "published" || existing?.status === "published";
+    invalidate({
+      affectsPublic,
+      affectsFeatured: affectsPublic && (doc.featured || Boolean(existing?.featured)),
+    });
+    if (affectsPublic) {
+      for (const r of recipients) if (r.slug) revalidatePath(`/people/${r.slug}`);
+    }
     return { id: doc.id };
   });
 }
@@ -108,6 +118,9 @@ export async function deleteAchievementAction(raw: unknown) {
       targetLabel: a.title,
       ...(await requestMeta()),
     });
-    invalidate();
+    invalidate({
+      affectsPublic: a.status === "published",
+      affectsFeatured: a.status === "published" && a.featured,
+    });
   });
 }

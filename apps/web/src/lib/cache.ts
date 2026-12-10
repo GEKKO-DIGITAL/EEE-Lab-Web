@@ -14,12 +14,29 @@ export const CACHE_TAGS = {
   stats: "stats",
   settings: "settings",
   people: "people",
+  peopleStudents: "people:students",
+  peopleAlumni: "people:alumni",
+  peopleTeachers: "people:teachers",
+  peopleStaff: "people:staff",
+  peopleLeadership: "people:leadership",
+  peopleRoles: "people:roles",
+  peopleBatches: "people:batches",
   papers: "papers",
+  papersList: "papers:list",
+  papersFeatured: "papers:featured",
+  papersRecent: "papers:recent",
+  papersYears: "papers:years",
   events: "events",
+  eventsList: "events:list",
+  eventsFeatured: "events:featured",
   news: "news",
+  newsList: "news:list",
+  newsPinned: "news:pinned",
   research: "research",
   projects: "projects",
   achievements: "achievements",
+  achievementsList: "achievements:list",
+  achievementsFeatured: "achievements:featured",
   gallery: "gallery",
   badges: "badges",
   zzzThings: "zzzThings",
@@ -27,9 +44,36 @@ export const CACHE_TAGS = {
 
 export type CacheTag = (typeof CACHE_TAGS)[keyof typeof CACHE_TAGS];
 
+/** Per-entity cache tags so editing one record never busts unrelated collection caches. */
+export const entityTag = {
+  person: (slug: string) => `person:${slug}`,
+  paper: (id: string) => `paper:${id}`,
+  papersByAuthor: (personId: string) => `papers:author:${personId}`,
+  news: (slug: string) => `news:${slug}`,
+  event: (slug: string) => `event:${slug}`,
+  research: (slug: string) => `research:${slug}`,
+  album: (slug: string) => `album:${slug}`,
+} as const;
+
+/** Maps a person directory type to its narrow collection cache tag. */
+export function personTypeTag(type: "student" | "alumni" | "teacher" | "staff"): CacheTag {
+  switch (type) {
+    case "student":
+      return CACHE_TAGS.peopleStudents;
+    case "alumni":
+      return CACHE_TAGS.peopleAlumni;
+    case "teacher":
+      return CACHE_TAGS.peopleTeachers;
+    case "staff":
+      return CACHE_TAGS.peopleStaff;
+  }
+}
+
 export const CACHE_TTL = {
   /** Slow-changing catalog data (people, papers, research, gallery, achievements, settings). */
   catalog: 600,
+  /** Rarely changing aggregate filter metadata (paper years, student/alumni batch chips). */
+  facets: 1800,
   /** Frequently updated feeds (news, events, public stats). */
   feed: 300,
   /** Public search queries (prefix lookups shared across users). */
@@ -66,8 +110,20 @@ export function timeBucketIso(bucketMs = 5 * 60 * 1000, nowMs = Date.now()): str
 export function cachedRead<Args extends unknown[], Result>(
   keyParts: string[],
   fn: (...args: Args) => Promise<Result>,
-  opts: { tags: readonly CacheTag[]; revalidate: number },
+  opts: { tags: readonly string[] | ((...args: Args) => readonly string[]); revalidate: number },
 ): (...args: Args) => Promise<Result> {
+  if (typeof opts.tags === "function") {
+    const resolveTags = opts.tags;
+    return cache((...args: Args) => {
+      if (env.DATA_SOURCE === "memory") return fn(...args);
+      const argKeys = args.map((a) => String(a));
+      const dynamicCached = unstable_cache(() => fn(...args), [...keyParts, ...argKeys], {
+        tags: [...resolveTags(...args)],
+        revalidate: opts.revalidate,
+      });
+      return dynamicCached();
+    });
+  }
   const acrossRequests = unstable_cache(fn, keyParts, {
     tags: [...opts.tags],
     revalidate: opts.revalidate,

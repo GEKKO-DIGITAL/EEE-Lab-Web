@@ -14,18 +14,19 @@ describe("student / alumni ID format", () => {
     expect(isStudentIdFormat(STUDENT_ID_PLACEHOLDER)).toBe(true);
   });
 
-  it("accepts E + exactly 6 digits and rejects other shapes", () => {
+  it("accepts any student or alumni ID format up to 40 characters", () => {
     expect(optionalStudentIdInput.safeParse("E112233").success).toBe(true);
     expect(optionalStudentIdInput.safeParse("e112233").success).toBe(true);
     expect(normalizeStudentId("e112233")).toBe("E112233");
     expect(optionalStudentIdInput.safeParse("").data).toBe("");
-    expect(optionalStudentIdInput.safeParse("E11223").success).toBe(false);
-    expect(optionalStudentIdInput.safeParse("E1122334").success).toBe(false);
-    expect(optionalStudentIdInput.safeParse("C221022").success).toBe(false);
-    expect(optionalStudentIdInput.safeParse("2019-1-80-001").success).toBe(false);
+    expect(optionalStudentIdInput.safeParse("E11223").success).toBe(true);
+    expect(optionalStudentIdInput.safeParse("E1122334").success).toBe(true);
+    expect(optionalStudentIdInput.safeParse("C221022").success).toBe(true);
+    expect(optionalStudentIdInput.safeParse("2019-1-80-001").success).toBe(true);
+    expect(optionalStudentIdInput.safeParse("X".repeat(41)).success).toBe(false);
   });
 
-  it("enforces the format on admin person writes", () => {
+  it("allows free-form student and alumni IDs on admin person writes", () => {
     expect(
       personAdminInput.safeParse({
         type: "student",
@@ -36,10 +37,18 @@ describe("student / alumni ID format", () => {
     ).toBe(true);
     expect(
       personAdminInput.safeParse({
-        type: "student",
+        type: "alumni",
         firstName: "Ada",
         lastName: "Lovelace",
         studentId: "2019-1-80-001",
+      }).success,
+    ).toBe(true);
+    expect(
+      personAdminInput.safeParse({
+        type: "student",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        studentId: "X".repeat(41),
       }).success,
     ).toBe(false);
   });

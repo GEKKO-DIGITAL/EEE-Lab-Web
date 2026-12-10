@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ADVISORY_BOARD_ROLES,
+  advisorySeatOf,
   LAB_ROLE_LABEL,
   LAB_ROLE_TIERS,
   labRole,
@@ -68,5 +70,44 @@ describe("person contact fields", () => {
         contactPhones: [...phones, "+8801111111111"],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("Advisory Board seats and expanded profile text limits", () => {
+  it("lists all six MRSL Advisory Board seats and distinguishes Chairman from Member", () => {
+    expect(ADVISORY_BOARD_ROLES).toHaveLength(6);
+    expect(advisorySeatOf("Honorable Vice-Chancellor")).toBe("Chairman");
+    expect(advisorySeatOf("Vice-Chancellor")).toBe("Chairman");
+    expect(advisorySeatOf("Honorable Pro-Vice-Chancellor")).toBe("Member");
+    expect(advisorySeatOf("Dean, FSE")).toBe("Member");
+    expect(advisorySeatOf("Chairman, Department of EEE")).toBe("Member");
+  });
+
+  it("allows longer research interests, biographies, and leadership messages", () => {
+    const longInterest =
+      "First-Principles Density Functional Theory (DFT) Modeling of Lead-Free Double Perovskite Solar Cells and Optoelectronic Materials";
+    const longBio = "A".repeat(25_000);
+    const longMessage = "M".repeat(4_000);
+
+    expect(
+      personAdminInput.safeParse({
+        type: "staff",
+        firstName: "Prof. Dr. Mohammad Ali",
+        lastName: "Azadi",
+        leadershipGroup: "advisory",
+        designation: "Honorable Vice-Chancellor",
+        interests: [longInterest],
+        bio: longBio,
+        message: longMessage,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      personSelfUpdateInput.safeParse({
+        interests: [longInterest],
+        bio: longBio,
+        message: longMessage,
+      }).success,
+    ).toBe(true);
   });
 });

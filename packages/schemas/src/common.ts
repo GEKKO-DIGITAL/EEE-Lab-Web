@@ -39,16 +39,15 @@ export function normalizeStudentId(value: string): string {
 }
 
 /**
- * Optional student/alumni ID input: empty, or `E` + 6 digits (case-insensitive).
+ * Optional student/alumni ID input: free-form string up to 40 characters (or empty string).
+ * No format regex is enforced because student and alumni IDs vary across intakes and programs.
  * No `.transform()` here — ZodEffects break `zodResolver` / RHF input·output typing.
  * Persist with `normalizeStudentId` on the server (or before writing a Person doc).
  */
 export const optionalStudentIdInput = z
   .string()
   .trim()
-  .refine((v) => v === "" || isStudentIdFormat(v), {
-    message: STUDENT_ID_FORMAT_MESSAGE,
-  });
+  .max(40, "Student ID must be 40 characters or fewer");
 
 /** Storage object path (never a public URL); URLs are signed on the server. */
 export const storagePath = z.string().min(1).max(500);

@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
-import { z } from "zod";
 
 import {
   allocateSupervisorInput,
@@ -17,7 +16,7 @@ import {
 import { writeAudit } from "@/features/audit/audit.repo";
 import { emitDirectNotification } from "@/features/notifications/emit";
 import { getPersonById } from "@/features/people/people.repo";
-import { CACHE_TAGS } from "@/features/site/site.repo";
+import { CACHE_TAGS, entityTag } from "@/lib/cache";
 import { resolveApprovalSupervisorId } from "@/features/supervisor-requests/supervisor-requests.domain";
 import {
   getSupervisorRequest,
@@ -76,7 +75,8 @@ async function clearAllocationFields(person: Person, now: string) {
 }
 
 function revalidatePeople(personId: string, slug: string) {
-  revalidateTag(CACHE_TAGS.people);
+  revalidateTag(CACHE_TAGS.peopleStudents);
+  revalidateTag(entityTag.person(slug));
   revalidateTag(CACHE_TAGS.badges);
   revalidatePath("/portal/admin/people");
   revalidatePath(`/portal/admin/people/${personId}`);

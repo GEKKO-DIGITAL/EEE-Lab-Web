@@ -41,9 +41,12 @@ export function NewsAdminTable({
   const params = useMemo(() => ({ status: filters.status }), [filters]);
   const qc = useQueryClient();
   const router = useRouter();
-  const done = (msg: string) => {
+  const done = async (msg: string) => {
     toast.success(msg);
-    void qc.invalidateQueries({ queryKey: ["admin", "table", "news"] });
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["admin", "table", "news"] }),
+      qc.invalidateQueries({ queryKey: keys.news.all }),
+    ]);
     router.refresh();
   };
   const run = async (
@@ -51,7 +54,7 @@ export function NewsAdminTable({
     msg: string,
   ) => {
     const r = await p;
-    if (r.ok) done(msg);
+    if (r.ok) await done(msg);
     else
       toast.error(r.error?.title ?? "Something went wrong", { description: r.error?.description });
   };

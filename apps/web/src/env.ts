@@ -120,6 +120,17 @@ export const env = createEnv({
  */
 const onServer = typeof window === "undefined";
 
-/** Demo auth is never allowed in production, whatever the env says. */
-export const isDemoAuth = onServer && env.AUTH_MODE === "demo" && env.NODE_ENV !== "production";
+/**
+ * Demo auth is never allowed on hosted production (Vercel) or Firestore mode.
+ * Locally or in CI E2E it may run inside a pre-built server (`pnpm start`) only when
+ * `E2E_DEMO_AUTH=1` is set alongside `DATA_SOURCE=memory` and `AUTH_MODE=demo`.
+ */
+const allowE2eDemo =
+  process.env.E2E_DEMO_AUTH === "1" &&
+  env.DATA_SOURCE === "memory" &&
+  !process.env.VERCEL &&
+  !process.env.VERCEL_ENV;
+
+export const isDemoAuth =
+  onServer && env.AUTH_MODE === "demo" && (env.NODE_ENV !== "production" || allowE2eDemo);
 export const isMemoryData = onServer && env.DATA_SOURCE === "memory";

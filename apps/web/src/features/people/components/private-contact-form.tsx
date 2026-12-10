@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Lock } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -38,6 +39,7 @@ export function PrivateContactForm({
   personId: string;
   contact: PersonPrivateContact | null;
 }) {
+  const router = useRouter();
   const [pending, start] = useTransition();
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -59,8 +61,11 @@ export function PrivateContactForm({
           emergencyContact: v.emergencyContact || null,
         },
       });
-      if (res.ok) toast.success("Private contact saved");
-      else {
+      if (res.ok) {
+        toast.success("Private contact saved");
+        form.reset(v);
+        router.refresh();
+      } else {
         applyFieldErrors(form, res.error.fieldErrors);
         toast.error(res.error.title, { description: res.error.description });
       }

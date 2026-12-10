@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Send } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -32,6 +33,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { postOpportunityAction } from "@/features/opportunities/actions";
 import { applyFieldErrors } from "@/lib/forms";
+import { keys } from "@/lib/query/keys";
 
 const schema = z
   .object({
@@ -58,6 +60,7 @@ type Values = z.infer<typeof schema>;
 
 export function OpportunityForm() {
   const router = useRouter();
+  const qc = useQueryClient();
   const [pending, start] = useTransition();
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -85,6 +88,10 @@ export function OpportunityForm() {
         toast.success("Submitted for moderation", {
           description: "The office reviews postings before members see them.",
         });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["admin", "table", "opportunities"] }),
+          qc.invalidateQueries({ queryKey: keys.opportunities.all }),
+        ]);
         router.push("/portal/opportunities");
         router.refresh();
       } else {
