@@ -6,6 +6,7 @@ import { errorResponse } from "@/lib/api/error-response";
 import { strongPasswordSchema } from "@/lib/auth/password-policy";
 import { APP_CHECK_HEADER, verifyAppCheck } from "@/lib/security/app-check";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
+import { enforceIpBlocklist } from "@/lib/security/ip-blocklist";
 
 const body = z
   .object({
@@ -14,6 +15,8 @@ const body = z
   .strict();
 
 export async function POST(req: NextRequest) {
+  const blocked = await enforceIpBlocklist(req);
+  if (blocked) return blocked;
   const limited = await enforceRateLimit(req, "auth");
   if (limited) return limited;
   try {

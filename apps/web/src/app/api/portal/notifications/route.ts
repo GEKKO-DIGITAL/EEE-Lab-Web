@@ -9,12 +9,15 @@ import {
 import { resolveUserBroadcastRooms } from "@/features/notifications/rooms";
 import { errorResponse } from "@/lib/api/error-response";
 import { requireNotificationUser } from "@/lib/auth/guards";
+import { enforceIpBlocklist } from "@/lib/security/ip-blocklist";
 
 /**
  * Cursor-paginated notification history endpoint ("Load more" / category filter).
  * Strictly for Student, Alumni, and Teacher roles — never polled.
  */
 export async function GET(req: NextRequest) {
+  const blocked = await enforceIpBlocklist(req);
+  if (blocked) return blocked;
   try {
     const user = await requireNotificationUser();
     const sp = req.nextUrl.searchParams;

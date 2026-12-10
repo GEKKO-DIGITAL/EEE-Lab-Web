@@ -140,8 +140,11 @@ export async function signInWithIdToken(
 
 /** Staff invite: upgrade the account in place (role, status, linked person). */
 async function applyInvite(user: User, token: string): Promise<User> {
+  // The invite token (40 random chars, only ever delivered to `invite.email`) is the proof of
+  // inbox ownership here; password sign-ups are not Firebase-verified, so we do not also require
+  // `emailVerified`. consumeInvite() still enforces the exact email match atomically.
   const { consumeInvite } = await import("@/features/invites/service");
-  const invite = await consumeInvite(token, user.email, user.uid);
+  const invite = await consumeInvite(token, user.email, user.uid, user.photoURL);
   const db = await getDb();
   const now = db.now();
   const next: User = {
@@ -154,10 +157,6 @@ async function applyInvite(user: User, token: string): Promise<User> {
     approvedBy: invite.invitedBy,
     updatedAt: now,
   };
-  if (invite.personId) {
-    const { linkPersonToUser } = await import("@/features/people/people.repo");
-    await linkPersonToUser(invite.personId, user.uid).catch(() => undefined);
-  }
   await writeAudit({
     actor: next,
     action: "invite.accept",
@@ -208,6 +207,9 @@ export async function signOut() {
   const claims = await getSessionClaims();
   await clearSessionCookie();
   if (claims) {
+    // Invalidate the signed cookie server-side too, so a copied/stolen cookie stops working
+    // at logout instead of at JWT expiry. (This signs out the account's other devices.)
+    await bumpSessionVersion(claims.uid).catch(() => undefined);
     getRealtimeBus().revokeUserSockets(claims.uid, "logout");
   }
   if (claims && env.AUTH_MODE === "firebase") {

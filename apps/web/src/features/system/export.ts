@@ -6,7 +6,11 @@ import { getDb } from "@/lib/db";
 
 /** What may be exported, and which fields are stripped so secrets never leave the server. */
 export const EXPORTABLE = {
-  people: { collection: COLLECTIONS.people, label: "People", omit: ["searchTokens", "tenantId"] },
+  people: {
+    collection: COLLECTIONS.people,
+    label: "People",
+    omit: ["searchTokens", "tenantId", "claimEmails", "userUid"],
+  },
   papers: {
     collection: COLLECTIONS.papers,
     label: "Papers",
@@ -39,7 +43,7 @@ export const EXPORTABLE = {
   auditLogs: {
     collection: COLLECTIONS.auditLogs,
     label: "Activity log",
-    omit: ["tenantId", "userAgent"],
+    omit: ["tenantId", "userAgent", "ip"],
     orderField: "at",
   },
 } as const;
@@ -77,11 +81,19 @@ export async function* iterateCollection(key: ExportKey): AsyncGenerator<Record<
   }
 }
 
+// eslint-disable-next-line no-control-regex -- deliberately matching leading control chars
+const FORMULA_LEAD_RE = /^[\s\u0000-\u001f]*[=+\-@\t\r]/;
+
 const esc = (v: unknown) => {
-  const s =
+  const raw =
     v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const safe = FORMULA_LEAD_RE.test(raw) ? `'${raw}` : raw;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
+
+export function toCsvHeader(cols: string[]) {
+  return cols.map((c) => esc(c)).join(",") + "\n";
+}
 
 export function toCsvLine(cols: string[], row: Record<string, unknown>) {
   return cols.map((c) => esc(row[c])).join(",") + "\n";

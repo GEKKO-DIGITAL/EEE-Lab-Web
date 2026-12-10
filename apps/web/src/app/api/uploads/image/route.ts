@@ -14,10 +14,12 @@ import {
 import { errorResponse } from "@/lib/api/error-response";
 import { getCurrentUser } from "@/lib/auth/session";
 import { fail } from "@/lib/errors/action-result";
+import { recordUpload } from "@/lib/media/ledger";
 import { processImage } from "@/lib/media/process-image";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { assertSameOrigin, readBoundedFormData } from "@/lib/security/upload-guard";
 import { mediaPathOf, putObject, resolveUrl } from "@/lib/storage";
+import { enforceIpBlocklist } from "@/lib/security/ip-blocklist";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,6 +39,8 @@ const KIND_PERMISSION: Record<MediaKind, Permission> = {
  * server to <= 2 MiB WebP, stores it uncommitted, and returns an opaque 128-bit mediaId.
  */
 export async function POST(req: NextRequest) {
+  const blocked = await enforceIpBlocklist(req);
+  if (blocked) return blocked;
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json(fail("unauthenticated"), { status: 401 });
@@ -90,6 +94,7 @@ export async function POST(req: NextRequest) {
       width: String(processed.width),
       height: String(processed.height),
     });
+    await recordUpload(path, kind, user.uid);
 
     // Short-lived, uncached signed URL for temporary preview in Firestore mode.
     const previewUrl =

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import type { ProjectReviewInput } from "@eee/schemas";
 
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -105,7 +106,7 @@ export function ReviewForm({ projectId }: { projectId: string }) {
           maxLength={4000}
         />
       </div>
-      {error ? <p className="text-destructive text-sm">{error}</p> : null}
+      {error ? <FieldAlert>{error}</FieldAlert> : null}
       <Button onClick={submit} disabled={pending} className="press">
         {pending ? <Loader2 className="size-4 animate-spin" /> : null} Send decision
       </Button>

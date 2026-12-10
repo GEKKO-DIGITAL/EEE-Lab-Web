@@ -13,6 +13,7 @@ import { projectType, type Project, type ResearchAreaPublic } from "@eee/schemas
 
 import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
 import { PersonPicker, type PickedPerson } from "@/components/shared/person-picker";
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -284,7 +285,7 @@ export function ProjectForm({
               Your supervisor reviews and approves the project before it's published.
             </p>
           </div>
-          {peopleError ? <p className="text-destructive text-sm">{peopleError}</p> : null}
+          {peopleError ? <FieldAlert tone="warning">{peopleError}</FieldAlert> : null}
         </Section>
 
         <Section title="Classification">

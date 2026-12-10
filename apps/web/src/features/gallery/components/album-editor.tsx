@@ -13,6 +13,7 @@ import {
   type MediaUploadResult,
 } from "@eee/schemas";
 
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -356,11 +357,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
               preferred. Larger photos are compressed automatically to that size. Up to{" "}
               {GALLERY_MAX_PHOTOS_PER_ALBUM} photos per album.
             </Label>
-            {uploadError ? (
-              <p role="alert" className="text-destructive text-xs">
-                {uploadError}
-              </p>
-            ) : null}
+            {uploadError ? <FieldAlert>{uploadError}</FieldAlert> : null}
           </CardContent>
         </Card>
       </aside>

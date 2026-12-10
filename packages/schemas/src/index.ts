@@ -40,5 +40,8 @@ export const COLLECTIONS = {
   userNotifications: "userNotifications",
   broadcastNotifications: "broadcastNotifications",
   notificationState: "notificationState",
+  blockedIps: "blockedIps",
+  mediaUploads: "mediaUploads",
+  otpCodes: "otpCodes",
 } as const;
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];

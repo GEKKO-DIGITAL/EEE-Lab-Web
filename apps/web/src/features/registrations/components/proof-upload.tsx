@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileCheck2, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { PROOF_INTAKE_MAX_BYTES, PROOF_MAX_BYTES } from "@/lib/domain/proof";
 import { uploadFile } from "@/lib/uploads";
@@ -86,11 +87,7 @@ export function ProofUpload({ current }: { current: { name: string } | null }) {
           JPG, PNG, WebP (optimised to 2 MB max) or PDF up to 2 MB
         </span>
       </div>
-      {error ? (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldAlert>{error}</FieldAlert> : null}
     </div>
   );
 }

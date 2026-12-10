@@ -78,9 +78,16 @@ const safeHref = z
   .string()
   .min(1)
   .max(200)
-  .refine((v) => v.startsWith("/") && !v.startsWith("//") && !v.includes("\\"), {
-    message: "Notification link must be a relative internal path",
-  });
+  .refine(
+    (v) =>
+      v.startsWith("/") &&
+      !v.startsWith("//") &&
+      !v.includes("\\") &&
+      ![...v].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f),
+    {
+      message: "Notification link must be a relative internal path",
+    },
+  );
 
 const roomName = z
   .string()

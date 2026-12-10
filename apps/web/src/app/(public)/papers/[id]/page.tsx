@@ -15,14 +15,12 @@ import { CiteBox } from "@/features/papers/components/cite-box";
 import { getPaperCached, toPaperPublic } from "@/features/papers/papers.repo";
 import { getPeopleByIds, toPublic } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
-import { getViewer } from "@/lib/auth/session";
 import {
   buildBreadcrumbJsonLd,
   buildGoogleScholarMeta,
   buildPaperJsonLd,
   paperDescription,
 } from "@/lib/seo";
-import { resolveUrl } from "@/lib/storage";
 
 export const revalidate = 1800;
 
@@ -64,14 +62,11 @@ export default async function PaperPage({ params }: Props) {
     getPeopleByIds(paper.authorIds),
     getResearchAreasByIds(paper.researchAreaIds),
   ]);
-  const authors = await Promise.all(people.map(toPublic));
+  // Only public profiles are linked from this (ISR, anonymous) page; others show as plain names.
+  const authors = await Promise.all(people.filter((p) => p.visibility === "public").map(toPublic));
   const byId = new Map(authors.map((a) => [a.id, a]));
-  const pdfUrl =
-    paper.hasPdf && raw.pdfPath
-      ? await resolveUrl(raw.pdfPath, { private: true }).catch(() => null)
-      : null;
-  const canSeePdf = Boolean(pdfUrl);
-  const viewer = paper.hasPdf && !canSeePdf ? await getViewer() : null;
+  // Link to a route that mints a fresh signed URL per click (never cache one in ISR HTML).
+  const pdfUrl = paper.hasPdf && raw.pdfPath ? `/api/papers/${paper.id}/pdf` : null;
 
   return (
     <Container className="flex flex-col gap-10 py-10 sm:py-14">
@@ -139,15 +134,11 @@ export default async function PaperPage({ params }: Props) {
               </a>
             </Button>
           ) : null}
-          {canSeePdf ? (
+          {pdfUrl ? (
             <Button size="sm" asChild>
-              <a href={pdfUrl!} target="_blank" rel="noopener noreferrer">
+              <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                 <FileText className="size-4" /> PDF
               </a>
-            </Button>
-          ) : paper.hasPdf && !viewer ? (
-            <Button size="sm" variant="secondary" asChild>
-              <Link href="/sign-in">Sign in for PDF</Link>
             </Button>
           ) : null}
         </div>

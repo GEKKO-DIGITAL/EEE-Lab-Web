@@ -14,6 +14,7 @@ import {
   type FieldValues,
 } from "react-hook-form";
 
+import { FieldAlert, isBlankValue } from "@/components/ui/field-alert";
 import { Label } from "@/components/ui/label";
 
 const Form = FormProvider;
@@ -121,22 +122,20 @@ function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
 }
 
 function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
-  const { error, formMessageId } = useFormField();
+  const { error, formMessageId, name } = useFormField();
+  const { getValues } = useFormContext();
   const body = error ? String(error?.message ?? "") : props.children;
 
   if (!body) {
     return null;
   }
 
+  // Amber "fill this in" popup for an empty required field; red popup for an invalid value.
+  const tone = error && isBlankValue(getValues(name)) ? "warning" : "error";
   return (
-    <p
-      data-slot="form-message"
-      id={formMessageId}
-      className={cn("text-destructive text-sm", className)}
-      {...props}
-    >
+    <FieldAlert id={formMessageId} tone={tone} className={className}>
       {body}
-    </p>
+    </FieldAlert>
   );
 }
 

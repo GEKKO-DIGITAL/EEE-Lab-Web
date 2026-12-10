@@ -29,7 +29,7 @@ export function DesktopNav({ items, className }: { items: NavItem[]; className?:
       {items.map((item) => {
         const active = isActive(pathname, item);
         const base = cn(
-          "relative inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm font-medium transition-colors xl:px-3",
+          "relative inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[13px] font-medium transition-colors xl:px-3 xl:text-sm",
           active
             ? "text-foreground"
             : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
