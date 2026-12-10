@@ -12,9 +12,9 @@ import { LeaderCard } from "@/components/cards/leader-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
+import { HeroStatsDeck, type HeroStatItem } from "@/components/eee/hero-stats-deck";
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { MoleculeField } from "@/components/eee/molecule-field";
-import { CountUp } from "@/components/shared/count-up";
 import { MediaCarousel } from "@/components/shared/media-carousel";
 import { NewsTicker } from "@/components/shared/news-ticker";
 import { PersonPhoto } from "@/components/shared/person-photo";
@@ -95,10 +95,10 @@ async function Hero() {
     listAllAlumni(),
   ]);
   const countries = new Set(alumni.map((a) => a.country).filter(Boolean)).size;
-  const stats: Array<[string, number]> = [
-    ["Running students", students.length],
-    ["Alumni", alumni.length],
-    ["Countries reached", countries],
+  const stats: HeroStatItem[] = [
+    { id: "students", label: "Running students", value: students.length, href: "/people/students" },
+    { id: "alumni", label: "Alumni", value: alumni.length, href: "/people/alumni" },
+    { id: "countries", label: "Countries reached", value: countries, href: "/people/alumni" },
   ];
   return (
     <section
@@ -134,16 +134,7 @@ async function Hero() {
             </Button>
           </div>
         </div>
-        <dl className="animate-rise grid grid-cols-3 gap-px self-end overflow-hidden rounded-xl border border-white/20 bg-white/20 [animation-delay:340ms]">
-          {stats.map(([label, n]) => (
-            <div key={label} className="bg-[#0a1f6b]/70 p-4 backdrop-blur sm:p-5">
-              <dd className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-                <CountUp value={n} />
-              </dd>
-              <dt className="mt-2 text-[11px] uppercase tracking-wider text-sky-200">{label}</dt>
-            </div>
-          ))}
-        </dl>
+        <HeroStatsDeck items={stats} />
       </Container>
     </section>
   );
@@ -470,73 +461,57 @@ async function CollaborationSection() {
 }
 
 async function LeadershipSection() {
-  const [directors, board] = await Promise.all([
-    listLeadership("joint-director"),
+  const [board, directors] = await Promise.all([
     listLeadership("advisory"),
+    listLeadership("joint-director"),
   ]);
-  if (directors.length === 0 && board.length === 0) return null;
+  if (board.length === 0 && directors.length === 0) return null;
   return (
     <section className="flex flex-col gap-8">
       <Reveal>
         <SectionHeader
           eyebrow="Leadership"
-          title="Directed by two Joint Directors, guided by university leadership"
-          description="Executive leadership guides day-to-day research and thesis supervision, backed by an Advisory Board across the university."
+          title="Guided by university leadership, directed by two Joint Directors"
+          description="An Advisory Board of university leadership guides MRSL's strategic direction, while two Joint Directors lead day-to-day research and thesis supervision."
           action={<MoreLink href="/leadership">Full leadership &amp; structure</MoreLink>}
         />
       </Reveal>
+      {board.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+            Advisory Board
+          </h3>
+          <RevealGroup className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {board.map((member, i) => {
+              const seat = advisorySeatOf(member.designation, i);
+              return (
+                <RevealItem key={member.id} className="h-full min-w-0">
+                  <LeaderCard
+                    person={member}
+                    size="md"
+                    seat={seat}
+                    clampMessage
+                    className={seat === "Chairman" ? "border-primary/35 shadow-sm" : undefined}
+                  />
+                </RevealItem>
+              );
+            })}
+          </RevealGroup>
+        </div>
+      ) : null}
       {directors.length > 0 ? (
         <div className="flex flex-col gap-3">
           <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             Executive Leadership · Joint Directors
           </h3>
-          <ul className="grid w-full gap-4 md:grid-cols-2">
+          <RevealGroup className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((d) => (
-              <li key={d.id}>
+              <RevealItem key={d.id} className="h-full min-w-0">
                 <LeaderCard person={d} size="lg" clampMessage />
-              </li>
+              </RevealItem>
             ))}
-          </ul>
+          </RevealGroup>
         </div>
-      ) : null}
-      {board.length > 0 ? (
-        <Reveal className="bg-card flex flex-col gap-4 rounded-xl border p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-              Advisory Board
-            </h3>
-            <MoreLink href="/leadership">Messages &amp; full board</MoreLink>
-          </div>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {board.map((member, i) => (
-              <li key={member.id} className="min-w-0">
-                <Link
-                  href={`/people/${member.slug}`}
-                  className="hover:bg-accent/50 group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg p-2 transition-colors"
-                >
-                  <span className="relative block aspect-[4/5] w-10 shrink-0">
-                    <PersonPhoto
-                      person={member}
-                      fill
-                      rounded="rounded-md"
-                      sizes="40px"
-                      className="ring-border ring-1"
-                    />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="group-hover:text-primary truncate text-sm font-semibold leading-snug">
-                      {member.fullName}
-                    </span>
-                    <span className="text-muted-foreground truncate text-xs">
-                      {advisorySeatOf(member.designation, i)}
-                      {member.designation ? ` · ${member.designation}` : ""}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Reveal>
       ) : null}
     </section>
   );

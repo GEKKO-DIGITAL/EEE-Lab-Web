@@ -297,7 +297,7 @@ export default async function PersonPage({ params }: Props) {
               <Row label="Lab position">{LAB_ROLE_LABEL[person.labRole]}</Row>
             ) : null}
             {person.staffId ? (
-              <Row label="Staff ID">
+              <Row label="ID">
                 <span className="num">{person.staffId}</span>
               </Row>
             ) : null}

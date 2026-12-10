@@ -81,7 +81,7 @@ export function LeaderMessagePreview({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="text-primary relative z-10 inline-flex items-center gap-1 pl-3.5 text-xs font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="text-primary relative z-20 inline-flex items-center gap-1 pl-3.5 text-xs font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         >
           Read full message
         </button>
