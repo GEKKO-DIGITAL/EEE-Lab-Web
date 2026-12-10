@@ -8,6 +8,7 @@ import {
   ALUMNI_SPOTLIGHT_LIMIT,
   EVENT_TYPE_LABEL,
   LAB_ROLE_LABEL,
+  MENTOR_SPOTLIGHT_LIMIT,
   STUDENT_SPOTLIGHT_LIMIT,
   type PersonPublic,
 } from "@eee/schemas";
@@ -40,7 +41,13 @@ import { listFeaturedEvents } from "@/features/events/events.repo";
 import { listLandingGallerySlides } from "@/features/gallery/gallery.repo";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
 import { listFeaturedPapers, listRecentPapers } from "@/features/papers/papers.repo";
-import { listAllAlumni, listLabStudents, listLeadership } from "@/features/people/people.repo";
+import {
+  listAllAlumni,
+  listLabStudents,
+  listLeadership,
+  listMentors,
+} from "@/features/people/people.repo";
+import { MentorSpotlightCarousel } from "@/features/people/components/mentor-spotlight-carousel";
 import { listResearchAreas } from "@/features/research/research.repo";
 import { getSiteSettings } from "@/features/site/site.repo";
 import { formatDate } from "@/lib/format";
@@ -609,9 +616,10 @@ function pickHighlightedAlumni(
 }
 
 async function CommunitySection() {
-  const [students, alumni, directors] = await Promise.all([
+  const [students, alumni, mentors, directors] = await Promise.all([
     listLabStudents(),
     listAllAlumni(),
+    listMentors(),
     listLeadership("joint-director"),
   ]);
   const latestBatches = [...new Set(students.map((s) => s.batch).filter(Boolean))]
@@ -636,6 +644,7 @@ async function CommunitySection() {
     .filter((g) => g.count > 0);
   const highlightedStudents = pickHighlightedStudents(students, STUDENT_SPOTLIGHT_LIMIT);
   const highlightedAlumni = pickHighlightedAlumni(alumni, ALUMNI_SPOTLIGHT_LIMIT);
+  const highlightedMentors = pickHighlightedAlumni(mentors, MENTOR_SPOTLIGHT_LIMIT);
 
   return (
     <section className="flex flex-col gap-8">
@@ -869,6 +878,41 @@ async function CommunitySection() {
             </div>
           </Reveal>
         </Spotlight>
+
+        {mentors.length > 0 ? (
+          <Spotlight variant="card" className="h-full rounded-xl">
+            <Reveal
+              delay={0.14}
+              className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-5 sm:p-6"
+            >
+              <span
+                aria-hidden="true"
+                className="from-primary/45 via-trace/35 pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] bg-gradient-to-r to-transparent"
+              />
+              <MaterialsWatermark className="text-primary/[0.05] pointer-events-none -bottom-6 -right-8 z-0 h-32 w-auto dark:text-sky-200/[0.045]" />
+              <div className="relative z-10 flex items-start justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <h3 className="font-display text-xl font-semibold">Mentors</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Senior alumni guiding MRSL researchers in thesis work, publications and graduate
+                    study.
+                  </p>
+                </div>
+                <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
+                  {mentors.length}
+                </span>
+              </div>
+
+              <div className="relative z-10">
+                <MentorSpotlightCarousel mentors={highlightedMentors} />
+              </div>
+
+              <div className="relative z-10 mt-auto pt-1">
+                <MoreLink href="/people/mentors">Meet all mentors</MoreLink>
+              </div>
+            </Reveal>
+          </Spotlight>
+        ) : null}
       </div>
     </section>
   );

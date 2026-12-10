@@ -33,6 +33,12 @@ export const PUBLIC_NAV: NavItem[] = [
         description: "Where lab alumni went next",
         icon: "briefcase",
       },
+      {
+        label: "Mentors",
+        href: "/people/mentors",
+        description: "Senior alumni guiding MRSL researchers",
+        icon: "award",
+      },
     ],
   },
   { label: "Research", href: "/research" },
@@ -58,6 +64,7 @@ export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
     items: [
       { label: "Running students", href: "/people/students" },
       { label: "Alumni", href: "/people/alumni" },
+      { label: "Mentors", href: "/people/mentors" },
     ],
   },
   {

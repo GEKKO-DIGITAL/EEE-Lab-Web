@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { siteConfig } from "@/config/site";
 import { listNews } from "@/features/news/news.repo";
 import { listPapers } from "@/features/papers/papers.repo";
-import { listPeople } from "@/features/people/people.repo";
+import { listMentors, listPeople } from "@/features/people/people.repo";
 import { listResearchAreas } from "@/features/research/research.repo";
 
 export const revalidate = 3600;
@@ -14,6 +14,7 @@ const STATIC = [
   "/people/teachers",
   "/people/students",
   "/people/alumni",
+  "/people/mentors",
   "/papers",
   "/news",
   "/research",
@@ -25,11 +26,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteConfig.url.replace(/\/$/, "");
   const url = (p: string) => `${base}${p}`;
 
-  const [areas, teachers, students, alumni, papers, news] = await Promise.all([
+  const [areas, teachers, students, alumni, mentors, papers, news] = await Promise.all([
     listResearchAreas(),
     listPeople({ type: "teacher", limit: 200 }),
     listPeople({ type: "student", limit: 500 }),
     listPeople({ type: "alumni", limit: 500 }),
+    listMentors(500),
     listPapers({ limit: 500 }),
     listNews({ limit: 200, role: null }),
   ]);
@@ -53,7 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     0.7,
   );
   push(
-    [...teachers.items, ...students.items, ...alumni.items].map((p) => ({
+    [...teachers.items, ...students.items, ...alumni.items, ...mentors].map((p) => ({
       path: `/people/${p.slug}`,
     })),
     0.5,

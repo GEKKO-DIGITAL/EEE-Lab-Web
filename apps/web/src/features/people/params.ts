@@ -4,6 +4,7 @@ import { pageParams, personType } from "@eee/schemas";
 
 export const peopleListQuery = pageParams.extend({
   type: personType.default("student"),
+  mentor: z.coerce.boolean().optional(),
   batch: z.string().max(20).optional(),
   area: z.string().max(64).optional(),
   q: z.string().max(80).optional(),
@@ -14,6 +15,7 @@ export const PEOPLE_SEGMENTS = {
   teachers: "teacher",
   students: "student",
   alumni: "alumni",
+  mentors: "alumni",
 } as const;
 export type PeopleSegment = keyof typeof PEOPLE_SEGMENTS;
 
@@ -37,5 +39,11 @@ export const PEOPLE_COPY: Record<
     title: "Alumni",
     description:
       "Lab alumni and where they went next: universities and countries around the world.",
+  },
+  mentors: {
+    eyebrow: "People · Mentors",
+    title: "Mentors",
+    description:
+      "Senior alumni who guide MRSL students in research, thesis work and graduate pathways.",
   },
 };
