@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import { ResearchCard } from "@/components/cards/research-card";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { listResearchAreas } from "@/features/research/research.repo";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Research areas",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Research Areas",
   description:
-    "The department's research groups, from power systems to biomedical instrumentation.",
-};
+    "Core research themes at the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC — computational materials science, DFT, perovskites, and materials simulation.",
+  path: "/research",
+});
 export const revalidate = 1800;
 
 export default async function ResearchPage() {

@@ -3,10 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
+import { JsonLd } from "@/components/shared/json-ld";
 import { Container } from "@/components/shared/page-header";
 import { PhotoGrid } from "@/features/gallery/components/photo-grid";
 import { getAlbumBySlug, listPhotos } from "@/features/gallery/gallery.repo";
 import { formatDate } from "@/lib/format";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
+import { resolveUrl } from "@/lib/storage";
 
 export const revalidate = 1800;
 
@@ -16,7 +19,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const a = await getAlbumBySlug(slug);
   if (!a || a.status !== "published") notFound();
-  return { title: a.title, description: a.description ?? undefined };
+  const coverUrl = await resolveUrl(a.coverPath).catch(() => null);
+  return buildPageMetadata({
+    title: a.title,
+    description:
+      a.description ??
+      `${a.title} photo album from the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC.`,
+    path: `/gallery/${a.slug}`,
+    image: coverUrl,
+  });
 }
 
 export default async function AlbumPage({ params }: Props) {
@@ -26,6 +37,13 @@ export default async function AlbumPage({ params }: Props) {
   const photos = await listPhotos(album.id);
   return (
     <Container className="flex flex-col gap-8 py-10 sm:py-14">
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Gallery", path: "/gallery" },
+          { name: album.title, path: `/gallery/${album.slug}` },
+        ])}
+      />
       <Link
         href="/gallery"
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"

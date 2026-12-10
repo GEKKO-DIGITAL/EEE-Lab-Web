@@ -21,6 +21,7 @@ import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { JsonLd } from "@/components/shared/json-ld";
 import { listAchievementsForPerson } from "@/features/achievements/achievements.repo";
 import { listPapersByAuthor } from "@/features/papers/papers.repo";
 import { profilePublicationKey } from "@/features/papers/profile-sync";
@@ -32,6 +33,7 @@ import { getPersonById, getPersonBySlug, toMember, toPublic } from "@/features/p
 import { listProjects } from "@/features/projects/projects.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { getViewer } from "@/lib/auth/session";
+import { buildBreadcrumbJsonLd, buildPersonJsonLd, seoImageUrl } from "@/lib/seo";
 
 // Sections that are switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
 const showProjects = !isPublicRouteDisabled("/projects");
@@ -51,10 +53,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     if (!canPreview) notFound(); // a real 404 status, not a 200 with noindex
   }
   const pub = await toPublic(p);
+  const description = p.headline ?? personSubtitle(pub);
+  const img = p.visibility === "public" ? seoImageUrl(pub.photoPath) : null;
+  const canonical = `/people/${p.slug}`;
   return {
     title: p.fullName,
-    description: p.headline ?? personSubtitle(pub),
-    ...(p.visibility !== "public" ? { robots: { index: false, follow: false } } : {}),
+    description,
+    alternates: { canonical },
+    ...(p.visibility !== "public"
+      ? { robots: { index: false, follow: false } }
+      : {
+          openGraph: {
+            type: "profile",
+            title: `${p.fullName} · MRSL`,
+            description,
+            url: canonical,
+            firstName: p.firstName,
+            lastName: p.lastName,
+            ...(img ? { images: [{ url: img, alt: p.fullName }] } : {}),
+          },
+          twitter: {
+            card: "summary_large_image",
+            title: `${p.fullName} · MRSL`,
+            description,
+            ...(img ? { images: [img] } : {}),
+          },
+        }),
   };
 }
 
@@ -284,6 +308,18 @@ export default async function PersonPage({ params }: Props) {
 
   return (
     <Container className="flex flex-col gap-12 py-10 sm:py-14">
+      {raw.visibility === "public" ? (
+        <>
+          <JsonLd data={buildPersonJsonLd(person)} />
+          <JsonLd
+            data={buildBreadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: role.backLabel, path: role.backHref },
+              { name: person.fullName, path: `/people/${person.slug}` },
+            ])}
+          />
+        </>
+      ) : null}
       {raw.visibility === "hidden" ? (
         <div
           role="status"
