@@ -9,6 +9,7 @@ import { personSubtitle } from "@/components/cards/person-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { Button } from "@/components/ui/button";
+import { ChangePasswordSection } from "@/features/auth/components/change-password-section";
 import {
   getGraduationRequest,
   listGraduationRequestsPage,
@@ -36,6 +37,7 @@ export const metadata: Metadata = { title: "My profile" };
 
 export default async function ProfilePage() {
   const user = await requireMember();
+  const hasPasswordProvider = user.providers.includes("password");
   const person = user.personId ? await getPersonById(user.personId) : null;
 
   if (!person) {
@@ -77,6 +79,7 @@ export default async function ProfilePage() {
             )
           }
         />
+        <ChangePasswordSection hasPasswordProvider={hasPasswordProvider} />
       </div>
     );
   }
@@ -208,6 +211,7 @@ export default async function ProfilePage() {
         person={me}
         contact={contact}
         linkedPapers={linkedPapers}
+        hasPasswordProvider={hasPasswordProvider}
         pendingRequestCount={pendingRequestCount}
         requestsTabLabel={showPendingApprovals ? "Pending Approvals" : "Requests"}
         requests={

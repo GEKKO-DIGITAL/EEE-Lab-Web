@@ -516,16 +516,6 @@ export type PersonPublic = z.infer<typeof personPublicSchema>;
 /** Members see student ids; public does not. */
 export type PersonMember = PersonPublic & { studentId: string | null };
 
-/** Maximum number of students/alumni/mentors shown in the homepage People spotlight cards. */
-export const STUDENT_SPOTLIGHT_LIMIT = 4;
-export const ALUMNI_SPOTLIGHT_LIMIT = 5;
-export const MENTOR_SPOTLIGHT_LIMIT = 5;
-
-export function spotlightLimitFor(type: "student" | "alumni" | "mentor"): number {
-  if (type === "mentor") return MENTOR_SPOTLIGHT_LIMIT;
-  return type === "alumni" ? ALUMNI_SPOTLIGHT_LIMIT : STUDENT_SPOTLIGHT_LIMIT;
-}
-
 /** Whether a profile uses the academic/leadership section set (Advisory Board, Joint Directors, teachers). */
 export function isAcademicProfile(p: Pick<Person, "type" | "leadershipGroup">): boolean {
   return p.type === "teacher" || p.leadershipGroup !== null;

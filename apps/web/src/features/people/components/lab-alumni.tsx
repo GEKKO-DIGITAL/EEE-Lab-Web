@@ -1,13 +1,23 @@
 import Link from "next/link";
 
-import type { PersonPublic } from "@eee/schemas";
+import { PERSON_GENDER_LABEL, type PersonGender, type PersonPublic } from "@eee/schemas";
 
 import { MemberTile } from "@/components/cards/member-tile";
+import { PeopleUrlFilterControl } from "@/features/people/components/people-filter-control";
 import { listAllAlumni } from "@/features/people/people.repo";
 
 /** Alumni by destination country: shows where lab members go next. */
-export async function LabAlumni() {
-  const alumni = await listAllAlumni();
+export async function LabAlumni({ batch, gender }: { batch?: string; gender?: string }) {
+  const all = await listAllAlumni();
+  const batches = [...new Set(all.map((a) => a.batch).filter(Boolean) as string[])].sort((a, b) =>
+    b.localeCompare(a, undefined, { numeric: true }),
+  );
+  const activeBatch = batch && batches.includes(batch) ? batch : null;
+  const activeGender = gender === "male" || gender === "female" ? (gender as PersonGender) : null;
+  const alumni = all.filter(
+    (a) =>
+      (!activeBatch || a.batch === activeBatch) && (!activeGender || a.gender === activeGender),
+  );
   const byCountry = new Map<string, PersonPublic[]>();
   for (const a of alumni) {
     const key = a.country?.trim() || "Elsewhere";
@@ -22,7 +32,7 @@ export async function LabAlumni() {
   const institutions = new Set(alumni.map((a) => a.currentOrganization?.trim()).filter(Boolean))
     .size;
 
-  if (alumni.length === 0)
+  if (all.length === 0)
     return <p className="text-muted-foreground text-sm">No alumni listed yet.</p>;
 
   return (
@@ -41,13 +51,32 @@ export async function LabAlumni() {
           </div>
         ))}
       </dl>
-      <p className="text-muted-foreground text-sm">
-        Prefer a searchable list?{" "}
-        <Link href="/people/alumni?view=search" className="text-primary font-medium underline">
-          Open it here
-        </Link>
-        .
-      </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <p className="text-muted-foreground text-sm">
+          {activeBatch || activeGender
+            ? `${alumni.length} alumni${activeBatch ? ` in batch ${activeBatch}` : ""}${
+                activeGender ? ` · ${PERSON_GENDER_LABEL[activeGender]}` : ""
+              }. `
+            : null}
+          Prefer a searchable list?{" "}
+          <Link href="/people/alumni?view=search" className="text-primary font-medium underline">
+            Open it here
+          </Link>
+          .
+        </p>
+        <PeopleUrlFilterControl
+          basePath="/people/alumni"
+          gender={activeGender ?? ""}
+          batch={activeBatch ?? ""}
+          batches={batches}
+          align="end"
+        />
+      </div>
+      {groups.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          No alumni match the selected filters. Try clearing or changing your filter.
+        </p>
+      ) : null}
       {groups.map(([country, people]) => (
         <section key={country} aria-labelledby={`c-${country}`} className="flex flex-col gap-4">
           <h2
