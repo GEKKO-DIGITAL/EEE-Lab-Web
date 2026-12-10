@@ -52,7 +52,7 @@ const schema = z.object({
   summary: z.string().trim().max(600),
   description: z.string().trim().max(20_000),
   icon: z.string().max(40),
-  order: z.coerce.number().int().min(0).max(999),
+  order: z.number().int().min(0).max(999),
   active: z.boolean(),
 });
 type Values = z.infer<typeof schema>;
@@ -274,7 +274,17 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
                   <FormItem>
                     <FormLabel>Order</FormLabel>
                     <FormControl>
-                      <Input type="number" className="num" min={0} max={999} {...field} />
+                      <Input
+                        type="number"
+                        className="num"
+                        min={0}
+                        max={999}
+                        name={field.name}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        value={Number.isFinite(field.value) ? field.value : ""}
+                        onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                      />
                     </FormControl>
                   </FormItem>
                 )}
