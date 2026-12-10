@@ -2,12 +2,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Clock, MapPin, Users, Video } from "lucide-react";
 
-import { EVENT_TYPE_LABEL, type EventPublic, type PersonPublic } from "@eee/schemas";
+import {
+  EVENT_FORMAT_LABEL,
+  EVENT_TYPE_LABEL,
+  resolveEventFormat,
+  type EventPublic,
+  type PersonPublic,
+} from "@eee/schemas";
 
 import { PersonChip } from "@/components/cards/person-card";
 import { Container } from "@/components/shared/page-header";
 import { RichText } from "@/components/shared/rich-text";
 import { Badge } from "@/components/ui/badge";
+import { EventGallery } from "@/features/events/components/event-gallery";
 import { formatDate, formatDateRange, formatTime } from "@/lib/format";
 
 /** Shared between the public event page and the portal event page. */
@@ -88,6 +95,9 @@ export function EventDetail({
           {event.description ? (
             <RichText text={event.description} className="max-w-3xl text-[15px] leading-relaxed" />
           ) : null}
+          {event.galleryUrls?.length ? (
+            <EventGallery urls={event.galleryUrls} title={event.title} />
+          ) : null}
           {organizers.length > 0 ? (
             <section className="flex flex-col gap-3">
               <h2 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
@@ -119,12 +129,24 @@ export function EventDetail({
               {formatTime(event.startAt)}
               {event.endAt ? ` – ${formatTime(event.endAt)}` : ""}
             </Fact>
-            <Fact
-              icon={event.isOnline ? Video : MapPin}
-              label={event.isOnline ? "Format" : "Venue"}
-            >
-              {event.isOnline ? "Online" : (event.location ?? "To be announced")}
-            </Fact>
+            {(() => {
+              const fmt = resolveEventFormat(event);
+              return (
+                <>
+                  <Fact icon={fmt === "onsite" ? MapPin : Video} label="Format">
+                    {EVENT_FORMAT_LABEL[fmt]}
+                  </Fact>
+                  {fmt !== "online" || event.location ? (
+                    <Fact
+                      icon={fmt === "online" ? Video : MapPin}
+                      label={fmt === "online" ? "Platform" : "Venue"}
+                    >
+                      {event.location ?? "To be announced"}
+                    </Fact>
+                  ) : null}
+                </>
+              );
+            })()}
             {event.capacity != null ? (
               <Fact icon={Users} label="Capacity">
                 <span className="num">

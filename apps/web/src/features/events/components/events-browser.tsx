@@ -5,7 +5,13 @@ import Link from "next/link";
 import { CalendarX2 } from "lucide-react";
 import { parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
 
-import { EVENT_TYPE_LABEL, eventType, type EventPublic, type Page } from "@eee/schemas";
+import {
+  EVENT_TYPE_LABEL,
+  eventType,
+  formatEventWhere,
+  type EventPublic,
+  type Page,
+} from "@eee/schemas";
 
 import type { ColumnDef } from "@/components/admin/data-table";
 import { EventCard } from "@/components/cards/event-card";
@@ -75,7 +81,7 @@ export function EventsBrowser({
         header: "Where",
         cell: ({ row }) => (
           <span className="text-muted-foreground block max-w-[16rem] truncate">
-            {row.original.isOnline ? "Online" : (row.original.location ?? "To be announced")}
+            {formatEventWhere(row.original, "To be announced")}
           </span>
         ),
         meta: { className: "hidden md:table-cell" },

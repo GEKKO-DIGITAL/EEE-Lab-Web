@@ -5,7 +5,12 @@ import Link from "next/link";
 import { parseAsStringEnum, useQueryStates } from "nuqs";
 import { Plus, Star, Trash2 } from "lucide-react";
 
-import { EVENT_TYPE_LABEL, publishStatus, type PublishStatus } from "@eee/schemas";
+import {
+  EVENT_TYPE_LABEL,
+  formatEventWhere,
+  publishStatus,
+  type PublishStatus,
+} from "@eee/schemas";
 
 import { AdminTable } from "@/components/admin/admin-table";
 import { ConfirmAction } from "@/components/admin/confirm-action";
@@ -38,8 +43,7 @@ export function EventsAdminTable() {
               {row.original.title}
             </p>
             <p className="text-muted-foreground truncate text-xs">
-              {EVENT_TYPE_LABEL[row.original.type]} ·{" "}
-              {row.original.isOnline ? "Online" : (row.original.location ?? "TBA")} ·{" "}
+              {EVENT_TYPE_LABEL[row.original.type]} · {formatEventWhere(row.original, "TBA")} ·{" "}
               {row.original.audience}
             </p>
           </div>

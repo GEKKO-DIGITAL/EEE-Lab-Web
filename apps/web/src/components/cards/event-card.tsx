@@ -2,7 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { MapPin, Video } from "lucide-react";
 
-import { EVENT_TYPE_LABEL, type EventPublic } from "@eee/schemas";
+import {
+  EVENT_TYPE_LABEL,
+  formatEventWhere,
+  resolveEventFormat,
+  type EventPublic,
+} from "@eee/schemas";
 
 import { Badge } from "@/components/ui/badge";
 import { formatDay, formatMonth, formatTime } from "@/lib/format";
@@ -64,14 +69,12 @@ export function EventCard({
           {event.title}
         </span>
         <span className="text-muted-foreground flex items-center gap-1.5 truncate text-[13px]">
-          {event.isOnline ? (
+          {resolveEventFormat(event) === "online" ? (
             <Video className="size-3.5 shrink-0" />
           ) : (
             <MapPin className="size-3.5 shrink-0" />
           )}
-          <span className="truncate">
-            {event.isOnline ? "Online" : (event.location ?? "Venue to be announced")}
-          </span>
+          <span className="truncate">{formatEventWhere(event)}</span>
         </span>
       </div>
     </Link>

@@ -192,6 +192,80 @@ export async function withCoverUpdate<T>(
   return { coverPath, change, result };
 }
 
+export type GalleryItemRef = { kind: "existing"; id: string } | { kind: "new"; mediaId: string };
+
+/** Extract a stable browser-safe identifier for an already-stored gallery path. */
+export function mediaRefIdOf(path: string): string {
+  return parseMediaPath(path)?.id ?? path;
+}
+
+/**
+ * Atomically reconcile an ordered list of stored + newly uploaded gallery images (capped at `maxItems`):
+ * - `items === undefined`: preserves `previousPaths` untouched.
+ * - `kind: "existing"` entries must match an existing path on the record (prevents path injection).
+ * - `kind: "new"` entries are claimed via `claimUploadedMedia`; if any claim or `writeFn` throws,
+ *   all newly claimed uploads are released so retries remain possible.
+ * - Removed old paths are deleted only after `writeFn` succeeds.
+ */
+export async function withMediaGalleryUpdate<T>(
+  opts: {
+    kind: MediaKind;
+    items: readonly GalleryItemRef[] | undefined;
+    previousPaths: readonly string[] | undefined;
+    maxItems: number;
+    actor: Pick<User, "uid">;
+    canOverrideOwner?: boolean;
+  },
+  writeFn: (resolved: { galleryPaths: string[] }) => Promise<T>,
+): Promise<{ galleryPaths: string[]; result: T }> {
+  const previous = [...(opts.previousPaths ?? [])];
+  if (opts.items === undefined) {
+    const result = await writeFn({ galleryPaths: previous });
+    return { galleryPaths: previous, result };
+  }
+
+  const prevById = new Map<string, string>();
+  for (const p of previous) {
+    prevById.set(mediaRefIdOf(p), p);
+  }
+
+  const nextPaths: string[] = [];
+  const seen = new Set<string>();
+  const newlyClaimed: string[] = [];
+
+  try {
+    for (const item of opts.items.slice(0, opts.maxItems)) {
+      if (item.kind === "existing") {
+        const matched = prevById.get(item.id);
+        if (matched && !seen.has(matched)) {
+          seen.add(matched);
+          nextPaths.push(matched);
+        }
+        continue;
+      }
+      const claimed = await claimUploadedMedia({
+        kind: opts.kind,
+        mediaId: item.mediaId,
+        actor: opts.actor,
+        canOverrideOwner: opts.canOverrideOwner,
+      });
+      newlyClaimed.push(claimed.path);
+      if (!seen.has(claimed.path)) {
+        seen.add(claimed.path);
+        nextPaths.push(claimed.path);
+      }
+    }
+
+    const result = await writeFn({ galleryPaths: nextPaths });
+    const kept = new Set(nextPaths);
+    await Promise.all(previous.filter((p) => !kept.has(p)).map((p) => dropMediaObject(p)));
+    return { galleryPaths: nextPaths, result };
+  } catch (err) {
+    await Promise.all(newlyClaimed.map((p) => releaseUploadedMedia(p)));
+    throw err;
+  }
+}
+
 /** Best-effort delete for objects under `media/`; ignores legacy external fixture URLs. */
 export async function dropMediaObject(path: string | null | undefined) {
   if (!path || !parseMediaPath(path)) return;

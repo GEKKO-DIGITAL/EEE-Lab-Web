@@ -313,6 +313,8 @@ export const personSchema = baseDoc.extend({
   paperCount: z.number().int().min(0).default(0),
   projectCount: z.number().int().min(0).default(0),
   visibility: personVisibility.default("public"),
+  /** Highlights a student or alumnus in the homepage People spotlight. */
+  featured: z.boolean().optional(),
   /** Linked account uid, if the person has signed up. */
   userUid: z.string().nullable().default(null),
   /** Display priority for teachers (lower first). */
@@ -428,6 +430,7 @@ export const personAdminInput = z.object({
   contactEmails: contactEmailsInput,
   contactPhones: contactPhonesInput,
   visibility: personVisibility.default("public"),
+  featured: z.boolean().optional(),
   rank: z.coerce.number().int().min(0).max(999).default(100),
   leadershipGroup: leadershipGroup.nullable().default(null),
   labRole: labRole.nullable().default(null),
@@ -470,6 +473,7 @@ export const personPublicSchema = personSchema.pick({
   paperCount: true,
   projectCount: true,
   rank: true,
+  featured: true,
   supervisorKey: true,
   supervisorPersonId: true,
   thesisTeam: true,

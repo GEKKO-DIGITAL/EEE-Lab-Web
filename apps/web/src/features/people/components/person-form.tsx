@@ -95,6 +95,7 @@ const schema = z.object({
   otherInfo: z.string().trim().max(50_000),
   publicEmail: z.string().trim().email("Enter a valid email").or(z.literal("")),
   visibility: personVisibility,
+  featured: z.boolean(),
   leadershipGroup: z.enum(["none", ...leadershipGroup.options]),
   labRole: z.enum(["none", ...labRole.options]),
   staffId: z.string().trim().max(20),
@@ -162,6 +163,7 @@ export function PersonForm({
       otherInfo: person?.otherInfo ?? "",
       publicEmail: person?.publicEmail ?? "",
       visibility: person?.visibility ?? "public",
+      featured: Boolean(person?.featured),
       leadershipGroup:
         person?.leadershipGroup &&
         (leadershipGroup.options as readonly string[]).includes(person.leadershipGroup)
@@ -211,6 +213,7 @@ export function PersonForm({
         data: {
           ...v,
           graduationYear: v.graduationYear ? Number(v.graduationYear) : null,
+          featured: v.type === "student" || v.type === "alumni" ? v.featured : false,
           leadershipGroup: v.leadershipGroup === "none" ? null : v.leadershipGroup,
           labRole: advisorySubmit || v.labRole === "none" ? null : v.labRole,
           staffId: advisorySubmit ? "" : v.staffId,
@@ -862,28 +865,56 @@ export function PersonForm({
         </FormSection>
 
         <FormSection title="Visibility">
-          <FormField
-            control={form.control}
-            name="visibility"
-            render={({ field }) => (
-              <FormItem className="min-w-0 sm:max-w-xs">
-                <FormLabel>Who can see this profile</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="public">Everyone</SelectItem>
-                    <SelectItem value="members">Signed-in members only</SelectItem>
-                    <SelectItem value="hidden">Hidden</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          <div className="flex flex-col gap-4">
+            <FormField
+              control={form.control}
+              name="visibility"
+              render={({ field }) => (
+                <FormItem className="min-w-0 sm:max-w-xs">
+                  <FormLabel>Who can see this profile</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="public">Everyone</SelectItem>
+                      <SelectItem value="members">Signed-in members only</SelectItem>
+                      <SelectItem value="hidden">Hidden</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {academic ? (
+              <FormField
+                control={form.control}
+                name="featured"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start gap-2.5 space-y-0 rounded-lg border p-3.5 sm:max-w-md">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                        className="mt-0.5"
+                      />
+                    </FormControl>
+                    <div className="flex flex-col gap-0.5 leading-snug">
+                      <FormLabel className="cursor-pointer font-medium">
+                        Highlight on homepage
+                      </FormLabel>
+                      <FormDescription className="text-xs">
+                        Spotlight this {type === "alumni" ? "alumnus" : "student"} in the People
+                        section on the home page.
+                      </FormDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
+            ) : null}
+          </div>
         </FormSection>
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">

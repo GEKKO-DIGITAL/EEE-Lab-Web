@@ -122,6 +122,7 @@ function hydratePersonDefaults(p: Person): Person {
     claimEmails: p.claimEmails ?? [],
     searchTokens: p.searchTokens ?? [],
     labRole: knownLabRole,
+    featured: Boolean(p.featured),
   };
 }
 
@@ -169,6 +170,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     paperCount: person.paperCount,
     projectCount: person.projectCount,
     rank: person.rank,
+    featured: Boolean(person.featured),
     leadershipGroup: person.leadershipGroup,
     labRole: person.labRole,
     staffId: person.staffId ?? null,
