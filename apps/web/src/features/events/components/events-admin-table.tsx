@@ -58,6 +58,7 @@ export function EventsAdminTable() {
             {formatDate(row.original.startAt)} · {formatTime(row.original.startAt)}
           </span>
         ),
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "reg",
