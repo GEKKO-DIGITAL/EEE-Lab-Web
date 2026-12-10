@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight, Globe2, GraduationCap, Users } from "lucide-react";
 import * as m from "motion/react-m";
 
-import { BorderBeam, CountUp, Spotlight } from "@/components/astryx";
+import { CountUp, Spotlight } from "@/components/astryx";
 import { cn } from "@/lib/utils";
 
 export type HeroStatItem = {
@@ -51,7 +51,6 @@ export function HeroStatsDeck({ items }: { items: HeroStatItem[] }) {
       variant="card"
       className="animate-rise relative self-end overflow-hidden rounded-2xl border border-white/20 bg-[#07164a]/65 p-1.5 shadow-[0_20px_50px_-20px_rgba(3,10,36,0.75)] backdrop-blur-xl [animation-delay:320ms]"
     >
-      <BorderBeam className="opacity-75" />
       {/* Subtle internal crystal hex mesh */}
       <svg
         aria-hidden="true"
