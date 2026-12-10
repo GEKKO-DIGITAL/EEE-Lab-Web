@@ -17,7 +17,7 @@ import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { getViewer } from "@/lib/auth/session";
 import { resolveUrl } from "@/lib/storage";
 
-export const revalidate = 600;
+export const revalidate = 1800;
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -38,10 +38,9 @@ export default async function PaperPage({ params }: Props) {
   const raw = await getPaperCached(id);
   if (!raw || raw.status !== "published") notFound();
   const paper = toPaperPublic(raw);
-  const [people, areas, viewer] = await Promise.all([
+  const [people, areas] = await Promise.all([
     getPeopleByIds(paper.authorIds),
     getResearchAreasByIds(paper.researchAreaIds),
-    getViewer(),
   ]);
   const authors = await Promise.all(people.map(toPublic));
   const byId = new Map(authors.map((a) => [a.id, a]));
@@ -50,6 +49,7 @@ export default async function PaperPage({ params }: Props) {
       ? await resolveUrl(raw.pdfPath, { private: true }).catch(() => null)
       : null;
   const canSeePdf = Boolean(pdfUrl);
+  const viewer = paper.hasPdf && !canSeePdf ? await getViewer() : null;
 
   return (
     <Container className="flex flex-col gap-10 py-10 sm:py-14">

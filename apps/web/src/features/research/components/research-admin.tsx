@@ -52,7 +52,7 @@ const schema = z.object({
   summary: z.string().trim().max(600),
   description: z.string().trim().max(20_000),
   icon: z.string().max(40),
-  order: z.coerce.number().int().min(0).max(999),
+  order: z.coerce.number<number>().int().min(0).max(999),
   active: z.boolean(),
 });
 type Values = z.infer<typeof schema>;

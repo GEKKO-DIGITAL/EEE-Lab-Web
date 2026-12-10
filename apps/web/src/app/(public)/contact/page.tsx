@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title: "Contact",
   description: "Reach the department office, admissions and research groups.",
 };
-export const revalidate = 600;
+export const revalidate = 3600;
 
 export default async function ContactPage() {
   const s = await getSiteSettings();

@@ -5,7 +5,7 @@ import { NewsArticle } from "@/features/news/components/news-article";
 import { audiencesFor, getNewsBySlug, toNewsPublic } from "@/features/news/news.repo";
 import { getViewer } from "@/lib/auth/session";
 
-export const revalidate = 300;
+export const revalidate = 600;
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -25,8 +25,10 @@ export default async function NewsItemPage({ params }: Props) {
   const { slug } = await params;
   const raw = await getNewsBySlug(slug);
   if (!raw || raw.status !== "published") notFound();
-  const viewer = await getViewer();
-  if (!audiencesFor(viewer?.role ?? null).includes(raw.audience)) notFound();
+  if (raw.audience !== "public") {
+    const viewer = await getViewer();
+    if (!audiencesFor(viewer?.role ?? null).includes(raw.audience)) notFound();
+  }
   const item = await toNewsPublic(raw);
   return <NewsArticle item={item} backHref="/news" backLabel="News & notices" />;
 }

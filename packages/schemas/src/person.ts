@@ -382,8 +382,8 @@ export const phoneEntrySchema = z
     return digits >= 7 && digits <= 15;
   }, "Enter a valid phone number (7–15 digits, e.g. +880 1712-345678)");
 
-const contactEmailsInput = z.array(email).max(3).default([]);
-const contactPhonesInput = z.array(phoneEntrySchema).max(3).default([]);
+const contactEmailsList = z.array(email).max(3);
+const contactPhonesList = z.array(phoneEntrySchema).max(3);
 
 /** Fields editable by the person themself. */
 export const personSelfUpdateInput = z.object({
@@ -403,8 +403,8 @@ export const personSelfUpdateInput = z.object({
   phone: optionalPhoneSchema.optional(),
   /** @deprecated Prefer contactEmails; kept for one release of form compat. */
   personalEmail: email.optional().or(z.literal("")),
-  contactEmails: contactEmailsInput.optional(),
-  contactPhones: contactPhonesInput.optional(),
+  contactEmails: contactEmailsList.optional(),
+  contactPhones: contactPhonesList.optional(),
   /** Undefined keeps the current photo; null removes it; string commits a new upload. */
   photoMediaId: mediaIdSchema.nullable().optional(),
   /** Undefined keeps the current CV; null removes it; string commits a new uploaded PDF. */
@@ -436,8 +436,8 @@ export const personAdminInput = z.object({
   books: z.array(profileListItem).max(50).optional(),
   otherInfo: profileBioText.optional().or(z.literal("")),
   publicEmail: email.optional().or(z.literal("")),
-  contactEmails: contactEmailsInput,
-  contactPhones: contactPhonesInput,
+  contactEmails: contactEmailsList.default([]),
+  contactPhones: contactPhonesList.default([]),
   visibility: personVisibility.default("public"),
   featured: z.boolean().optional(),
   rank: z.coerce.number().int().min(0).max(999).default(100),

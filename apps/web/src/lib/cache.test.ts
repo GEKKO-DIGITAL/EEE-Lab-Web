@@ -50,7 +50,7 @@ describe("cache helpers", () => {
 
     expect(mockUnstableCache).toHaveBeenCalledWith(expect.any(Function), ["test-items"], {
       tags: ["people"],
-      revalidate: 600,
+      revalidate: CACHE_TTL.catalog,
     });
 
     // In Vitest (DATA_SOURCE=memory), bypasses unstable_cache so each call sees fresh memory state.
