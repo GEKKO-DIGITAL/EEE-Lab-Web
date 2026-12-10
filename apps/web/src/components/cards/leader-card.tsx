@@ -3,7 +3,7 @@ import { Quote } from "lucide-react";
 
 import { advisorySeatOf, type PersonPublic } from "@eee/schemas";
 
-import { BorderBeam, Spotlight } from "@/components/astryx";
+import { Spotlight } from "@/components/astryx";
 import { LeaderMessagePreview } from "@/components/cards/leader-message-preview";
 import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { PersonPhoto } from "@/components/shared/person-photo";
@@ -33,7 +33,6 @@ export function LeaderCard({
 }) {
   const vertical = size === "xl";
   const featured = vertical || seat === "Chairman";
-  const showBeam = featured || size === "lg";
   return (
     <Spotlight variant="card" className="h-full rounded-xl">
       <article
@@ -45,14 +44,6 @@ export function LeaderCard({
           className,
         )}
       >
-        {showBeam ? (
-          <BorderBeam
-            className={cn(
-              "transition-opacity duration-500",
-              featured ? "opacity-55 group-hover:opacity-95" : "opacity-0 group-hover:opacity-75",
-            )}
-          />
-        ) : null}
         {/* Top accent energy line */}
         <span
           aria-hidden="true"
