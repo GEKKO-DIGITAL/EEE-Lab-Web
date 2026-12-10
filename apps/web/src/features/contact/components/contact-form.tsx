@@ -184,7 +184,7 @@ export function ContactForm() {
             <input tabIndex={-1} autoComplete="off" {...form.register("website")} />
           </label>
         </div>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-muted-foreground text-xs">We only use your email to reply.</p>
           <Button type="submit" disabled={pending} className="press">
             <Send className="size-4" /> {pending ? "Sending…" : "Send message"}

@@ -72,9 +72,12 @@ export default async function TeachPapersPage() {
         <Card>
           <CardContent className="divide-y p-0">
             {rows.map((p) => (
-              <div key={p.id} className="flex items-center gap-4 px-4 py-3.5">
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:flex-nowrap"
+              >
                 <span className="num text-muted-foreground w-12 shrink-0 text-sm">{p.year}</span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-auto">
                   <Link
                     href={
                       p.status === "published"
@@ -90,12 +93,14 @@ export default async function TeachPapersPage() {
                     {p.venue ? ` · ${p.venue}` : ""} · {PAPER_TYPE_LABEL[p.type]}
                   </p>
                 </div>
-                <StatusPill status={p.status} />
-                <Button variant="ghost" size="icon" asChild aria-label="Edit">
-                  <Link href={`/portal/teach/papers/${p.id}/edit`}>
-                    <Pencil className="size-4" />
-                  </Link>
-                </Button>
+                <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+                  <StatusPill status={p.status} />
+                  <Button variant="ghost" size="icon" asChild aria-label="Edit">
+                    <Link href={`/portal/teach/papers/${p.id}/edit`}>
+                      <Pencil className="size-4" />
+                    </Link>
+                  </Button>
+                </div>
               </div>
             ))}
           </CardContent>

@@ -66,7 +66,10 @@ export function DataTable<T>({
   const rows = table.getRowModel().rows;
 
   return (
-    <div className={cn("bg-card overflow-hidden rounded-xl border", className)}>
+    <div
+      aria-busy={loading || undefined}
+      className={cn("bg-card overflow-hidden rounded-xl border", className)}
+    >
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="bg-muted/40">
@@ -168,11 +171,14 @@ export function DataTable<T>({
             {loading
               ? Array.from({ length: rows.length === 0 ? 8 : 3 }).map((_, i) => (
                   <TableRow key={`sk-${i}`} className="hover:bg-transparent">
-                    {columns.map((_c, j) => (
-                      <TableCell key={j} className="py-3">
-                        <Skeleton className={cn("h-4", j === 0 ? "w-40" : "w-20")} />
-                      </TableCell>
-                    ))}
+                    {columns.map((c, j) => {
+                      const meta = (c.meta ?? {}) as { className?: string };
+                      return (
+                        <TableCell key={j} className={cn("py-3", meta.className)}>
+                          <Skeleton className={cn("h-4 max-w-full", j === 0 ? "w-40" : "w-20")} />
+                        </TableCell>
+                      );
+                    })}
                   </TableRow>
                 ))
               : null}

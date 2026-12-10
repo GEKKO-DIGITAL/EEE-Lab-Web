@@ -36,7 +36,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { spotlightLimitFor } from "@eee/schemas";
 import { setPersonFeaturedAction, setPersonMentorAction } from "@/features/people/admin-actions";
 import {
   allocateSupervisorAction,
@@ -135,21 +134,12 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
               disabled={pending}
               onSelect={() => {
                 const nextFeatured = !row.featured;
-                const cap = spotlightLimitFor(
-                  row.type === "alumni" ? (row.mentor ? "mentor" : "alumni") : "student",
-                );
                 run(
                   () => setPersonFeaturedAction({ id: row.id, featured: nextFeatured }),
-                  (data) => {
-                    if (!nextFeatured) return { title: "Removed from homepage spotlight" };
-                    const evicted = data?.unhighlighted ?? [];
-                    return {
-                      title: "Highlighted on homepage",
-                      description: evicted.length
-                        ? `Auto-unhighlighted ${evicted.join(", ")} (max ${cap} spotlight slots).`
-                        : undefined,
-                    };
-                  },
+                  () =>
+                    nextFeatured
+                      ? { title: "Highlighted on homepage" }
+                      : { title: "Removed from homepage spotlight" },
                 );
               }}
             >

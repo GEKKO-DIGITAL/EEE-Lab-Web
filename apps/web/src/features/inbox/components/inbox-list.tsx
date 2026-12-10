@@ -47,7 +47,7 @@ export function InboxList() {
         ]}
         allLabel={null}
       />
-      {pager.isPending ? (
+      {pager.isPending || (pager.isPlaceholderData && rows.length === 0) ? (
         <RowListSkeleton count={6} />
       ) : rows.length === 0 && !pager.hasPrev ? (
         <EmptyState
@@ -62,7 +62,10 @@ export function InboxList() {
           description="Messages from the public contact form land here."
         />
       ) : (
-        <Card>
+        <Card
+          aria-busy={pager.isFetching || undefined}
+          className={cn(pager.isPlaceholderData && "opacity-60 transition-opacity")}
+        >
           <CardContent className="divide-y p-0">
             {rows.map((m) => (
               <Link

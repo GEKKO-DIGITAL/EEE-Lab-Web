@@ -48,7 +48,7 @@ export function NewsBrowser({
         cell: ({ row }) => (
           <Link
             href={`${hrefBase}/${row.original.slug}`}
-            className="hover:text-primary flex min-w-0 max-w-xl items-center gap-1.5 font-medium"
+            className="hover:text-primary flex min-w-0 max-w-[11rem] items-center gap-1.5 font-medium sm:max-w-md md:max-w-xl"
           >
             {row.original.pinned ? <Pin className="text-copper size-3.5 shrink-0" /> : null}
             <span className="truncate">{row.original.title}</span>
@@ -66,6 +66,7 @@ export function NewsBrowser({
             {row.original.kind}
           </Badge>
         ),
+        meta: { className: "hidden sm:table-cell" },
       },
       ...(showAudience
         ? [

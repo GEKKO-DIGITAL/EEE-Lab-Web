@@ -12,6 +12,7 @@ import { MultimeterStat } from "@/components/eee/multimeter-stat";
 import { Icon } from "@/components/icons";
 import { JsonLd } from "@/components/shared/json-ld";
 import { Container, SectionHeader } from "@/components/shared/page-header";
+import { RichText } from "@/components/shared/rich-text";
 import { listPapers } from "@/features/papers/papers.repo";
 import { getPersonById, listPeople, toPublic } from "@/features/people/people.repo";
 import { listProjects } from "@/features/projects/projects.repo";
@@ -73,7 +74,7 @@ export default async function ResearchAreaPage({ params }: Props) {
         <ArrowLeft className="size-4" /> Research areas
       </Link>
       <header className="grid gap-8 lg:grid-cols-[1fr_320px]">
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           <span className="bg-accent text-accent-foreground flex size-12 items-center justify-center rounded-xl">
             <Icon name={area.icon} className="size-6" />
           </span>
@@ -84,11 +85,7 @@ export default async function ResearchAreaPage({ params }: Props) {
             <p className="text-muted-foreground max-w-2xl text-pretty text-lg">{area.summary}</p>
           ) : null}
           {area.description ? (
-            <div className="max-w-3xl space-y-4 text-pretty text-[15px] leading-relaxed">
-              {area.description.split(/\n{2,}/).map((p, i) => (
-                <p key={i}>{p}</p>
-              ))}
-            </div>
+            <RichText text={area.description} className="max-w-3xl text-[15px] leading-relaxed" />
           ) : null}
           {head ? (
             <div className="flex flex-col gap-1.5">
@@ -104,7 +101,7 @@ export default async function ResearchAreaPage({ params }: Props) {
             </div>
           ) : null}
         </div>
-        <div className="grid grid-cols-3 gap-3 lg:grid-cols-1">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-1">
           <MultimeterStat label="People" value={area.memberCount} />
           <MultimeterStat label="Papers" value={area.paperCount} />
           <MultimeterStat label="Projects" value={area.projectCount} />

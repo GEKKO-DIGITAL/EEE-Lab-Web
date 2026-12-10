@@ -1,10 +1,23 @@
 import { Container } from "@/components/shared/page-header";
-import { CardGridSkeleton, PageHeaderSkeleton } from "@/components/shared/skeletons";
+import { CardGridSkeleton } from "@/components/shared/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
     <Container className="flex flex-col gap-8 py-10 sm:py-14">
-      <PageHeaderSkeleton />
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-9 w-72 max-w-full" />
+        <Skeleton className="h-4 w-[28rem] max-w-full" />
+      </div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-8 w-20 rounded-full" />
+          ))}
+        </div>
+        <Skeleton className="h-9 w-24 self-end rounded-lg" />
+      </div>
       <CardGridSkeleton count={6} />
     </Container>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -20,6 +20,7 @@ export function useFirebaseAuth(mode: Mode, opts: { invite?: string } = {}) {
   const [busy, setBusy] = useState<null | "email" | "google">(null);
   const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   const finish = useCallback(
     async (idToken: string, signUp?: SignUpInput) => {
@@ -43,6 +44,8 @@ export function useFirebaseAuth(mode: Mode, opts: { invite?: string } = {}) {
       signUp?: SignUpInput,
       options: { mode?: Mode; displayName?: string } = {},
     ) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
       const effective = options.mode ?? mode;
       setBusy("email");
       setError(null);
@@ -61,6 +64,7 @@ export function useFirebaseAuth(mode: Mode, opts: { invite?: string } = {}) {
       } catch (e) {
         setError(friendlyAuthError((e as { code?: string })?.code));
       } finally {
+        inFlightRef.current = false;
         setBusy(null);
       }
     },
@@ -69,6 +73,8 @@ export function useFirebaseAuth(mode: Mode, opts: { invite?: string } = {}) {
 
   const withGoogle = useCallback(
     async (signUp?: SignUpInput) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
       setBusy("google");
       setError(null);
       try {
@@ -79,6 +85,7 @@ export function useFirebaseAuth(mode: Mode, opts: { invite?: string } = {}) {
       } catch (e) {
         setError(friendlyAuthError((e as { code?: string })?.code));
       } finally {
+        inFlightRef.current = false;
         setBusy(null);
       }
     },

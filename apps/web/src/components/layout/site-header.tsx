@@ -10,9 +10,9 @@ import { CommandPalette } from "@/features/search/components/command-palette";
 export function SiteHeader({ viewer = null }: { viewer?: ViewerChip | null }) {
   return (
     <header className="glass border-border/60 bg-background/65 sticky top-0 z-40 border-b backdrop-blur-lg">
-      <div className="mx-auto flex h-16 max-w-[1800px] items-center gap-3 px-4 sm:px-6 lg:px-10 2xl:px-16">
+      <div className="mx-auto flex h-16 max-w-[1800px] items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-10 2xl:px-16">
         <Logo withCrest />
-        <DesktopNav items={PUBLIC_NAV} className="ml-6 hidden lg:flex" />
+        <DesktopNav items={PUBLIC_NAV} className="ml-3 hidden lg:flex xl:ml-6" />
         <div className="ml-auto flex items-center gap-1.5">
           <CommandPalette />
           <ThemeToggle />

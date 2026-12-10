@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { parseAsString, parseAsStringEnum, useQueryStates } from "nuqs";
-import { Ban, KeyRound, Link2, MoreHorizontal, ShieldCheck, UserCog } from "lucide-react";
+import { Ban, KeyRound, Link2, Loader2, MoreHorizontal, ShieldCheck, UserCog } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -90,7 +90,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
         header: "Account",
         accessorFn: (r) => r.displayName,
         cell: ({ row }) => (
-          <div className="flex items-center gap-3">
+          <div className="flex max-w-[11rem] items-center gap-3 sm:max-w-none">
             <ProfileIcon kind={profileKindOf(row.original.role)} size="sm" />
             <div className="min-w-0">
               <p className="truncate font-medium">{row.original.displayName}</p>
@@ -104,6 +104,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
         header: "Role",
         accessorFn: (r) => r.role,
         cell: ({ row }) => <span className="text-sm">{ROLE_LABEL[row.original.role]}</span>,
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "status",
@@ -121,6 +122,7 @@ export function AccountsTable({ viewerRole }: { viewerRole: Role }) {
           ) : (
             <span className="text-muted-foreground text-xs">Not linked</span>
           ),
+        meta: { className: "hidden md:table-cell" },
       },
       {
         id: "lastLogin",
@@ -226,6 +228,7 @@ function RowMenu({
   onOpen: (k: "role" | "suspend" | "link") => void;
   onDone: () => void;
 }) {
+  const [busy, setBusy] = useState(false);
   const self = row.self;
   const ranks = outranks(viewerRole, row.role) && !self;
   const canRole = ranks && can(viewerRole, "accounts:assign-member-role");
@@ -235,23 +238,49 @@ function RowMenu({
   if (!canRole && !canSuspend && !canRevoke && !canLink) return null;
 
   async function reinstate() {
-    const res = await setAccountStatusAction({ uid: row.uid, status: "active" });
-    if (res.ok) {
-      toast.success("Account reinstated");
-      onDone();
-    } else toast.error(res.error.title, { description: res.error.description });
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await setAccountStatusAction({ uid: row.uid, status: "active" });
+      if (res.ok) {
+        toast.success("Account reinstated");
+        onDone();
+      } else toast.error(res.error.title, { description: res.error.description });
+    } catch {
+      toast.error("Could not reinstate account");
+    } finally {
+      setBusy(false);
+    }
   }
   async function revoke() {
-    const res = await revokeSessionsAction({ uid: row.uid });
-    if (res.ok) toast.success("Signed out of all devices");
-    else toast.error(res.error.title, { description: res.error.description });
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await revokeSessionsAction({ uid: row.uid });
+      if (res.ok) toast.success("Signed out of all devices");
+      else toast.error(res.error.title, { description: res.error.description });
+    } catch {
+      toast.error("Could not revoke sessions");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Account actions" data-no-row>
-          <MoreHorizontal className="size-4" />
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Account actions"
+          disabled={busy}
+          data-no-row
+        >
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <MoreHorizontal className="size-4" />
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
@@ -376,6 +405,7 @@ function RoleDialog({
             }
             disabled={pending || role === row.role}
           >
+            {pending ? <Loader2 className="size-4 animate-spin" /> : null}
             Update role
           </Button>
         </DialogFooter>
@@ -429,6 +459,7 @@ function SuspendDialog({
             }
             disabled={pending}
           >
+            {pending ? <Loader2 className="size-4 animate-spin" /> : null}
             Suspend
           </Button>
         </DialogFooter>
@@ -504,6 +535,7 @@ function LinkDialog({
               }
               disabled={pending || picked.length === 0}
             >
+              {pending ? <Loader2 className="size-4 animate-spin" /> : null}
               Link
             </Button>
           </div>

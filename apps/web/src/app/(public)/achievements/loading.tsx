@@ -1,5 +1,24 @@
-import { PublicListSkeleton } from "@/components/shared/skeletons";
+import { Container } from "@/components/shared/page-header";
+import { RowListSkeleton } from "@/components/shared/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
-  return <PublicListSkeleton filters={false} />;
+  return (
+    <Container className="flex flex-col gap-8 py-10 sm:py-14">
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-9 w-72 max-w-full" />
+        <Skeleton className="h-4 w-[28rem] max-w-full" />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-8 w-20 rounded-full" />
+          ))}
+        </div>
+        <Skeleton className="h-9 w-24 rounded-lg" />
+      </div>
+      <RowListSkeleton count={8} />
+    </Container>
+  );
 }

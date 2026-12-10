@@ -31,6 +31,7 @@ export function ImageUploadField({
   emptyTitle = "Upload a cover image",
   alt = "Cover preview",
   aspectClassName = "aspect-[16/9]",
+  imageClassName,
   disabled,
   className,
 }: {
@@ -42,8 +43,10 @@ export function ImageUploadField({
   description?: string;
   emptyTitle?: string;
   alt?: string;
-  /** Tailwind aspect utility for the preview frame (e.g. `aspect-square` for portraits). */
+  /** Tailwind aspect utility for the preview frame (e.g. `aspect-[4/5]` for portraits). */
   aspectClassName?: string;
+  /** Optional classes applied to the preview `<img>` (e.g. `object-top` for portraits). */
+  imageClassName?: string;
   disabled?: boolean;
   className?: string;
 }) {
@@ -97,6 +100,7 @@ export function ImageUploadField({
         <div
           role="status"
           aria-live="polite"
+          aria-busy="true"
           className="bg-card relative overflow-hidden rounded-lg border p-3"
         >
           <Skeleton className={cn(aspectClassName, "w-full max-w-md rounded-md")} />
@@ -117,14 +121,22 @@ export function ImageUploadField({
           >
             {/* Uploaded preview served by signed Storage URL or local demo route; avoids redundant next/image hop. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value.previewUrl} alt={alt} className="size-full object-cover" />
+            <img
+              src={value.previewUrl}
+              alt={alt}
+              className={cn(
+                "size-full object-cover",
+                kind === "person-photo" && "object-top",
+                imageClassName,
+              )}
+            />
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={disabled}
+              disabled={disabled || uploading}
               onClick={() => inputRef.current?.click()}
             >
               <Replace className="size-4" /> Replace
@@ -133,7 +145,7 @@ export function ImageUploadField({
               type="button"
               variant="ghost"
               size="sm"
-              disabled={disabled}
+              disabled={disabled || uploading}
               aria-label="Remove image"
               onClick={() => {
                 setUploadError(null);
@@ -148,7 +160,7 @@ export function ImageUploadField({
         <div
           onDragOver={(e) => {
             e.preventDefault();
-            if (!disabled) setDragging(true);
+            if (!disabled && !uploading) setDragging(true);
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => {
@@ -175,7 +187,7 @@ export function ImageUploadField({
             type="button"
             variant="outline"
             size="sm"
-            disabled={disabled}
+            disabled={disabled || uploading}
             onClick={() => inputRef.current?.click()}
             className="shrink-0"
           >

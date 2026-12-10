@@ -78,7 +78,7 @@ export async function SiteFooter() {
         ))}
       </div>
       <div className="relative border-t border-white/15">
-        <div className="mx-auto flex max-w-[1800px] flex-col gap-2 px-4 py-5 text-xs text-sky-100/70 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10 2xl:px-16">
+        <div className="mx-auto flex max-w-[1800px] flex-col gap-2 px-4 py-5 text-xs text-sky-100/70 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6 lg:px-10 2xl:px-16">
           <span>
             © {new Date().getFullYear()} {name}. All rights reserved.
           </span>

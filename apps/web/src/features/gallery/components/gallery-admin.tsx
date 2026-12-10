@@ -79,7 +79,7 @@ export function GalleryAdmin() {
                 <ImageIcon className="text-muted-foreground size-4" />
               )}
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 max-w-[10rem] sm:max-w-xs md:max-w-md">
               <p className="truncate font-medium">{row.original.title}</p>
               <p className="num text-muted-foreground text-xs">
                 {row.original.photoCount} photos

@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Write article" };
 export default async function NewNewsPage() {
   const viewer = await requirePermission("news:draft");
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <PortalPageHeader
         title="Write article"
         description={

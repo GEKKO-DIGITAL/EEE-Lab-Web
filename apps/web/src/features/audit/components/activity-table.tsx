@@ -63,13 +63,14 @@ export function ActivityTable() {
             {formatDate(row.original.at)} · {formatTime(row.original.at)}
           </span>
         ),
+        meta: { className: "hidden md:table-cell" },
       },
       {
         id: "actor",
         header: "Who",
         accessorFn: (r) => r.actorName,
         cell: ({ row }) => (
-          <div className="min-w-0">
+          <div className="min-w-0 max-w-[11rem] sm:max-w-none">
             <p className="truncate font-medium">{row.original.actorName}</p>
             <p className="text-muted-foreground text-xs">{ROLE_LABEL[row.original.actorRole]}</p>
           </div>
@@ -90,13 +91,14 @@ export function ActivityTable() {
         header: "Target",
         enableSorting: false,
         cell: ({ row }) => (
-          <div className="min-w-0">
+          <div className="min-w-0 max-w-[12rem] lg:max-w-xs">
             <p className="truncate">
               {row.original.targetLabel ?? <span className="text-muted-foreground">—</span>}
             </p>
             <p className="text-muted-foreground text-xs capitalize">{row.original.targetType}</p>
           </div>
         ),
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "diff",
@@ -136,6 +138,8 @@ function DiffSummary({ diff }: { diff: Record<string, unknown> | null }) {
     .slice(0, 4)
     .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`);
   return (
-    <span className="text-muted-foreground line-clamp-2 text-xs">{parts.join(" · ") || "—"}</span>
+    <span className="text-muted-foreground line-clamp-2 whitespace-normal text-xs">
+      {parts.join(" · ") || "—"}
+    </span>
   );
 }

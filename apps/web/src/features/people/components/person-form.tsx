@@ -563,9 +563,9 @@ export function PersonForm({
                 }}
                 label="Photo"
                 emptyTitle="Upload a profile photo"
-                description="JPG, PNG or WebP under 1 MB preferred. Larger photos are compressed automatically to 1 MB. Square crops work best. Replacing a photo removes the previous file."
+                description="JPG, PNG or WebP under 1 MB preferred. Larger photos are compressed automatically to 1 MB. Portrait (4:5) crops work best. Replacing a photo removes the previous file."
                 alt={person ? `${person.fullName} profile photo` : "Profile photo"}
-                aspectClassName="aspect-square max-w-[12rem]"
+                aspectClassName="aspect-[4/5] max-w-[12rem]"
                 disabled={pending}
               />
             </Fieldset>
@@ -1126,8 +1126,7 @@ export function PersonForm({
                           <FormDescription className="text-xs">
                             Spotlight this{" "}
                             {isMentor ? "mentor" : type === "alumni" ? "alumnus" : "student"} in the
-                            People section on the home page (max {type === "alumni" ? 5 : 4};
-                            highlighting a new one automatically rotates out the oldest).
+                            People section on the home page.
                           </FormDescription>
                         </div>
                       </FormItem>

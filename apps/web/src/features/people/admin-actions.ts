@@ -9,7 +9,6 @@ import {
   getDhakaYear,
   personAdminInput,
   personPrivateContactSchema,
-  spotlightLimitFor,
   type Person,
 } from "@eee/schemas";
 
@@ -26,7 +25,6 @@ import {
   getPersonById,
   getPersonByStudentId,
   getPrivateContact,
-  listFeaturedPeopleByType,
   savePerson,
   setPrivateContact,
   updatePerson,
@@ -141,54 +139,12 @@ function invalidatePerson(person: PersonCacheSnapshot, existing?: PersonCacheSna
   revalidatePath(`/people/${person.slug}`);
 }
 
-function spotlightOrderKey(p: Pick<Person, "featuredAt" | "updatedAt" | "createdAt">): string {
-  return p.featuredAt ?? p.updatedAt ?? p.createdAt ?? "";
-}
-
 function spotlightBucketFor(
   p: Pick<Person, "type" | "mentor">,
 ): "student" | "alumni" | "mentor" | null {
   if (p.type === "student") return "student";
   if (p.type === "alumni") return p.mentor ? "mentor" : "alumni";
   return null;
-}
-
-/**
- * Keep at most `spotlightLimitFor(bucket)` highlighted people (including `keepId`).
- * When over capacity, automatically un-highlights the oldest highlighted profile(s).
- */
-async function enforceSpotlightCap(opts: {
-  bucket: "student" | "alumni" | "mentor";
-  keepId: string;
-  now: string;
-  actor: Awaited<ReturnType<typeof requirePermission>>;
-  meta: Awaited<ReturnType<typeof requestMeta>>;
-}): Promise<string[]> {
-  const cap = spotlightLimitFor(opts.bucket);
-  const others = (await listFeaturedPeopleByType(opts.bucket)).filter((p) => p.id !== opts.keepId);
-  if (others.length < cap) return [];
-
-  // Keep the newest (cap - 1) others; evict the oldest highlighted ones.
-  const sortedNewestFirst = [...others].sort((a, b) => {
-    const cmp = spotlightOrderKey(b).localeCompare(spotlightOrderKey(a));
-    return cmp !== 0 ? cmp : b.id.localeCompare(a.id);
-  });
-  const toEvict = sortedNewestFirst.slice(cap - 1);
-
-  for (const evicted of toEvict) {
-    await updatePerson(evicted.id, { featured: false, featuredAt: null, updatedAt: opts.now });
-    await writeAudit({
-      actor: opts.actor,
-      action: "person.update",
-      targetType: "person",
-      targetId: evicted.id,
-      targetLabel: evicted.fullName,
-      diff: { featured: { from: true, to: false } },
-      ...opts.meta,
-    });
-    revalidatePath(`/people/${evicted.slug}`);
-  }
-  return toEvict.map((p) => p.fullName);
 }
 
 export async function savePersonAction(raw: unknown) {
@@ -288,18 +244,6 @@ export async function savePersonAction(raw: unknown) {
     }
 
     const meta = await requestMeta();
-    const bucket = spotlightBucketFor(person);
-    const unhighlighted =
-      person.featured && bucket
-        ? await enforceSpotlightCap({
-            bucket,
-            keepId: person.id,
-            now,
-            actor,
-            meta,
-          })
-        : [];
-
     const fieldDiff = existing ? diffOf(existing, person) : null;
     const diffExtra: Record<string, unknown> = { ...(fieldDiff ?? {}) };
     if (photoChange !== "unchanged") diffExtra.photo = photoChange;
@@ -322,7 +266,7 @@ export async function savePersonAction(raw: unknown) {
       revalidateTag(CACHE_TAGS.achievements);
       revalidateTag(CACHE_TAGS.research);
     }
-    return { id: person.id, slug: person.slug, unhighlighted };
+    return { id: person.id, slug: person.slug };
   });
 }
 
@@ -346,22 +290,13 @@ export async function setPersonFeaturedAction(raw: unknown) {
     }
     const nextFeatured = Boolean(featured);
     if (Boolean(existing.featured) === nextFeatured) {
-      return { id: existing.id, featured: nextFeatured, unhighlighted: [] as string[] };
+      return { id: existing.id, featured: nextFeatured };
     }
     const now = new Date().toISOString();
     const featuredAt = nextFeatured ? now : null;
     await updatePerson(existing.id, { featured: nextFeatured, featuredAt, updatedAt: now });
     const updated = { ...existing, featured: nextFeatured, featuredAt, updatedAt: now };
     const meta = await requestMeta();
-    const unhighlighted = nextFeatured
-      ? await enforceSpotlightCap({
-          bucket,
-          keepId: existing.id,
-          now,
-          actor,
-          meta,
-        })
-      : [];
     await writeAudit({
       actor,
       action: "person.update",
@@ -372,7 +307,7 @@ export async function setPersonFeaturedAction(raw: unknown) {
       ...meta,
     });
     invalidatePerson(updated, existing);
-    return { id: existing.id, featured: nextFeatured, unhighlighted };
+    return { id: existing.id, featured: nextFeatured };
   });
 }
 

@@ -54,7 +54,7 @@ export function ProjectDetail({
         </div>
       ) : null}
       <div className="grid gap-10 lg:grid-cols-[1fr_300px]">
-        <article className="flex flex-col gap-6">
+        <article className="flex min-w-0 flex-col gap-6">
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className="num text-[10px] uppercase tracking-wider">

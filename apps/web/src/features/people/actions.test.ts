@@ -792,7 +792,7 @@ describe("setPersonFeaturedAction (homepage spotlight toggle)", () => {
     if (!blockedTeacher.ok) expect(blockedTeacher.error.code).toBe("conflict");
   });
 
-  it("caps highlighted alumni at 5 and auto-unhighlights the oldest when a 6th is added", async () => {
+  it("allows unlimited highlighted alumni and students without auto-unhighlighting older ones", async () => {
     const admin = mkAlumniUser({
       uid: "admin-cap",
       email: "admin-cap@eee.edu",
@@ -813,22 +813,34 @@ describe("setPersonFeaturedAction (homepage spotlight toggle)", () => {
           featuredAt: i <= 5 ? `2026-12-10T10:0${i}:00.000Z` : null,
         }),
       );
+      await savePerson(
+        mkAlumniPerson({
+          id: `student-${i}`,
+          slug: `student-${i}`,
+          type: "student",
+          firstName: "Student",
+          lastName: `${i}`,
+          fullName: `Student ${i}`,
+          featured: i <= 5,
+          featuredAt: i <= 5 ? `2026-12-10T10:0${i}:00.000Z` : null,
+        }),
+      );
     }
 
     sessionState.user = admin;
 
-    const res = await setPersonFeaturedAction({ id: "alumni-6", featured: true });
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.data.featured).toBe(true);
-      expect(res.data.unhighlighted).toEqual(["Alumni 1"]);
-    }
+    const alumniRes = await setPersonFeaturedAction({ id: "alumni-6", featured: true });
+    expect(alumniRes.ok).toBe(true);
+    if (alumniRes.ok) expect(alumniRes.data.featured).toBe(true);
 
-    // Alumni 1 (oldest) is auto-unhighlighted; Alumni 2..6 remain highlighted (5 total)
-    expect((await getPersonById("alumni-1"))?.featured).toBe(false);
-    expect((await getPersonById("alumni-1"))?.featuredAt).toBeNull();
-    for (let i = 2; i <= 6; i++) {
+    const studentRes = await setPersonFeaturedAction({ id: "student-6", featured: true });
+    expect(studentRes.ok).toBe(true);
+    if (studentRes.ok) expect(studentRes.data.featured).toBe(true);
+
+    // All 6 alumni and all 6 students remain highlighted (no cap)
+    for (let i = 1; i <= 6; i++) {
       expect((await getPersonById(`alumni-${i}`))?.featured).toBe(true);
+      expect((await getPersonById(`student-${i}`))?.featured).toBe(true);
     }
   });
 });
@@ -904,7 +916,7 @@ describe("setPersonMentorAction (Mentor category assignment)", () => {
     );
   });
 
-  it("caps highlighted mentors at 5 with FIFO rotation independent of alumni highlights", async () => {
+  it("allows highlighting more than 5 mentors without evicting existing mentor or alumni highlights", async () => {
     const admin = mkAlumniUser({
       uid: "admin-mcap",
       email: "admin-mcap@eee.edu",
@@ -913,7 +925,6 @@ describe("setPersonMentorAction (Mentor category assignment)", () => {
       personId: null,
     });
     await upsertUser(admin);
-    // Keep 1 highlighted non-mentor alumnus to verify mentor cap never touches alumni highlights
     await savePerson(
       mkAlumniPerson({
         id: "regular-alumni-1",
@@ -943,14 +954,10 @@ describe("setPersonMentorAction (Mentor category assignment)", () => {
 
     const res = await setPersonFeaturedAction({ id: "mentor-6", featured: true });
     expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.data.featured).toBe(true);
-      expect(res.data.unhighlighted).toEqual(["Mentor 1"]);
-    }
+    if (res.ok) expect(res.data.featured).toBe(true);
 
-    expect((await getPersonById("mentor-1"))?.featured).toBe(false);
     expect((await getPersonById("regular-alumni-1"))?.featured).toBe(true);
-    for (let i = 2; i <= 6; i++) {
+    for (let i = 1; i <= 6; i++) {
       expect((await getPersonById(`mentor-${i}`))?.featured).toBe(true);
     }
   });

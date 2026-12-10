@@ -68,7 +68,7 @@ export function EventDetail({
         )}
       </div>
       <div className="grid gap-10 lg:grid-cols-[1fr_300px]">
-        <article className="flex flex-col gap-6">
+        <article className="flex min-w-0 flex-col gap-6">
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className="num text-[10px] uppercase tracking-wider">
@@ -180,9 +180,9 @@ function Fact({
   return (
     <div className="flex gap-3">
       <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-      <div className="flex flex-col">
+      <div className="flex min-w-0 flex-col">
         <dt className="text-muted-foreground text-xs">{label}</dt>
-        <dd className="font-medium">{children}</dd>
+        <dd className="break-words font-medium">{children}</dd>
       </div>
     </div>
   );

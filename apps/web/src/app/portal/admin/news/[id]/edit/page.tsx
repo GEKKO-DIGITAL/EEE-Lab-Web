@@ -23,7 +23,7 @@ export default async function EditNewsPage({ params }: { params: Promise<{ id: s
   if (!canPublish && (n.createdBy !== viewer.uid || n.status === "published")) notFound();
   const coverUrl = await resolveUrl(n.coverPath);
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <Link
         href="/portal/admin/news"
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"

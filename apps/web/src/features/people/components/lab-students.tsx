@@ -1,14 +1,10 @@
 import Link from "next/link";
 
-import {
-  PERSON_GENDER_LABEL,
-  personGender,
-  type PersonGender,
-  type PersonPublic,
-} from "@eee/schemas";
+import { PERSON_GENDER_LABEL, type PersonGender, type PersonPublic } from "@eee/schemas";
 
 import { MemberTile } from "@/components/cards/member-tile";
 import { PersonPhoto } from "@/components/shared/person-photo";
+import { PeopleUrlFilterControl } from "@/features/people/components/people-filter-control";
 import { listLabStudents, listLeadership } from "@/features/people/people.repo";
 
 const SUPERVISORS: Record<string, { name: string; role: string }> = {
@@ -30,19 +26,11 @@ function meta(p: PersonPublic) {
     .join(" · ");
 }
 
-function studentsHref(batch: string | null, gender: PersonGender | null) {
-  const params = new URLSearchParams();
-  if (batch) params.set("batch", batch);
-  if (gender) params.set("gender", gender);
-  const qs = params.toString();
-  return qs ? `/people/students?${qs}` : "/people/students";
-}
-
 /** Running students, grouped under their supervisor: the way a lab actually describes its people. */
 export async function LabStudents({ batch, gender }: { batch?: string; gender?: string }) {
   const [all, directors] = await Promise.all([listLabStudents(), listLeadership("joint-director")]);
-  const batches = [...new Set(all.map((s) => s.batch).filter(Boolean) as string[])].sort(
-    (a, b) => Number(b) - Number(a),
+  const batches = [...new Set(all.map((s) => s.batch).filter(Boolean) as string[])].sort((a, b) =>
+    b.localeCompare(a, undefined, { numeric: true }),
   );
   const active = batch && batches.includes(batch) ? batch : null;
   const activeGender = gender === "male" || gender === "female" ? (gender as PersonGender) : null;
@@ -77,67 +65,44 @@ export async function LabStudents({ batch, gender }: { batch?: string; gender?: 
     },
   ].filter((g) => g.people.length > 0);
 
-  if (groups.length === 0)
+  if (all.length === 0)
     return <p className="text-muted-foreground text-sm">No students listed yet.</p>;
 
   return (
     <div className="flex flex-col gap-12">
-      <div className="flex flex-col gap-3">
-        <nav aria-label="Filter by gender" className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground mr-1 text-xs font-semibold uppercase tracking-wider">
-            Gender
-          </span>
-          {[null, ...personGender.options].map((g) => (
-            <Link
-              key={g ?? "all"}
-              href={studentsHref(active, g)}
-              scroll={false}
-              aria-current={activeGender === g ? "page" : undefined}
-              className={
-                activeGender === g
-                  ? "bg-primary text-primary-foreground rounded-full px-3 py-1 text-sm font-medium"
-                  : "hover:bg-accent rounded-full border px-3 py-1 text-sm font-medium transition-colors"
-              }
-            >
-              {g ? PERSON_GENDER_LABEL[g] : "All"}
-            </Link>
-          ))}
-        </nav>
-        {batches.length > 1 ? (
-          <nav aria-label="Filter by batch" className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground mr-1 text-xs font-semibold uppercase tracking-wider">
-              Batch
-            </span>
-            {[null, ...batches].map((b) => (
-              <Link
-                key={b ?? "all"}
-                href={studentsHref(b, activeGender)}
-                scroll={false}
-                aria-current={active === b ? "page" : undefined}
-                className={
-                  active === b
-                    ? "bg-primary text-primary-foreground num rounded-full px-3 py-1 text-sm font-medium"
-                    : "num hover:bg-accent rounded-full border px-3 py-1 text-sm font-medium transition-colors"
-                }
-              >
-                {b ?? "All"}
-              </Link>
-            ))}
-          </nav>
-        ) : null}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <p className="text-muted-foreground text-sm">
+          {active || activeGender
+            ? `${students.length} ${students.length === 1 ? "student" : "students"}${active ? ` in batch ${active}` : ""}${
+                activeGender ? ` · ${PERSON_GENDER_LABEL[activeGender]}` : ""
+              }.`
+            : `${students.length} running students.`}{" "}
+          Want to search by name or ID instead?{" "}
+          <Link href="/people/students?view=search" className="text-primary font-medium underline">
+            Open the searchable list
+          </Link>
+          .
+        </p>
+        <PeopleUrlFilterControl
+          basePath="/people/students"
+          gender={activeGender ?? ""}
+          batch={active ?? ""}
+          batches={batches}
+          align="end"
+        />
       </div>
-      <p className="text-muted-foreground text-sm">
-        {active || activeGender
-          ? `${students.length} students${active ? ` in batch ${active}` : ""}${
-              activeGender ? ` · ${PERSON_GENDER_LABEL[activeGender]}` : ""
-            }.`
-          : `${students.length} running students.`}{" "}
-        Want to search by name or ID instead?{" "}
-        <Link href="/people/students?view=search" className="text-primary font-medium underline">
-          Open the searchable list
-        </Link>
-        .
-      </p>
+      {groups.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          No students match the selected filters.{" "}
+          <Link
+            href="/people/students"
+            scroll={false}
+            className="text-primary font-medium underline"
+          >
+            Clear filters
+          </Link>
+        </p>
+      ) : null}
       {groups.map((g) => (
         <section key={g.key} aria-labelledby={`sup-${g.key}`} className="flex flex-col gap-4">
           <div className="flex items-center gap-4 border-b pb-3">
