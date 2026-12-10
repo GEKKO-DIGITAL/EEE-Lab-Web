@@ -174,11 +174,71 @@ describe("MRSL-affiliated publication sync and filtering", () => {
     const publicArchive = await listPapers({ limit: 20 });
     expect(publicArchive.items.map((p) => p.id)).toEqual(["p-mrsl"]);
 
+    const publicAuthorFilter = await listPapers({
+      limit: 20,
+      authorId: "student-1",
+      mrslOnly: true,
+    });
+    expect(publicAuthorFilter.items.map((p) => p.id)).toEqual(["p-mrsl"]);
+
     const recent = await listRecentPapers(6);
     expect(recent.map((p) => p.id)).toEqual(["p-mrsl"]);
 
     const byAuthor = await listPapersByAuthor("student-1", 20);
     expect(byAuthor.map((p) => p.id)).toEqual(expect.arrayContaining(["p-mrsl", "p-external"]));
     expect(COLLECTIONS.papers).toBe("papers");
+  });
+
+  it("skips unchanged MRSL publications on profile saves and only upserts modified ones", async () => {
+    const pubA = {
+      title: "First MRSL study on double perovskites",
+      year: 2025,
+      type: "journal" as const,
+      venue: "Materials Today Communications",
+      doi: "10.1016/j.mtcomm.2025.000001",
+      authors: ["Md. Zahid Hasan"],
+      abstract: "Initial abstract",
+      tags: ["DFT"],
+      url: "",
+      mrslAffiliated: true,
+    };
+    const pubB = {
+      title: "Second MRSL study on halide perovskites",
+      year: 2025,
+      type: "journal" as const,
+      venue: "Scientific Reports",
+      doi: "10.1038/s41598-025-000002",
+      authors: ["Md. Zahid Hasan"],
+      abstract: "",
+      tags: [],
+      url: "",
+      mrslAffiliated: true,
+    };
+
+    const initial = await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [],
+      next: [pubA, pubB],
+      actorUid: "uid-dmzh",
+    });
+    expect(initial).toEqual({ synced: 2, removed: 0 });
+
+    // Unrelated profile edit (bio/phone/CV) passes identical previous & next -> 0 synced, 0 removed
+    const noop = await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [pubA, pubB],
+      next: [{ ...pubA }, { ...pubB }],
+      actorUid: "uid-dmzh",
+    });
+    expect(noop).toEqual({ synced: 0, removed: 0 });
+
+    // Editing only pubA's venue upserts only 1 paper
+    const edited = await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [pubA, pubB],
+      next: [{ ...pubA, venue: "Journal of Alloys and Compounds" }, pubB],
+      actorUid: "uid-dmzh",
+    });
+    expect(edited).toEqual({ synced: 1, removed: 0 });
   });
 });

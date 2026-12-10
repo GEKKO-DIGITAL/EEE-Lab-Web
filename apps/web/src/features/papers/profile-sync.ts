@@ -145,6 +145,31 @@ function mergeAuthors(
   };
 }
 
+function normList(items: readonly string[] | undefined): string[] {
+  return (items ?? []).map((s) => s.trim()).filter(Boolean);
+}
+
+function listsEqual(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+function hasSyncedFieldsChanged(
+  prev: ProfilePublication | undefined,
+  next: ProfilePublication,
+): boolean {
+  if (!prev) return true;
+  if (prev.title.trim() !== next.title.trim()) return true;
+  if (prev.year !== next.year) return true;
+  if (mapPaperType(prev.type) !== mapPaperType(next.type)) return true;
+  if ((prev.venue?.trim() || "") !== (next.venue?.trim() || "")) return true;
+  if (normalizePublicationDoi(prev.doi) !== normalizePublicationDoi(next.doi)) return true;
+  if ((prev.abstract?.trim() || "") !== (next.abstract?.trim() || "")) return true;
+  if ((prev.url?.trim() || "") !== (next.url?.trim() || "")) return true;
+  if (!listsEqual(normList(prev.authors), normList(next.authors))) return true;
+  if (!listsEqual(normList(prev.tags), normList(next.tags))) return true;
+  return false;
+}
+
 /**
  * Sync `mrslAffiliated: true` items from a person's `researchPublications` into the
  * public `papers` collection (MRSL Publications section `/papers`), and unlink/remove
@@ -168,7 +193,9 @@ export async function syncProfileMrslPublications(opts: {
   }
 
   const toRemoveIds = [...prevMrsl.keys()].filter((id) => !nextMrsl.has(id));
-  const toUpsertEntries = [...nextMrsl.entries()];
+  const toUpsertEntries = [...nextMrsl.entries()].filter(([id, pub]) =>
+    hasSyncedFieldsChanged(prevMrsl.get(id), pub),
+  );
 
   if (toRemoveIds.length === 0 && toUpsertEntries.length === 0) {
     return { synced: 0, removed: 0 };

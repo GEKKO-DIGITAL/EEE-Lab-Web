@@ -125,9 +125,12 @@ export default async function PersonPage({ params }: Props) {
           ),
       )
     : papers;
-  const linkedLabPaperCount = Math.max(person.paperCount, linkedPapers.length);
-  const totalPublications = linkedLabPaperCount + (isAcademic ? manualPublications.length : 0);
-  const hasMoreLabPapers = person.paperCount > linkedPapers.length;
+  const extraLinkedCount = Math.max(
+    person.paperCount - (papers.length - linkedPapers.length),
+    linkedPapers.length,
+  );
+  const totalPublications = extraLinkedCount + (isAcademic ? manualPublications.length : 0);
+  const hasMoreLabPapers = extraLinkedCount > linkedPapers.length;
   const hasAnyMrslPapers =
     papers.length > 0 ||
     person.paperCount > 0 ||
@@ -191,7 +194,7 @@ export default async function PersonPage({ params }: Props) {
               title={`${totalPublications} publication${totalPublications === 1 ? "" : "s"}`}
               description={
                 hasMoreLabPapers
-                  ? `Showing the latest ${linkedPapers.length} of ${person.paperCount} linked lab papers.`
+                  ? `Showing the latest ${linkedPapers.length} of ${extraLinkedCount} linked lab papers.`
                   : undefined
               }
               action={

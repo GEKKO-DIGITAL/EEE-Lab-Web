@@ -396,6 +396,14 @@ export async function deletePersonAction(raw: unknown) {
       if (user) await updateUser(user.uid, { personId: null });
     }
     await deletePerson(id);
+    if ((person.researchPublications ?? []).some((p) => p.mrslAffiliated)) {
+      await syncProfileMrslPublications({
+        person,
+        previous: person.researchPublications ?? [],
+        next: [],
+        actorUid: actor.uid,
+      });
+    }
     await Promise.all([dropMediaObject(person.photoPath), dropMediaObject(person.cvPath)]);
     await upsertSearchDoc(null, `person_${id}`);
     await writeAudit({

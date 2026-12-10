@@ -302,30 +302,6 @@ export function PaperForm({
             ) : (
               <p className="text-muted-foreground rounded-md border border-dashed px-3 py-2.5 text-xs">
                 No active research areas yet.
-                <FormField
-                  control={form.control}
-                  name="mrslAffiliated"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-start gap-2.5 space-y-0 rounded-lg border p-3.5">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          disabled={pending}
-                          onCheckedChange={(v) => field.onChange(v === true)}
-                        />
-                      </FormControl>
-                      <div className="flex flex-col gap-0.5 leading-none">
-                        <FormLabel className="cursor-pointer font-medium">
-                          MRSL affiliated
-                        </FormLabel>
-                        <FormDescription className="text-xs">
-                          Include this paper in the public MRSL Publications section (/papers).
-                          Leave unchecked if it should only appear on author profiles.
-                        </FormDescription>
-                      </div>
-                    </FormItem>
-                  )}
-                />
                 {canFeature ? (
                   <>
                     {" "}

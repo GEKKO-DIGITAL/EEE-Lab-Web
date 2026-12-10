@@ -121,6 +121,7 @@ const listPublishedPapersCached = cachedRead(
     q: string,
     limit: number,
     cursor: string,
+    mrslOnly: boolean,
   ): Promise<Page<PaperPublic>> =>
     runListPapers({
       status: "published",
@@ -131,6 +132,7 @@ const listPublishedPapersCached = cachedRead(
       q: q || null,
       limit,
       cursor: cursor || null,
+      mrslOnly,
     }),
   { tags: [CACHE_TAGS.papers, CACHE_TAGS.papersList], revalidate: CACHE_TTL.catalog },
 );
@@ -138,6 +140,7 @@ const listPublishedPapersCached = cachedRead(
 export async function listPapers(params: PapersListParams): Promise<Page<PaperPublic>> {
   const status = params.status ?? "published";
   if (status === "published" && !params.createdBy) {
+    const mrslOnly = params.mrslOnly ?? !params.authorId;
     return listPublishedPapersCached(
       params.year ?? 0,
       params.type ?? "",
@@ -146,6 +149,7 @@ export async function listPapers(params: PapersListParams): Promise<Page<PaperPu
       params.q?.trim() ?? "",
       params.limit,
       params.cursor ?? "",
+      mrslOnly,
     );
   }
   return runListPapers(params);
