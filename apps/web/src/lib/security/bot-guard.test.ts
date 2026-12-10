@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkBotHeaders, extractClientIp, isEnvBlockedIp } from "./bot-guard";
+import { checkBotHeaders, extractClientIp, isCloudflareIp, isEnvBlockedIp } from "./bot-guard";
 
 const CHROME =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
@@ -45,9 +45,16 @@ describe("checkBotHeaders", () => {
 });
 
 describe("extractClientIp", () => {
-  it("ignores a client-sent cf-connecting-ip (spoofing) and trusts the platform header", () => {
-    const h = new Headers({ "cf-connecting-ip": "1.1.1.1", "x-real-ip": "203.0.113.9" });
+  it("uses cf-connecting-ip when the request really came through Cloudflare", () => {
+    const h = new Headers({ "x-real-ip": "172.70.1.2", "cf-connecting-ip": "203.0.113.9" });
     expect(extractClientIp(h)).toBe("203.0.113.9");
+    const v6 = new Headers({ "x-real-ip": "2606:4700:10::1", "cf-connecting-ip": "198.51.100.7" });
+    expect(extractClientIp(v6)).toBe("198.51.100.7");
+  });
+
+  it("ignores a spoofed cf-connecting-ip on direct (non-Cloudflare) requests", () => {
+    const h = new Headers({ "x-real-ip": "203.0.113.50", "cf-connecting-ip": "1.1.1.1" });
+    expect(extractClientIp(h)).toBe("203.0.113.50");
   });
 
   it("falls back to the first x-forwarded-for hop and normalises IPv4-mapped IPv6", () => {
@@ -55,6 +62,17 @@ describe("extractClientIp", () => {
       extractClientIp(new Headers({ "x-forwarded-for": "::ffff:198.51.100.4, 10.0.0.1" })),
     ).toBe("198.51.100.4");
     expect(extractClientIp(new Headers())).toBe("anonymous");
+  });
+});
+
+describe("isCloudflareIp", () => {
+  it("matches published IPv4 and IPv6 ranges only", () => {
+    expect(isCloudflareIp("104.16.0.1")).toBe(true);
+    expect(isCloudflareIp("172.71.255.255")).toBe(true);
+    expect(isCloudflareIp("172.80.0.1")).toBe(false);
+    expect(isCloudflareIp("2a06:98c7::1")).toBe(true);
+    expect(isCloudflareIp("2a06:98d0::1")).toBe(false);
+    expect(isCloudflareIp("not-an-ip")).toBe(false);
   });
 });
 
