@@ -50,7 +50,7 @@ export function AdminTable<T extends { id: string }>({
         <DataTable
           columns={columns}
           data={pager.items}
-          loading={pager.isPending}
+          loading={pager.isPending || (pager.isPlaceholderData && pager.items.length === 0)}
           rowHref={rowHref}
           onRowClick={onRowClick}
           emptyMessage={emptyMessage}

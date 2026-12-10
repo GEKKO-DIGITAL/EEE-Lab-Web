@@ -52,7 +52,7 @@ export function EventsBrowser({
         cell: ({ row }) => (
           <Link
             href={`${hrefBase}/${row.original.slug}`}
-            className="hover:text-primary block min-w-0 max-w-xl truncate font-medium"
+            className="hover:text-primary block min-w-0 max-w-[11rem] truncate font-medium sm:max-w-md md:max-w-xl"
           >
             {row.original.title}
           </Link>
@@ -66,6 +66,7 @@ export function EventsBrowser({
             {EVENT_TYPE_LABEL[row.original.type]}
           </Badge>
         ),
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "when",

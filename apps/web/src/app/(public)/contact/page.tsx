@@ -53,7 +53,7 @@ export default async function ContactPage() {
                   </dt>
                   <dd className="text-sm">
                     {f.href ? (
-                      <a href={f.href} className="hover:text-primary hover:underline">
+                      <a href={f.href} className="hover:text-primary break-all hover:underline">
                         {f.value}
                       </a>
                     ) : (

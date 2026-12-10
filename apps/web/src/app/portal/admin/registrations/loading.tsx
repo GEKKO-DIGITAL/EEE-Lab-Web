@@ -1,5 +1,5 @@
-import { PortalTablePageSkeleton } from "@/components/shared/skeletons";
+import { PortalRowsPageSkeleton } from "@/components/shared/skeletons";
 
 export default function Loading() {
-  return <PortalTablePageSkeleton />;
+  return <PortalRowsPageSkeleton />;
 }

@@ -118,12 +118,12 @@ export function ProjectsBrowser({
           options={projectType.options.map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
           allLabel="All work"
         />
-        <div className="flex gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-2 sm:flex">
           <Select
             value={f.year ? String(f.year) : "all"}
             onValueChange={(v) => void setF({ year: v === "all" ? null : Number(v) })}
           >
-            <SelectTrigger className="w-32" aria-label="Year">
+            <SelectTrigger className="w-full sm:w-32" aria-label="Year">
               <SelectValue placeholder="Year" />
             </SelectTrigger>
             <SelectContent>
@@ -139,7 +139,7 @@ export function ProjectsBrowser({
             value={f.area || "all"}
             onValueChange={(v) => void setF({ area: v === "all" ? "" : v })}
           >
-            <SelectTrigger className="w-56" aria-label="Research area">
+            <SelectTrigger className="w-full sm:w-56" aria-label="Research area">
               <SelectValue placeholder="Research area" />
             </SelectTrigger>
             <SelectContent>

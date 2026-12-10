@@ -75,12 +75,12 @@ export function AchievementsAdmin() {
         header: "Achievement",
         accessorFn: (r) => r.title,
         cell: ({ row }) => (
-          <div className="min-w-0 max-w-xl">
-            <p className="flex items-center gap-1.5 truncate font-medium">
+          <div className="min-w-0 max-w-[11rem] sm:max-w-md md:max-w-xl">
+            <p className="flex items-center gap-1.5 font-medium">
               {row.original.featured ? (
                 <Star className="fill-warning text-warning size-3.5 shrink-0" />
               ) : null}
-              {row.original.title}
+              <span className="truncate">{row.original.title}</span>
             </p>
             <p className="text-muted-foreground truncate text-xs">
               {ACHIEVEMENT_KIND_LABEL[row.original.kind]}
@@ -98,6 +98,7 @@ export function AchievementsAdmin() {
         header: "Year",
         accessorFn: (r) => r.year,
         cell: ({ row }) => <span className="num">{row.original.year}</span>,
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "status",

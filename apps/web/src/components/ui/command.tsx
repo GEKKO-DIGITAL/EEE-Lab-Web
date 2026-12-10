@@ -49,7 +49,7 @@ function CommandDialog({
       </DialogHeader>
       <DialogContent
         data-lenis-prevent
-        className={cn("overflow-hidden p-0", className)}
+        className={cn("max-h-[90dvh] overflow-hidden p-0", className)}
         showCloseButton={showCloseButton}
       >
         <Command
@@ -88,7 +88,7 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
       data-slot="command-list"
       data-lenis-prevent
       className={cn(
-        "max-h-[300px] scroll-py-1 overflow-y-auto overflow-x-hidden overscroll-contain",
+        "max-h-[min(300px,60dvh)] scroll-py-1 overflow-y-auto overflow-x-hidden overscroll-contain",
         className,
       )}
       {...props}

@@ -99,56 +99,66 @@ export function PaperForm({
     },
   });
 
+  const [pendingStatus, setPendingStatus] = useState<"draft" | "review" | "published" | null>(null);
+
   function submit(status: "draft" | "review" | "published") {
     return form.handleSubmit((v) => {
+      if (pending) return;
       if (authors.length === 0) return setAuthorsError("Add at least one author.");
       setAuthorsError(null);
+      setPendingStatus(status);
       start(async () => {
-        const res = await savePaperAction({
-          id: paper?.id ?? null,
-          status,
-          data: {
-            title: v.title,
-            year: v.year,
-            venue: v.venue,
-            type: v.type,
-            doi: v.doi,
-            externalUrl: v.externalUrl,
-            abstract: v.abstract,
-            authors: authors.map((a) => ({
-              personId: a.personId,
-              name: a.name,
-              external: !a.personId,
-              corresponding: a.corresponding,
-            })),
-            researchAreaIds: areaIds,
-            tags: v.tags
-              .split(",")
-              .map((t) => t.trim())
-              .filter(Boolean)
-              .slice(0, 12),
-            featured: canFeature ? v.featured : (paper?.featured ?? false),
-            mrslAffiliated: v.mrslAffiliated,
-          },
-        });
-        if (res.ok) {
-          toast.success(
-            status === "published"
-              ? "Paper published"
-              : status === "review"
-                ? "Submitted for admin review"
-                : "Saved as draft",
-          );
-          await Promise.all([
-            qc.invalidateQueries({ queryKey: ["admin", "table", "papers"] }),
-            qc.invalidateQueries({ queryKey: keys.papers.all }),
-            qc.invalidateQueries({ queryKey: ["search"] }),
-          ]);
-          router.push(backHref);
-          router.refresh();
-        } else {
-          applyFieldErrors(form, res.error.fieldErrors);
-          toast.error(res.error.title, { description: res.error.description });
+        try {
+          const res = await savePaperAction({
+            id: paper?.id ?? null,
+            status,
+            data: {
+              title: v.title,
+              year: v.year,
+              venue: v.venue,
+              type: v.type,
+              doi: v.doi,
+              externalUrl: v.externalUrl,
+              abstract: v.abstract,
+              authors: authors.map((a) => ({
+                personId: a.personId,
+                name: a.name,
+                external: !a.personId,
+                corresponding: a.corresponding,
+              })),
+              researchAreaIds: areaIds,
+              tags: v.tags
+                .split(",")
+                .map((t) => t.trim())
+                .filter(Boolean)
+                .slice(0, 12),
+              featured: canFeature ? v.featured : (paper?.featured ?? false),
+              mrslAffiliated: v.mrslAffiliated,
+            },
+          });
+          if (res.ok) {
+            toast.success(
+              status === "published"
+                ? "Paper published"
+                : status === "review"
+                  ? "Submitted for admin review"
+                  : "Saved as draft",
+            );
+            await Promise.all([
+              qc.invalidateQueries({ queryKey: ["admin", "table", "papers"] }),
+              qc.invalidateQueries({ queryKey: keys.papers.all }),
+              qc.invalidateQueries({ queryKey: ["search"] }),
+            ]);
+            router.push(backHref);
+            router.refresh();
+          } else {
+            applyFieldErrors(form, res.error.fieldErrors);
+            toast.error(res.error.title, { description: res.error.description });
+          }
+        } catch {
+          toast.error("Could not save paper", { description: "Please try again." });
+        } finally {
+          setPendingStatus(null);
         }
       });
     })();
@@ -387,7 +397,11 @@ export function PaperForm({
             onClick={() => submit("draft")}
             disabled={pending}
           >
-            {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
+            {pending && pendingStatus === "draft" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}{" "}
             Save draft
           </Button>
           {canPublish ? (
@@ -397,7 +411,9 @@ export function PaperForm({
               disabled={pending}
               className="press"
             >
-              {pending ? <Loader2 className="size-4 animate-spin" /> : null}{" "}
+              {pending && pendingStatus === "published" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : null}{" "}
               {paper?.status === "published"
                 ? "Save & keep published"
                 : paper?.status === "review"
@@ -411,7 +427,9 @@ export function PaperForm({
               disabled={pending}
               className="press"
             >
-              {pending ? <Loader2 className="size-4 animate-spin" /> : null}{" "}
+              {pending && pendingStatus === "review" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : null}{" "}
               {paper?.status === "review" || paper?.status === "published"
                 ? "Resubmit for review"
                 : "Submit for review"}

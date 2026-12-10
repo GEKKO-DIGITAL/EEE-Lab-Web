@@ -96,7 +96,7 @@ export function Logo({
 }) {
   return (
     <div
-      className={cn("flex items-center gap-3", className)}
+      className={cn("flex min-w-0 items-center gap-2 sm:gap-3", className)}
       // On dark bands the mark switches to its dark-theme colours.
       style={
         inverse
@@ -122,7 +122,7 @@ export function Logo({
             </span>
             <span
               className={cn(
-                "mt-1 text-[10.5px] font-medium uppercase tracking-[0.12em]",
+                "mt-1 text-[10.5px] font-medium uppercase tracking-[0.12em] max-[360px]:hidden",
                 inverse ? "text-sky-200" : "text-muted-foreground",
               )}
             >

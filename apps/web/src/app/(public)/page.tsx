@@ -31,11 +31,7 @@ import { MediaCarousel } from "@/components/shared/media-carousel";
 import { NewsTicker } from "@/components/shared/news-ticker";
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { Container, SectionHeader } from "@/components/shared/page-header";
-import {
-  CardGridSkeleton,
-  PeopleGridSkeleton,
-  RowListSkeleton,
-} from "@/components/shared/skeletons";
+import { CardGridSkeleton, RowListSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 import { AchievementItem } from "@/components/cards/achievement-item";
@@ -65,7 +61,7 @@ export default async function HomePage() {
       <JsonLd data={buildOrganizationJsonLd(settings)} />
       <JsonLd data={buildWebSiteJsonLd(settings)} />
       <Hero />
-      <Suspense fallback={null}>
+      <Suspense fallback={<div className="bg-surface/60 h-[41px] border-b" aria-hidden="true" />}>
         <NewsTicker />
       </Suspense>
       <Container className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-20 2xl:gap-28 2xl:py-24">
@@ -75,7 +71,15 @@ export default async function HomePage() {
         <Suspense fallback={<CardGridSkeleton count={4} cols="sm:grid-cols-2 lg:grid-cols-4" />}>
           <ResearchSection />
         </Suspense>
-        <Suspense fallback={<CardGridSkeleton count={3} />}>
+        <Suspense
+          fallback={
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }, (_, i) => (
+                <div key={i} className="bg-card h-44 animate-pulse rounded-xl border p-5" />
+              ))}
+            </div>
+          }
+        >
           <HighlightsSection />
         </Suspense>
         <Suspense fallback={<RowListSkeleton count={5} />}>
@@ -84,7 +88,15 @@ export default async function HomePage() {
         <Suspense fallback={<RowListSkeleton count={3} />}>
           <AchievementsSection />
         </Suspense>
-        <Suspense fallback={<PeopleGridSkeleton count={2} />}>
+        <Suspense
+          fallback={
+            <div className="grid gap-4 md:grid-cols-2">
+              {Array.from({ length: 2 }, (_, i) => (
+                <div key={i} className="bg-card h-36 animate-pulse rounded-xl border p-5" />
+              ))}
+            </div>
+          }
+        >
           <LeadershipSection />
         </Suspense>
         <Suspense fallback={<CardGridSkeleton count={2} cols="lg:grid-cols-2" />}>
@@ -92,9 +104,13 @@ export default async function HomePage() {
         </Suspense>
         <Suspense
           fallback={
-            <div className="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
-              <RowListSkeleton count={4} lines={1} />
-              <CardGridSkeleton count={1} cols="grid-cols-1" />
+            <div className="flex flex-col gap-16 sm:gap-20">
+              <div className="grid gap-4 md:grid-cols-2">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <div key={i} className="bg-card h-36 animate-pulse rounded-xl border p-5" />
+                ))}
+              </div>
+              <CardGridSkeleton count={2} cols="lg:grid-cols-2" />
             </div>
           }
         >
@@ -278,9 +294,10 @@ async function AchievementsSection() {
 }
 
 /**
- * Time-sensitive lab updates grouped together: Latest news alongside a compact Featured events
- * carousel (with Gallery paired cleanly when present, and solo carousels capped so they never
- * stretch into an oversized full-width banner).
+ * Time-sensitive lab updates:
+ * 1. Latest news in a full-width 2×2 grid
+ * 2. Featured events and Gallery ("Life in the lab") in a 1:1 two-column grid below News
+ *    (keeping the 1:1 column width even when Gallery is absent).
  */
 async function UpdatesSection() {
   const showEvents = !isPublicRouteDisabled("/events");
@@ -302,94 +319,74 @@ async function UpdatesSection() {
   const hasEvents = events.length > 0;
   const hasGallery = slides.length > 0;
 
-  const eventsBlock = hasEvents ? (
-    <div className="flex min-w-0 flex-col gap-5">
-      <SectionHeader
-        eyebrow="Events"
-        title="Featured events"
-        action={<MoreLink href="/events">All events</MoreLink>}
-      />
-      <MediaCarousel
-        label="Featured events"
-        mediaClassName="aspect-[16/9] max-h-60 sm:max-h-64"
-        items={events.map((e) => ({
-          id: e.id,
-          href: `/events/${e.slug}`,
-          title: e.title,
-          imageUrl: e.coverUrl,
-          meta: `${EVENT_TYPE_LABEL[e.type]} · ${formatDate(e.startAt)}`,
-          summary: e.summary,
-          badge: e.featured ? "Featured" : null,
-        }))}
-      />
-    </div>
-  ) : null;
+  return (
+    <div className="flex flex-col gap-16 sm:gap-20">
+      {hasNews ? (
+        <Reveal as="section" className="flex min-w-0 flex-col gap-6">
+          <SectionHeader
+            eyebrow="News"
+            title="Latest from the lab"
+            action={<MoreLink href="/news">All news</MoreLink>}
+          />
+          <div className="grid gap-4 md:grid-cols-2">
+            {newsItems.map((n) => (
+              <NewsCard key={n.id} item={n} compact />
+            ))}
+          </div>
+        </Reveal>
+      ) : null}
 
-  const galleryBlock = hasGallery ? (
-    <div className="flex min-w-0 flex-col gap-5">
-      <SectionHeader
-        eyebrow="Gallery"
-        title="Life in the lab"
-        action={<MoreLink href="/gallery">All albums</MoreLink>}
-      />
-      <MediaCarousel
-        label="Gallery photos"
-        variant="photo"
-        mediaClassName="aspect-[16/10] max-h-72 sm:max-h-80"
-        items={slides.map((s) => ({
-          id: s.id,
-          href: `/gallery/${s.albumSlug}`,
-          title: s.albumTitle,
-          imageUrl: s.url,
-          meta: "Album",
-          summary: s.caption,
-        }))}
-      />
-    </div>
-  ) : null;
+      {hasEvents || hasGallery ? (
+        <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-10">
+          {hasEvents ? (
+            <section className="flex min-w-0 flex-col gap-5">
+              <SectionHeader
+                eyebrow="Events"
+                title="Featured events"
+                action={<MoreLink href="/events">All events</MoreLink>}
+              />
+              <MediaCarousel
+                label="Featured events"
+                mediaClassName="aspect-[16/9] max-h-64 sm:max-h-72"
+                items={events.map((e) => ({
+                  id: e.id,
+                  href: `/events/${e.slug}`,
+                  title: e.title,
+                  imageUrl: e.coverUrl,
+                  meta: `${EVENT_TYPE_LABEL[e.type]} · ${formatDate(e.startAt)}`,
+                  summary: e.summary,
+                  badge: e.featured ? "Featured" : null,
+                }))}
+              />
+            </section>
+          ) : null}
 
-  const newsBlock = hasNews ? (
-    <Reveal as="div" className="flex min-w-0 flex-col gap-5">
-      <SectionHeader
-        eyebrow="News"
-        title="Latest from the lab"
-        action={<MoreLink href="/news">All news</MoreLink>}
-      />
-      <div className={cn("grid gap-3", !hasEvents && !hasGallery && "md:grid-cols-2")}>
-        {newsItems.map((n) => (
-          <NewsCard key={n.id} item={n} compact />
-        ))}
-      </div>
-    </Reveal>
-  ) : null;
-
-  // Pair News with Events (or Gallery when there are no events); render Gallery below if all 3 exist.
-  if (hasNews && (hasEvents || hasGallery)) {
-    return (
-      <section className="flex flex-col gap-12">
-        <div className="grid items-start gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
-          {newsBlock}
-          {hasEvents ? eventsBlock : galleryBlock}
+          {hasGallery ? (
+            <section className="flex min-w-0 flex-col gap-5">
+              <SectionHeader
+                eyebrow="Gallery"
+                title="Life in the lab"
+                action={<MoreLink href="/gallery">All albums</MoreLink>}
+              />
+              <MediaCarousel
+                label="Gallery photos"
+                variant="photo"
+                mediaClassName="aspect-[16/10] max-h-72 sm:max-h-80"
+                items={slides.map((s) => ({
+                  id: s.id,
+                  href: `/gallery/${s.albumSlug}`,
+                  title: s.albumTitle,
+                  imageUrl: s.url,
+                  meta: "Album",
+                  summary: s.caption,
+                }))}
+              />
+            </section>
+          ) : null}
         </div>
-        {hasEvents && hasGallery ? <div className="max-w-2xl">{galleryBlock}</div> : null}
-      </section>
-    );
-  }
-
-  if (hasNews) {
-    return <section>{newsBlock}</section>;
-  }
-
-  if (hasEvents && hasGallery) {
-    return (
-      <section className="grid items-stretch gap-8 lg:grid-cols-2">
-        {eventsBlock}
-        {galleryBlock}
-      </section>
-    );
-  }
-
-  return <section className="max-w-2xl">{eventsBlock ?? galleryBlock}</section>;
+      ) : null}
+    </div>
+  );
 }
 
 /**

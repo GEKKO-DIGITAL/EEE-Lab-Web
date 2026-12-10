@@ -46,8 +46,10 @@ export function NotificationCenter() {
   const router = useRouter();
   const [category, setCategory] = useQueryState("category", notificationCategoryParser);
   const [filteredItems, setFilteredItems] = useState<NotificationDTO[] | null>(null);
+  const [loadedCategory, setLoadedCategory] = useState<string>("all");
   const [filteredCursor, setFilteredCursor] = useState<string | null>(null);
   const [filterLoading, setFilterLoading] = useState(false);
+  const [loadingMoreFiltered, setLoadingMoreFiltered] = useState(false);
   const [filterError, setFilterError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
@@ -57,9 +59,11 @@ export function NotificationCenter() {
     abortRef.current?.abort();
     loadMoreAbortRef.current?.abort();
     setFilterError(null);
+    setLoadingMoreFiltered(false);
 
     if (category === "all") {
       setFilteredItems(null);
+      setLoadedCategory("all");
       setFilteredCursor(null);
       setFilterLoading(false);
       return;
@@ -86,12 +90,16 @@ export function NotificationCenter() {
           return;
         }
         setFilteredItems(body.data.items);
+        setLoadedCategory(category);
         setFilteredCursor(body.data.nextCursor);
       } catch (err) {
         if ((err as { name?: string }).name === "AbortError") return;
         setFilterError("Could not load notifications for this category.");
       } finally {
-        if (!controller.signal.aborted) setFilterLoading(false);
+        if (!controller.signal.aborted) {
+          setLoadedCategory(category);
+          setFilterLoading(false);
+        }
       }
     })();
 
@@ -145,11 +153,11 @@ export function NotificationCenter() {
       await loadMore();
       return;
     }
-    if (!filteredCursor || filterLoading) return;
+    if (!filteredCursor || filterLoading || loadingMoreFiltered) return;
     loadMoreAbortRef.current?.abort();
     const controller = new AbortController();
     loadMoreAbortRef.current = controller;
-    setFilterLoading(true);
+    setLoadingMoreFiltered(true);
     setFilterError(null);
     try {
       const sp = new URLSearchParams({ limit: "20", cursor: filteredCursor, category });
@@ -176,7 +184,7 @@ export function NotificationCenter() {
       if ((err as { name?: string }).name === "AbortError") return;
       setFilterError("Could not load more notifications.");
     } finally {
-      if (!controller.signal.aborted) setFilterLoading(false);
+      if (!controller.signal.aborted) setLoadingMoreFiltered(false);
     }
   };
 
@@ -200,7 +208,7 @@ export function NotificationCenter() {
 
   const activeError = filterError ?? error;
   const hasMore = category === "all" ? Boolean(nextCursor) : Boolean(filteredCursor);
-  const isFetchingMore = category === "all" ? loadingMore : filterLoading;
+  const isFetchingMore = category === "all" ? loadingMore : loadingMoreFiltered;
 
   return (
     <div className="space-y-6">
@@ -223,7 +231,11 @@ export function NotificationCenter() {
             disabled={unreadCount === 0 || markingAll}
             onClick={() => void markAllRead()}
           >
-            <CheckCheck className="mr-1.5 size-4" />
+            {markingAll ? (
+              <Loader2 className="mr-1.5 size-4 animate-spin" />
+            ) : (
+              <CheckCheck className="mr-1.5 size-4" />
+            )}
             Mark all read{unreadCount > 0 ? ` (${unreadCount})` : ""}
           </Button>
         </div>
@@ -259,8 +271,8 @@ export function NotificationCenter() {
 
       <Card>
         <CardContent className="p-0">
-          {filterLoading && filteredItems === null ? (
-            <div className="divide-y">
+          {!filterError && category !== "all" && (filterLoading || loadedCategory !== category) ? (
+            <div aria-busy="true" className="divide-y">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div key={idx} className="space-y-2 p-4">
                   <Skeleton className="h-4 w-56" />

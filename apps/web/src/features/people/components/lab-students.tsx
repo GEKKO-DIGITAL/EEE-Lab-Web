@@ -77,7 +77,8 @@ export async function LabStudents({ batch, gender }: { batch?: string; gender?: 
     },
   ].filter((g) => g.people.length > 0);
 
-  if (groups.length === 0)
+  const hasFilters = Boolean(active || activeGender);
+  if (groups.length === 0 && !hasFilters)
     return <p className="text-muted-foreground text-sm">No students listed yet.</p>;
 
   return (
@@ -126,18 +127,31 @@ export async function LabStudents({ batch, gender }: { batch?: string; gender?: 
           </nav>
         ) : null}
       </div>
-      <p className="text-muted-foreground text-sm">
-        {active || activeGender
-          ? `${students.length} students${active ? ` in batch ${active}` : ""}${
-              activeGender ? ` · ${PERSON_GENDER_LABEL[activeGender]}` : ""
-            }.`
-          : `${students.length} running students.`}{" "}
-        Want to search by name or ID instead?{" "}
-        <Link href="/people/students?view=search" className="text-primary font-medium underline">
-          Open the searchable list
-        </Link>
-        .
-      </p>
+      {groups.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          No students match the selected filters.{" "}
+          <Link
+            href="/people/students"
+            scroll={false}
+            className="text-primary font-medium underline"
+          >
+            Clear filters
+          </Link>
+        </p>
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          {active || activeGender
+            ? `${students.length} students${active ? ` in batch ${active}` : ""}${
+                activeGender ? ` · ${PERSON_GENDER_LABEL[activeGender]}` : ""
+              }.`
+            : `${students.length} running students.`}{" "}
+          Want to search by name or ID instead?{" "}
+          <Link href="/people/students?view=search" className="text-primary font-medium underline">
+            Open the searchable list
+          </Link>
+          .
+        </p>
+      )}
       {groups.map((g) => (
         <section key={g.key} aria-labelledby={`sup-${g.key}`} className="flex flex-col gap-4">
           <div className="flex items-center gap-4 border-b pb-3">

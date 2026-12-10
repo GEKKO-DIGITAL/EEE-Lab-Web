@@ -39,7 +39,10 @@ function peopleColumns(type: PersonType): ColumnDef<PersonPublic, unknown>[] {
       id: "name",
       header: "Name",
       cell: ({ row }) => (
-        <Link href={hrefFor(row.original)} className="group flex min-w-0 items-center gap-3">
+        <Link
+          href={hrefFor(row.original)}
+          className="group flex min-w-0 max-w-[12rem] items-center gap-3 sm:max-w-xs"
+        >
           <span className="relative block aspect-[4/5] w-8 shrink-0">
             <PersonPhoto person={row.original} fill rounded="rounded-md" sizes="32px" />
           </span>

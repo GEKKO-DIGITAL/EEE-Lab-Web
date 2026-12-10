@@ -1,9 +1,19 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { parseAsStringEnum, useQueryStates } from "nuqs";
-import { Archive, Eye, EyeOff, MoreHorizontal, Pin, PinOff, Plus, Trash2 } from "lucide-react";
+import {
+  Archive,
+  Eye,
+  EyeOff,
+  Loader2,
+  MoreHorizontal,
+  Pin,
+  PinOff,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -39,25 +49,6 @@ export function NewsAdminTable({
     status: parseAsStringEnum([...publishStatus.options]),
   });
   const params = useMemo(() => ({ status: filters.status }), [filters]);
-  const qc = useQueryClient();
-  const router = useRouter();
-  const done = async (msg: string) => {
-    toast.success(msg);
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ["admin", "table", "news"] }),
-      qc.invalidateQueries({ queryKey: keys.news.all }),
-    ]);
-    router.refresh();
-  };
-  const run = async (
-    p: Promise<{ ok: boolean; error?: { title: string; description?: string } }>,
-    msg: string,
-  ) => {
-    const r = await p;
-    if (r.ok) await done(msg);
-    else
-      toast.error(r.error?.title ?? "Something went wrong", { description: r.error?.description });
-  };
 
   const columns = useMemo<ColumnDef<NewsAdminRow, unknown>[]>(
     () => [
@@ -66,10 +57,10 @@ export function NewsAdminTable({
         header: "Article",
         accessorFn: (r) => r.title,
         cell: ({ row }) => (
-          <div className="min-w-0 max-w-xl">
-            <p className="flex items-center gap-1.5 truncate font-medium">
+          <div className="min-w-0 max-w-[11rem] sm:max-w-md md:max-w-xl">
+            <p className="flex items-center gap-1.5 font-medium">
               {row.original.pinned ? <Pin className="text-primary size-3.5 shrink-0" /> : null}
-              {row.original.title}
+              <span className="truncate">{row.original.title}</span>
             </p>
             <p className="text-muted-foreground truncate text-xs capitalize">
               {row.original.kind} · {row.original.audience}
@@ -102,92 +93,11 @@ export function NewsAdminTable({
         header: "",
         enableSorting: false,
         meta: { align: "right" as const },
-        cell: ({ row }) => {
-          const n = row.original;
-          if (!canPublish && !canDelete) return null;
-          return (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Actions" data-no-row>
-                  <MoreHorizontal className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {canPublish ? (
-                  <>
-                    {n.status === "published" ? (
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          void run(
-                            setNewsStatusAction({ id: n.id, status: "draft" }),
-                            "Unpublished",
-                          )
-                        }
-                      >
-                        <EyeOff className="size-4" /> Unpublish
-                      </DropdownMenuItem>
-                    ) : (
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          void run(
-                            setNewsStatusAction({ id: n.id, status: "published" }),
-                            "Published",
-                          )
-                        }
-                      >
-                        <Eye className="size-4" /> Publish
-                      </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        void run(
-                          togglePinAction({ id: n.id, pinned: !n.pinned }),
-                          n.pinned ? "Unpinned" : "Pinned",
-                        )
-                      }
-                    >
-                      {n.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}{" "}
-                      {n.pinned ? "Unpin" : "Pin"}
-                    </DropdownMenuItem>
-                    {n.status !== "archived" ? (
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          void run(
-                            setNewsStatusAction({ id: n.id, status: "archived" }),
-                            "Archived",
-                          )
-                        }
-                      >
-                        <Archive className="size-4" /> Archive
-                      </DropdownMenuItem>
-                    ) : null}
-                  </>
-                ) : null}
-                {canDelete ? (
-                  <>
-                    <DropdownMenuSeparator />
-                    <ConfirmAction
-                      action={() => deleteNewsAction({ id: n.id })}
-                      title="Delete this article?"
-                      description="This cannot be undone."
-                      confirmLabel="Delete"
-                      successMessage="Article deleted"
-                      invalidate={[["admin", "table", "news"]]}
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive hover:text-destructive w-full justify-start px-2 font-normal"
-                    >
-                      <Trash2 className="size-4" /> Delete
-                    </ConfirmAction>
-                  </>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          );
-        },
+        cell: ({ row }) => (
+          <NewsRowActions row={row.original} canPublish={canPublish} canDelete={canDelete} />
+        ),
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [canPublish, canDelete],
   );
 
@@ -215,5 +125,133 @@ export function NewsAdminTable({
         </div>
       }
     />
+  );
+}
+
+function NewsRowActions({
+  row: n,
+  canPublish,
+  canDelete,
+}: {
+  row: NewsAdminRow;
+  canPublish: boolean;
+  canDelete: boolean;
+}) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const lockRef = useRef(false);
+
+  if (!canPublish && !canDelete) return null;
+
+  async function run(
+    action: () => Promise<{ ok: boolean; error?: { title: string; description?: string } }>,
+    msg: string,
+  ) {
+    if (lockRef.current) return;
+    lockRef.current = true;
+    setBusy(true);
+    try {
+      const r = await action();
+      if (r.ok) {
+        toast.success(msg);
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["admin", "table", "news"] }),
+          qc.invalidateQueries({ queryKey: keys.news.all }),
+        ]);
+        router.refresh();
+      } else {
+        toast.error(r.error?.title ?? "Something went wrong", {
+          description: r.error?.description,
+        });
+      }
+    } catch {
+      toast.error("Could not update article");
+    } finally {
+      lockRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="Actions" disabled={busy} data-no-row>
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <MoreHorizontal className="size-4" />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        {canPublish ? (
+          <>
+            {n.status === "published" ? (
+              <DropdownMenuItem
+                disabled={busy}
+                onSelect={() =>
+                  void run(() => setNewsStatusAction({ id: n.id, status: "draft" }), "Unpublished")
+                }
+              >
+                <EyeOff className="size-4" /> Unpublish
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                disabled={busy}
+                onSelect={() =>
+                  void run(
+                    () => setNewsStatusAction({ id: n.id, status: "published" }),
+                    "Published",
+                  )
+                }
+              >
+                <Eye className="size-4" /> Publish
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() =>
+                void run(
+                  () => togglePinAction({ id: n.id, pinned: !n.pinned }),
+                  n.pinned ? "Unpinned" : "Pinned",
+                )
+              }
+            >
+              {n.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}{" "}
+              {n.pinned ? "Unpin" : "Pin"}
+            </DropdownMenuItem>
+            {n.status !== "archived" ? (
+              <DropdownMenuItem
+                disabled={busy}
+                onSelect={() =>
+                  void run(() => setNewsStatusAction({ id: n.id, status: "archived" }), "Archived")
+                }
+              >
+                <Archive className="size-4" /> Archive
+              </DropdownMenuItem>
+            ) : null}
+          </>
+        ) : null}
+        {canDelete ? (
+          <>
+            <DropdownMenuSeparator />
+            <ConfirmAction
+              action={() => deleteNewsAction({ id: n.id })}
+              title="Delete this article?"
+              description="This cannot be undone."
+              confirmLabel="Delete"
+              successMessage="Article deleted"
+              invalidate={[["admin", "table", "news"]]}
+              variant="ghost"
+              size="sm"
+              className="text-destructive hover:text-destructive w-full justify-start px-2 font-normal"
+            >
+              <Trash2 className="size-4" /> Delete
+            </ConfirmAction>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -202,6 +202,7 @@ export function ProfileForm({
   }
 
   function onSubmit(v: Values) {
+    if (pending) return;
     setPubError(null);
     let parsedPubs: ReturnType<typeof serializePublicationDrafts> | null = null;
     if (isAcademic) {
@@ -234,65 +235,69 @@ export function ProfileForm({
       const nextBooks = cleanItems(books, 50);
       const nextPubs = parsedPubs?.ok ? parsedPubs.items : [];
 
-      const res = await updateMyProfileAction({
-        headline: v.headline,
-        bio: v.bio,
-        ...(isLeader ? { message: v.message } : {}),
-        ...(isAcademic
-          ? {
-              teachingExpertise: nextTeaching,
-              researchPublications: nextPubs,
-              projectsAndAwards: nextProjects,
-              books: nextBooks,
-              otherInfo: v.otherInfo,
-            }
-          : {}),
-        interests: nextInterests,
-        currentPosition: v.currentPosition,
-        currentOrganization: v.currentOrganization,
-        gender: v.gender === "" ? null : v.gender,
-        links: {
-          website: v.website || undefined,
-          scholar: v.scholar || undefined,
-          linkedin: v.linkedin || undefined,
-          facebook: v.facebook || undefined,
-          github: v.github || undefined,
-          orcid: v.orcid || undefined,
-          researchgate: v.researchgate || undefined,
-          scopus: v.scopus || undefined,
-          webofscience: v.webofscience || undefined,
-        },
-        contactEmails: emails,
-        contactPhones: phones,
-      });
-      if (res.ok) {
-        toast.success("Profile saved", { description: "Your public page has been updated." });
-        form.reset(v);
-        setContactEmails(emails);
-        setContactPhones(phones);
-        if (isAcademic) {
-          setAcademicInterests(nextInterests);
-          setTeachingExpertise(nextTeaching);
-          setProjectsAndAwards(nextProjects);
-          setBooks(nextBooks);
-          setPublications(toPublicationDrafts(nextPubs));
+      try {
+        const res = await updateMyProfileAction({
+          headline: v.headline,
+          bio: v.bio,
+          ...(isLeader ? { message: v.message } : {}),
+          ...(isAcademic
+            ? {
+                teachingExpertise: nextTeaching,
+                researchPublications: nextPubs,
+                projectsAndAwards: nextProjects,
+                books: nextBooks,
+                otherInfo: v.otherInfo,
+              }
+            : {}),
+          interests: nextInterests,
+          currentPosition: v.currentPosition,
+          currentOrganization: v.currentOrganization,
+          gender: v.gender === "" ? null : v.gender,
+          links: {
+            website: v.website || undefined,
+            scholar: v.scholar || undefined,
+            linkedin: v.linkedin || undefined,
+            facebook: v.facebook || undefined,
+            github: v.github || undefined,
+            orcid: v.orcid || undefined,
+            researchgate: v.researchgate || undefined,
+            scopus: v.scopus || undefined,
+            webofscience: v.webofscience || undefined,
+          },
+          contactEmails: emails,
+          contactPhones: phones,
+        });
+        if (res.ok) {
+          toast.success("Profile saved", { description: "Your public page has been updated." });
+          form.reset(v);
+          setContactEmails(emails);
+          setContactPhones(phones);
+          if (isAcademic) {
+            setAcademicInterests(nextInterests);
+            setTeachingExpertise(nextTeaching);
+            setProjectsAndAwards(nextProjects);
+            setBooks(nextBooks);
+            setPublications(toPublicationDrafts(nextPubs));
+          }
+          setExtraDirty(false);
+          await Promise.all([
+            qc.invalidateQueries({ queryKey: ["admin", "table", "people"] }),
+            qc.invalidateQueries({ queryKey: keys.people.all }),
+            qc.invalidateQueries({ queryKey: ["search"] }),
+          ]);
+          router.refresh();
+        } else {
+          applyFieldErrors(form, res.error.fieldErrors);
+          const firstServerField = res.error.fieldErrors
+            ? Object.keys(res.error.fieldErrors)[0]
+            : undefined;
+          if (firstServerField) {
+            setActiveTab(tabForProfileField(firstServerField, isAcademic));
+          }
+          toast.error(res.error.title, { description: res.error.description });
         }
-        setExtraDirty(false);
-        await Promise.all([
-          qc.invalidateQueries({ queryKey: ["admin", "table", "people"] }),
-          qc.invalidateQueries({ queryKey: keys.people.all }),
-          qc.invalidateQueries({ queryKey: ["search"] }),
-        ]);
-        router.refresh();
-      } else {
-        applyFieldErrors(form, res.error.fieldErrors);
-        const firstServerField = res.error.fieldErrors
-          ? Object.keys(res.error.fieldErrors)[0]
-          : undefined;
-        if (firstServerField) {
-          setActiveTab(tabForProfileField(firstServerField, isAcademic));
-        }
-        toast.error(res.error.title, { description: res.error.description });
+      } catch {
+        toast.error("Could not save profile", { description: "Please try again." });
       }
     });
   }
@@ -434,6 +439,7 @@ export function ProfileForm({
               type="button"
               variant="ghost"
               className="w-full sm:w-auto"
+              disabled={pending}
               onClick={() => setConfirmOpen(false)}
             >
               Cancel

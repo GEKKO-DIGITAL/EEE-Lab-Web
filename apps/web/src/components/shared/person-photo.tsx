@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 
 import { ProfileIcon, profileKindOf, type ProfileKind } from "@/components/eee/profile-icon";
@@ -21,7 +24,7 @@ function needsUnoptimized(src: string): boolean {
 /**
  * Shows a person's photo when one is set, otherwise the profile glyph.
  * DTOs resolve storage paths to `/api/media/…` (demo) or public/signed URLs.
- * Unresolved storage keys fall back to the glyph.
+ * Unresolved storage keys or broken image URLs fall back cleanly to the glyph.
  */
 export function PersonPhoto({
   person,
@@ -40,9 +43,10 @@ export function PersonPhoto({
   sizes?: string;
   className?: string;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const k = kind ?? profileKindOf(person.type ?? "student");
   const src = person.photoPath;
-  if (!isDisplayablePhotoSrc(src)) {
+  if (!isDisplayablePhotoSrc(src) || failedSrc === src) {
     return <ProfileIcon kind={k} size={size} fill={fill} rounded={rounded} className={className} />;
   }
   const box = { xs: "size-6", sm: "size-8", md: "size-10", lg: "size-14" }[size ?? "sm"];
@@ -61,6 +65,7 @@ export function PersonPhoto({
         fill
         sizes={sizes}
         unoptimized={needsUnoptimized(src)}
+        onError={() => setFailedSrc(src)}
         className="ease-out-quart object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
       />
     </span>

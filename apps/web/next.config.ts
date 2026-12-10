@@ -52,6 +52,12 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "picsum.photos" },
     ],
   },
+  async redirects() {
+    return [
+      { source: "/publications", destination: "/papers", permanent: true },
+      { source: "/login", destination: "/sign-in", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

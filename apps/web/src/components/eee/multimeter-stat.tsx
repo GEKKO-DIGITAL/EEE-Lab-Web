@@ -35,11 +35,11 @@ export function MultimeterStat({
   return (
     <div
       className={cn(
-        "bg-card/60 flex flex-col gap-1 rounded-xl border px-4 py-3.5 shadow-[inset_0_1px_0_0_color-mix(in_oklab,var(--foreground)_6%,transparent)]",
+        "bg-card/60 flex min-w-0 flex-col gap-1 rounded-xl border px-2.5 py-3 shadow-[inset_0_1px_0_0_color-mix(in_oklab,var(--foreground)_6%,transparent)] sm:px-4 sm:py-3.5",
         className,
       )}
     >
-      <span className="num text-muted-foreground text-[11px] font-medium uppercase tracking-[0.16em]">
+      <span className="num text-muted-foreground truncate text-[11px] font-medium uppercase tracking-[0.14em] sm:tracking-[0.16em]">
         {label}
       </span>
       <span className="flex items-baseline gap-1.5">

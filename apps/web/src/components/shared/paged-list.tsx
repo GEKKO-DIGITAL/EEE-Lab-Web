@@ -81,7 +81,10 @@ export function PagedList<T extends { id: string }>({
     if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
   }, [pager.pageIndex]);
 
-  const showEmpty = !pager.isPending && pager.items.length === 0;
+  const isRefetchingEmpty = pager.isPlaceholderData && pager.items.length === 0;
+  const isLoadingList = pager.isPending || isRefetchingEmpty;
+  const showErrorOnly = pager.isError && pager.items.length === 0;
+  const showEmpty = !isLoadingList && !pager.isError && pager.items.length === 0;
 
   return (
     <div ref={root} className="flex scroll-mt-20 flex-col gap-4">
@@ -91,7 +94,7 @@ export function PagedList<T extends { id: string }>({
         </div>
       ) : null}
 
-      {showEmpty ? (
+      {showErrorOnly ? null : showEmpty ? (
         empty
       ) : mode === "table" && columns ? (
         <div
@@ -101,13 +104,13 @@ export function PagedList<T extends { id: string }>({
           <DataTable
             columns={columns}
             data={pager.items}
-            loading={pager.isPending}
+            loading={isLoadingList}
             rowHref={rowHref}
             sortable={false}
           />
         </div>
-      ) : pager.isPending ? (
-        skeleton
+      ) : isLoadingList ? (
+        <div aria-busy="true">{skeleton}</div>
       ) : (
         <Wrapper
           className={cn("transition-opacity", pager.isPlaceholderData && "opacity-60", className)}
@@ -117,7 +120,7 @@ export function PagedList<T extends { id: string }>({
         </Wrapper>
       )}
 
-      {!pager.isPending && !showEmpty ? (
+      {!isLoadingList && !showEmpty && !showErrorOnly ? (
         <PaginationBar
           pageIndex={pager.pageIndex}
           pageSize={pageSize}

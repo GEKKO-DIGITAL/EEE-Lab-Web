@@ -91,32 +91,42 @@ export function NewsForm({
     },
   });
 
+  const [pendingStatus, setPendingStatus] = useState<"draft" | "published" | null>(null);
+
   function submit(status: "draft" | "published") {
     return form.handleSubmit((v) => {
+      if (pending) return;
       setCoverError(null);
+      setPendingStatus(status);
       start(async () => {
-        const res = await saveNewsAction({
-          id: news?.id ?? null,
-          status,
-          data: {
-            ...v,
-            pinned: canPublish ? v.pinned : (news?.pinned ?? false),
-            coverMediaId: cover.mediaId,
-          },
-        });
-        if (res.ok) {
-          toast.success(status === "published" ? "Published" : "Draft saved");
-          await Promise.all([
-            qc.invalidateQueries({ queryKey: ["admin", "table", "news"] }),
-            qc.invalidateQueries({ queryKey: keys.news.all }),
-            qc.invalidateQueries({ queryKey: ["search"] }),
-          ]);
-          router.push(backHref);
-          router.refresh();
-        } else {
-          applyFieldErrors(form, res.error.fieldErrors);
-          if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
-          toast.error(res.error.title, { description: res.error.description });
+        try {
+          const res = await saveNewsAction({
+            id: news?.id ?? null,
+            status,
+            data: {
+              ...v,
+              pinned: canPublish ? v.pinned : (news?.pinned ?? false),
+              coverMediaId: cover.mediaId,
+            },
+          });
+          if (res.ok) {
+            toast.success(status === "published" ? "Published" : "Draft saved");
+            await Promise.all([
+              qc.invalidateQueries({ queryKey: ["admin", "table", "news"] }),
+              qc.invalidateQueries({ queryKey: keys.news.all }),
+              qc.invalidateQueries({ queryKey: ["search"] }),
+            ]);
+            router.push(backHref);
+            router.refresh();
+          } else {
+            applyFieldErrors(form, res.error.fieldErrors);
+            if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
+            toast.error(res.error.title, { description: res.error.description });
+          }
+        } catch {
+          toast.error("Could not save article", { description: "Please try again." });
+        } finally {
+          setPendingStatus(null);
         }
       });
     })();
@@ -263,7 +273,11 @@ export function NewsForm({
             onClick={() => submit("draft")}
             disabled={pending}
           >
-            {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
+            {pending && pendingStatus === "draft" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}{" "}
             Save draft
           </Button>
           {canPublish ? (
@@ -273,7 +287,9 @@ export function NewsForm({
               disabled={pending}
               className="press"
             >
-              {pending ? <Loader2 className="size-4 animate-spin" /> : null}{" "}
+              {pending && pendingStatus === "published" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : null}{" "}
               {news?.status === "published" ? "Save & keep published" : "Publish"}
             </Button>
           ) : null}

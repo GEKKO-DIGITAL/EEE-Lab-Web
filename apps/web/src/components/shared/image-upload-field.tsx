@@ -97,6 +97,7 @@ export function ImageUploadField({
         <div
           role="status"
           aria-live="polite"
+          aria-busy="true"
           className="bg-card relative overflow-hidden rounded-lg border p-3"
         >
           <Skeleton className={cn(aspectClassName, "w-full max-w-md rounded-md")} />
@@ -124,7 +125,7 @@ export function ImageUploadField({
               type="button"
               variant="outline"
               size="sm"
-              disabled={disabled}
+              disabled={disabled || uploading}
               onClick={() => inputRef.current?.click()}
             >
               <Replace className="size-4" /> Replace
@@ -133,7 +134,7 @@ export function ImageUploadField({
               type="button"
               variant="ghost"
               size="sm"
-              disabled={disabled}
+              disabled={disabled || uploading}
               aria-label="Remove image"
               onClick={() => {
                 setUploadError(null);
@@ -148,7 +149,7 @@ export function ImageUploadField({
         <div
           onDragOver={(e) => {
             e.preventDefault();
-            if (!disabled) setDragging(true);
+            if (!disabled && !uploading) setDragging(true);
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => {
@@ -175,7 +176,7 @@ export function ImageUploadField({
             type="button"
             variant="outline"
             size="sm"
-            disabled={disabled}
+            disabled={disabled || uploading}
             onClick={() => inputRef.current?.click()}
             className="shrink-0"
           >

@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function PortalPapersLoading() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading papers">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-7 w-36" />
           <Skeleton className="h-4 w-80 max-w-full" />

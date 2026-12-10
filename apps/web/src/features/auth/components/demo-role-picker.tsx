@@ -31,6 +31,7 @@ export function DemoRolePicker() {
   const [error, setError] = useState<string | null>(null);
 
   async function pick(role: Role) {
+    if (busy !== null) return;
     setBusy(role);
     setError(null);
     try {
@@ -65,19 +66,19 @@ export function DemoRolePicker() {
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:grid-cols-3">
         {ENABLED_ROLES.map((r) => (
           <Button
             key={r}
             type="button"
             size="sm"
             variant="outline"
-            className="bg-card justify-start"
+            className="bg-card min-w-0 justify-start"
             disabled={busy !== null}
             onClick={() => void pick(r)}
           >
-            {busy === r ? <Loader2 className="size-3.5 animate-spin" /> : null}
-            {LABELS[r]}
+            {busy === r ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : null}
+            <span className="truncate">{LABELS[r]}</span>
           </Button>
         ))}
       </div>
