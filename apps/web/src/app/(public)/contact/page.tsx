@@ -6,11 +6,14 @@ import { ContactForm } from "@/features/contact/components/contact-form";
 import { siteConfig } from "@/config/site";
 import { SocialLinks } from "@/components/shared/social-links";
 import { getSiteSettings } from "@/features/site/site.repo";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Contact",
-  description: "Reach the department office, admissions and research groups.",
-};
+  description:
+    "Contact the Materials Research and Simulation Lab (MRSL), Department of Electrical and Electronic Engineering, International Islamic University Chittagong (IIUC).",
+  path: "/contact",
+});
 export const revalidate = 3600;
 
 export default async function ContactPage() {

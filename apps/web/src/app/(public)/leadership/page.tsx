@@ -6,12 +6,14 @@ import { LabRoleTier } from "@/components/cards/lab-role-tier";
 import { LeaderCard, LeadershipTiers } from "@/components/cards/leader-card";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { listLabRoleHolders, listLeadership } from "@/features/people/people.repo";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Leadership",
   description:
-    "How the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC is organised: Advisory Board, Executive Leadership, Research Management and Coordination, and Research Personnel.",
-};
+    "Organizational structure of the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC: Advisory Board, Joint Directors, Research Management & Coordination, and Research Personnel.",
+  path: "/leadership",
+});
 export const revalidate = 1800;
 
 function GroupHeader({

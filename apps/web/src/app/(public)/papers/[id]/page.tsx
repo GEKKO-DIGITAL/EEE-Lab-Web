@@ -7,6 +7,7 @@ import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
 import { PAPER_TYPE_LABEL } from "@eee/schemas";
 
 import { PersonChip } from "@/components/cards/person-card";
+import { JsonLd } from "@/components/shared/json-ld";
 import { Container } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,12 @@ import { getPaperCached, toPaperPublic } from "@/features/papers/papers.repo";
 import { getPeopleByIds, toPublic } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { getViewer } from "@/lib/auth/session";
+import {
+  buildBreadcrumbJsonLd,
+  buildGoogleScholarMeta,
+  buildPaperJsonLd,
+  paperDescription,
+} from "@/lib/seo";
 import { resolveUrl } from "@/lib/storage";
 
 export const revalidate = 1800;
@@ -23,13 +30,28 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const paper = await getPaperCached(id);
-  if (!paper || paper.status !== "published") notFound();
+  const raw = await getPaperCached(id);
+  if (!raw || raw.status !== "published") notFound();
+  const paper = toPaperPublic(raw);
+  const description = paperDescription(paper);
+  const canonical = `/papers/${paper.id}`;
   return {
     title: paper.title,
-    description:
-      paper.abstract?.slice(0, 160) ??
-      `${paper.venue ?? PAPER_TYPE_LABEL[paper.type]} · ${paper.year}`,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: "article",
+      title: paper.title,
+      description,
+      url: canonical,
+      authors: paper.authorNames,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: paper.title,
+      description,
+    },
+    other: buildGoogleScholarMeta(paper),
   };
 }
 
@@ -53,6 +75,14 @@ export default async function PaperPage({ params }: Props) {
 
   return (
     <Container className="flex flex-col gap-10 py-10 sm:py-14">
+      <JsonLd data={buildPaperJsonLd(paper, authors)} />
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Publications", path: "/papers" },
+          { name: paper.title, path: `/papers/${paper.id}` },
+        ])}
+      />
       <div className="flex flex-col gap-6">
         <Link
           href="/papers"
