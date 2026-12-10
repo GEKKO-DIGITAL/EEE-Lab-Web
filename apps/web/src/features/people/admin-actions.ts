@@ -64,9 +64,11 @@ type PersonCacheSnapshot = {
   photoPath: string | null;
   rank: number;
   supervisorKey: string | null;
+  supervisorPersonId?: string | null;
   country: string | null;
   currentPosition: string | null;
   graduationYear: number | null;
+  featured?: boolean;
 };
 
 function invalidatePerson(person: PersonCacheSnapshot, existing?: PersonCacheSnapshot | null) {
@@ -109,7 +111,8 @@ function invalidatePerson(person: PersonCacheSnapshot, existing?: PersonCacheSna
     existing.supervisorKey !== person.supervisorKey ||
     existing.country !== person.country ||
     existing.currentPosition !== person.currentPosition ||
-    existing.graduationYear !== person.graduationYear;
+    existing.graduationYear !== person.graduationYear ||
+    Boolean(existing.featured) !== Boolean(person.featured);
   if (affectsHome) {
     revalidatePath("/");
   }

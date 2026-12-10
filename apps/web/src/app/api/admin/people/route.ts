@@ -28,6 +28,7 @@ export type PersonAdminRow = Pick<
   | "designation"
   | "labRole"
   | "visibility"
+  | "featured"
   | "paperCount"
   | "projectCount"
   | "rank"
@@ -55,6 +56,7 @@ function toAdminRow(
     designation: x.designation,
     labRole: x.labRole ?? null,
     visibility: x.visibility,
+    featured: Boolean(x.featured),
     paperCount: x.paperCount,
     projectCount: x.projectCount,
     rank: x.rank,
