@@ -10,6 +10,7 @@ import { PersonCard, PersonChip } from "@/components/cards/person-card";
 import { ProjectCard } from "@/components/cards/project-card";
 import { MultimeterStat } from "@/components/eee/multimeter-stat";
 import { Icon } from "@/components/icons";
+import { JsonLd } from "@/components/shared/json-ld";
 import { Container, SectionHeader } from "@/components/shared/page-header";
 import { listPapers } from "@/features/papers/papers.repo";
 import { getPersonById, listPeople, toPublic } from "@/features/people/people.repo";
@@ -18,6 +19,7 @@ import {
   getResearchAreaBySlug,
   toResearchPublicWithCover,
 } from "@/features/research/research.repo";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 
 // Switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
 const showProjects = !isPublicRouteDisabled("/projects");
@@ -28,9 +30,17 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const a = await getResearchAreaBySlug(slug);
-  if (!a || !a.active) notFound();
-  return { title: a.name, description: a.summary ?? undefined };
+  const raw = await getResearchAreaBySlug(slug);
+  if (!raw || !raw.active) notFound();
+  const a = await toResearchPublicWithCover(raw);
+  return buildPageMetadata({
+    title: a.name,
+    description:
+      a.summary ??
+      `${a.name} research at the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC.`,
+    path: `/research/${a.slug}`,
+    image: a.coverUrl,
+  });
 }
 
 export default async function ResearchAreaPage({ params }: Props) {
@@ -49,6 +59,13 @@ export default async function ResearchAreaPage({ params }: Props) {
 
   return (
     <Container className="flex flex-col gap-12 py-10 sm:py-14">
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Research Areas", path: "/research" },
+          { name: area.name, path: `/research/${area.slug}` },
+        ])}
+      />
       <Link
         href="/research"
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"

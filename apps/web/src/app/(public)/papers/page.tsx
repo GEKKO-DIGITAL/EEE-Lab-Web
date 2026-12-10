@@ -6,12 +6,14 @@ import { PapersBrowser } from "@/features/papers/components/papers-browser";
 import { listPaperYears, listPapers } from "@/features/papers/papers.repo";
 import { getPersonById } from "@/features/people/people.repo";
 import { listResearchAreas } from "@/features/research/research.repo";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Publications",
   description:
-    "Peer-reviewed journal articles, conference papers, theses and patents from the department.",
-};
+    "Peer-reviewed journal articles, conference papers, theses, and scholarly publications from the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC.",
+  path: "/papers",
+});
 export const revalidate = 300;
 
 export default async function PapersPage({
