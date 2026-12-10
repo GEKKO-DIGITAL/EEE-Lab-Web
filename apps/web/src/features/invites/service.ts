@@ -1,6 +1,13 @@
 import "server-only";
 
-import { inviteInput, type Invite, type InviteInput, type User } from "@eee/schemas";
+import {
+  COLLECTIONS,
+  inviteInput,
+  type Invite,
+  type InviteInput,
+  type Person,
+  type User,
+} from "@eee/schemas";
 
 import { env } from "@/env";
 import { writeAudit } from "@/features/audit/audit.repo";
@@ -45,6 +52,12 @@ export async function createInvite(
       throw new AppError("validation", "Unknown person", {
         fieldErrors: { personId: "No matching person record" },
       });
+    // Never let an invite re-point a profile that already belongs to someone (incl. peer admins).
+    if (person.userUid) {
+      throw new AppError("conflict", "That profile is already linked to an account", {
+        fieldErrors: { personId: "Already linked to an account — pick an unlinked profile." },
+      });
+    }
   }
   const db = await getDb();
   const now = new Date();
@@ -107,16 +120,43 @@ export async function previewInvite(token: string): Promise<{
   };
 }
 
-/** Validates an invite for a given identity; returns the invite to apply. */
-export async function consumeInvite(token: string, email: string, uid: string): Promise<Invite> {
-  const invite = await getInviteByToken(token);
-  if (!invite) throw new AppError("not-found", "Invite");
-  const status = inviteStatus(invite);
-  if (status !== "open") throw new AppError("invite-invalid", `Invite is ${status}`);
-  if (invite.email !== email.toLowerCase()) {
-    throw new AppError("invite-email-mismatch");
-  }
+/**
+ * Validates and consumes an invite for a given identity, atomically: the invite is marked
+ * used and the linked profile (if any) is claimed in one transaction, so a link can be used
+ * only once and can never take over a profile already linked to another account.
+ */
+export async function consumeInvite(
+  token: string,
+  email: string,
+  uid: string,
+  photoURL?: string | null,
+): Promise<Invite> {
   const db = await getDb();
-  await updateInvite(inviteDocId(token), { usedAt: db.now(), usedByUid: uid });
-  return invite;
+  const invites = db.collection<Invite & { id: string }>(COLLECTIONS.invites);
+  const people = db.collection<Person>(COLLECTIONS.people);
+  const id = inviteDocId(token);
+  return db.transaction(async (tx) => {
+    const row = await tx.get(invites, id);
+    if (!row) throw new AppError("not-found", "Invite");
+    const status = inviteStatus(row);
+    if (status !== "open") throw new AppError("invite-invalid", `Invite is ${status}`);
+    if (row.email !== email.toLowerCase()) throw new AppError("invite-email-mismatch");
+    const now = db.now();
+    if (row.personId) {
+      const person = await tx.get(people, row.personId);
+      if (!person) throw new AppError("invite-invalid", "The linked profile no longer exists");
+      if (person.userUid && person.userUid !== uid) {
+        throw new AppError("conflict", "That profile is already linked to another account");
+      }
+      tx.update(people, row.personId, {
+        userUid: uid,
+        updatedAt: now,
+        // Match the dashboard avatar when the profile has no photo of its own yet.
+        ...(!person.photoPath && photoURL ? { photoPath: photoURL } : {}),
+      });
+    }
+    tx.update(invites, id, { usedAt: now, usedByUid: uid });
+    const { id: _id, ...invite } = row;
+    return { ...invite, token };
+  });
 }

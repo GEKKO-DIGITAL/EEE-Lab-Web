@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { after } from "next/server";
 
 import { env } from "@/env";
 import { writeAudit } from "@/features/audit/audit.repo";
@@ -45,31 +46,40 @@ async function clearResetCookie() {
 }
 
 /**
- * Step 1: Verify the email exists in our database, then send a 6-digit OTP via email.
- * If the email is not registered, asks the user for a valid registered email.
+ * Step 1: Email a 6-digit code when the address belongs to an active account.
+ * The response is identical for unknown, suspended and real accounts (and the email is
+ * sent after the response), so this endpoint can't be used to enumerate accounts.
  */
 export async function requestPasswordReset(rawEmail: string): Promise<{ email: string }> {
   const email = rawEmail.trim().toLowerCase();
   const user = await getUserByEmail(email);
-  if (!user) throw validation({ email: UNKNOWN_EMAIL_MESSAGE });
-  if (user.status === "suspended") throw new AppError("suspended");
-
-  await sendResetOtp(user.email);
-  return { email: user.email };
+  if (user && user.status !== "suspended") {
+    after(async () => {
+      try {
+        await sendResetOtp(user.email);
+      } catch (e) {
+        console.error("[auth] password-reset email failed", e);
+      }
+    });
+  }
+  return { email };
 }
 
 /**
- * Step 2: Verify the 6-digit OTP against the OTP service and mint a short-lived
- * HttpOnly reset cookie bound to the user's current `sessionVersion`.
+ * Step 2: Verify the 6-digit code and mint a short-lived HttpOnly reset cookie bound to
+ * the user's current `sessionVersion`. Unknown or suspended accounts fail exactly like an
+ * expired code.
  */
 export async function verifyPasswordResetCode(rawEmail: string, rawCode: string): Promise<void> {
   const email = rawEmail.trim().toLowerCase();
   const code = rawCode.trim();
+  await verifyResetOtp(email, code);
   const user = await getUserByEmail(email);
-  if (!user) throw validation({ email: UNKNOWN_EMAIL_MESSAGE });
-  if (user.status === "suspended") throw new AppError("suspended");
-
-  await verifyResetOtp(user.email, code);
+  if (!user || user.status === "suspended") {
+    throw validation({
+      code: "This code has expired or is no longer valid. Please request a new code.",
+    });
+  }
 
   const token = await signPasswordResetToken(
     { uid: user.uid, email: user.email, sv: user.sessionVersion },

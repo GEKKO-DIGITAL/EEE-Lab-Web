@@ -175,7 +175,7 @@ export async function linkAccountPersonAction(raw: unknown) {
         throw blocked(`${person.fullName} is already linked to another account.`);
       if (user.personId && user.personId !== person.id)
         await unlinkPersonFromUser(user.personId).catch(() => undefined);
-      await linkPersonToUser(person.id, user.uid);
+      await linkPersonToUser(person.id, user.uid, user.photoURL);
     } else if (user.personId) {
       await unlinkPersonFromUser(user.personId).catch(() => undefined);
     }

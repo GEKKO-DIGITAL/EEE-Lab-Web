@@ -129,7 +129,7 @@ export function ForgotPasswordForm({ resetReady }: { resetReady: boolean }) {
       }
       otpForm.reset({ code: "" });
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
-      setNotice("A new 6-digit code has been sent to your email.");
+      setNotice("If that email has an account, a new 6-digit code is on its way.");
     } catch {
       setError(NETWORK_ERROR);
     } finally {
@@ -294,7 +294,7 @@ export function ForgotPasswordForm({ resetReady }: { resetReady: boolean }) {
         <>
           <AuthHeading
             title="Enter verification code"
-            description={`We sent a 6-digit code to ${verifiedEmail}. It expires in 5 minutes.`}
+            description={`If ${verifiedEmail} has an account, we sent it a 6-digit code. It expires in 5 minutes.`}
           />
           <AuthError message={error} />
           {notice ? (
