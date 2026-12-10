@@ -25,6 +25,13 @@ vi.mock("next/headers", () => ({
   })),
 }));
 
+// `after()` runs its callback once the response is sent; run it inline in tests.
+vi.mock("next/server", () => ({
+  after: (fn: () => unknown) => {
+    void fn();
+  },
+}));
+
 vi.mock("@/lib/auth/otp-client", () => ({
   sendResetOtp: (email: string) => mockSendResetOtp(email),
   verifyResetOtp: (email: string, code: string) => mockVerifyResetOtp(email, code),
@@ -81,22 +88,26 @@ describe("password reset flow", () => {
     );
   });
 
-  it("rejects an email not in the database without calling the OTP service", async () => {
-    await expect(requestPasswordReset("nobody@iiuc.ac.bd")).rejects.toSatisfy(
-      (e: unknown) =>
-        AppError.is(e) &&
-        e.code === "validation" &&
-        typeof e.fieldErrors?.email === "string" &&
-        e.fieldErrors.email.length > 0,
-    );
+  it("answers an unknown email exactly like a real one, without sending anything", async () => {
+    await expect(requestPasswordReset("nobody@iiuc.ac.bd")).resolves.toEqual({
+      email: "nobody@iiuc.ac.bd",
+    });
     expect(mockSendResetOtp).not.toHaveBeenCalled();
   });
 
-  it("rejects a suspended account without calling the OTP service", async () => {
-    await expect(requestPasswordReset("suspended@iiuc.ac.bd")).rejects.toSatisfy(
-      (e: unknown) => AppError.is(e) && e.code === "suspended",
-    );
+  it("answers a suspended account like any other, without sending anything", async () => {
+    await expect(requestPasswordReset("suspended@iiuc.ac.bd")).resolves.toEqual({
+      email: "suspended@iiuc.ac.bd",
+    });
     expect(mockSendResetOtp).not.toHaveBeenCalled();
+  });
+
+  it("fails verify for a suspended account like an expired code", async () => {
+    mockVerifyResetOtp.mockResolvedValue({ verified: true });
+    await expect(verifyPasswordResetCode("suspended@iiuc.ac.bd", "123456")).rejects.toSatisfy(
+      (e: unknown) => AppError.is(e) && e.code === "validation" && !!e.fieldErrors?.code,
+    );
+    expect(cookieJar.get(PASSWORD_RESET_COOKIE)).toBeUndefined();
   });
 
   it("runs request -> verify -> confirm, bumps sessionVersion, and blocks cookie replay", async () => {

@@ -32,6 +32,7 @@ import {
 import { getPersonById, getPersonBySlug, toMember, toPublic } from "@/features/people/people.repo";
 import { listProjects } from "@/features/projects/projects.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
+import { getUserByUid } from "@/features/auth/users.repo";
 import { getViewer } from "@/lib/auth/session";
 import { buildBreadcrumbJsonLd, buildPersonJsonLd, seoImageUrl } from "@/lib/seo";
 
@@ -47,10 +48,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const p = await getPersonBySlug(slug);
   if (!p) notFound();
-  if (p.visibility === "hidden") {
+  if (p.visibility === "hidden" || p.visibility === "members") {
     const viewer = await getViewer();
-    const canPreview = Boolean(viewer && (viewer.uid === p.userUid || isStaff(viewer.role)));
-    if (!canPreview) notFound(); // a real 404 status, not a 200 with noindex
+    const ownerOrStaff = Boolean(viewer && (viewer.uid === p.userUid || isStaff(viewer.role)));
+    const allowed =
+      p.visibility === "hidden" ? ownerOrStaff : ownerOrStaff || isMember(viewer?.role);
+    // A real 404 (not a 200 with noindex), and no name/headline leaked in <title> or <meta>.
+    if (!allowed) notFound();
   }
   const pub = await toPublic(p);
   const description = p.headline ?? personSubtitle(pub);
@@ -96,8 +100,15 @@ export default async function PersonPage({ params }: Props) {
   const member = isMember(viewer?.role);
   if (raw.visibility === "members" && !member && !isOwnerOrStaff) notFound();
 
-  const person =
+  const resolved =
     member || isOwnerOrStaff ? await toMember(raw) : { ...(await toPublic(raw)), studentId: null };
+  // Fall back to the linked account's photo (the one the dashboard shows) until the profile
+  // gets its own, so the public page and the dashboard never disagree.
+  const accountPhoto =
+    !resolved.photoPath && raw.userUid
+      ? ((await getUserByUid(raw.userUid))?.photoURL ?? null)
+      : null;
+  const person = accountPhoto ? { ...resolved, photoPath: accountPhoto } : resolved;
   const isTeacher = person.type === "teacher";
   const isAcademic = isAcademicProfile(person);
   const teachingList = person.teachingExpertise ?? [];

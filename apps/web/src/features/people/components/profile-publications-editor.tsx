@@ -14,6 +14,7 @@ import {
 } from "@eee/schemas";
 
 import { PaginationBar } from "@/components/shared/pagination-bar";
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -453,11 +454,7 @@ export function ProfilePublicationsEditor({
               ) : null}
             </>
           )}
-          {error ? (
-            <p role="alert" className="text-destructive text-xs font-medium">
-              {error}
-            </p>
-          ) : null}
+          {error ? <FieldAlert>{error}</FieldAlert> : null}
           {items.length < MAX_PUBLICATIONS ? (
             <Button
               type="button"
@@ -520,11 +517,7 @@ export function ProfilePublicationsEditor({
           {editor ? (
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
               <PublicationFields draft={editor.draft} disabled={disabled} onChange={patchDraft} />
-              {modalError ? (
-                <p role="alert" className="text-destructive text-xs font-medium">
-                  {modalError}
-                </p>
-              ) : null}
+              {modalError ? <FieldAlert>{modalError}</FieldAlert> : null}
             </div>
           ) : null}
           <DialogFooter className="flex-col gap-2 border-t px-6 py-4 sm:flex-row sm:justify-end sm:gap-2">

@@ -43,14 +43,14 @@ const columns: ColumnDef<PaperPublic, unknown>[] = [
     id: "title",
     header: "Title",
     cell: ({ row }) => (
-      <div className="min-w-0 max-w-2xl">
+      <div className="min-w-[14rem] max-w-2xl whitespace-normal">
         <Link
           href={hrefFor(row.original)}
           className="hover:text-primary line-clamp-2 font-medium leading-snug"
         >
           {row.original.title}
         </Link>
-        <p className="text-muted-foreground truncate text-xs md:hidden">
+        <p className="text-muted-foreground line-clamp-1 break-words text-xs md:hidden">
           {joinNames(row.original.authorNames, 3)}
         </p>
       </div>
@@ -87,6 +87,7 @@ const columns: ColumnDef<PaperPublic, unknown>[] = [
         {PAPER_TYPE_LABEL[row.original.type]}
       </Badge>
     ),
+    meta: { className: "hidden sm:table-cell" },
   },
   {
     id: "pdf",

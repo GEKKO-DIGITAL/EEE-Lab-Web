@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const AUTO_SLIDE_MS = 3000;
-const MIN_STATIC_SLOTS = 3;
-const MAX_DOT_INDICATORS = 10;
+const MAX_DOT_INDICATORS = 9;
 
 export type SpotlightKind = "student" | "alumni" | "mentor";
 
@@ -56,17 +55,25 @@ const SPOTLIGHT_COPY: Record<
   },
 };
 
+/**
+ * Card slots per view, chosen so each card stays roughly Advisory-portrait sized: three per
+ * panel on desktop (three panels in a row), five / four on full-width tablet panels, three on
+ * phones.
+ */
 function useVisibleSlots(): number {
   const [visible, setVisible] = useState(3);
 
   useEffect(() => {
+    const lg = window.matchMedia("(min-width: 1024px)");
     const md = window.matchMedia("(min-width: 768px)");
     const sm = window.matchMedia("(min-width: 640px)");
-    const update = () => setVisible(md.matches ? 3 : sm.matches ? 2 : 1);
+    const update = () => setVisible(lg.matches ? 3 : md.matches ? 5 : sm.matches ? 4 : 3);
     update();
+    lg.addEventListener("change", update);
     md.addEventListener("change", update);
     sm.addEventListener("change", update);
     return () => {
+      lg.removeEventListener("change", update);
       md.removeEventListener("change", update);
       sm.removeEventListener("change", update);
     };
@@ -76,22 +83,27 @@ function useVisibleSlots(): number {
 }
 
 /**
- * Displays up to 3 person cards statically when 0–3 people are highlighted (padding empty slots
- * with academic "Upcoming" placeholder cards when fewer than 3 exist), and activates the sliding
- * carousel only when 4 or more people are highlighted (no upper limit).
+ * Compact person cards (sized like the Advisory Board cards). Slides automatically when more
+ * people are highlighted than fit in view; otherwise shows them statically, padding empty slots
+ * with "Upcoming" placeholder cards.
  */
 export function PeopleSpotlightCarousel({
   people,
   kind,
+  intervalMs = AUTO_SLIDE_MS,
 }: {
   people: PersonPublic[];
   kind: SpotlightKind;
+  /** Autoplay interval; give each panel its own so they never flip together. */
+  intervalMs?: number;
 }) {
   const copy = SPOTLIGHT_COPY[kind];
   const visible = useVisibleSlots();
   const count = people.length;
-  const shouldSlide = count > MIN_STATIC_SLOTS;
-  const placeholderCount = Math.max(0, MIN_STATIC_SLOTS - count);
+  // Slide whenever there are more people than fit in view; otherwise show them (plus
+  // "Upcoming" placeholders) statically.
+  const shouldSlide = count > visible;
+  const placeholderCount = Math.max(0, visible - count);
 
   const [index, setIndex] = useState(0);
   const [animate, setAnimate] = useState(true);
@@ -130,9 +142,9 @@ export function PeopleSpotlightCarousel({
   useEffect(() => {
     if (!shouldSlide || paused) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(stepNext, AUTO_SLIDE_MS);
+    const timer = window.setInterval(stepNext, intervalMs);
     return () => window.clearInterval(timer);
-  }, [shouldSlide, paused, stepNext]);
+  }, [shouldSlide, paused, stepNext, intervalMs]);
 
   function handleTransitionEnd() {
     if (index >= count) {
@@ -146,9 +158,9 @@ export function PeopleSpotlightCarousel({
 
   if (!shouldSlide) {
     return (
-      <div className="mx-auto grid w-full max-w-[238px] grid-cols-1 gap-3 sm:max-w-[460px] sm:grid-cols-2 md:max-w-full md:grid-cols-3">
+      <div className="grid w-full grid-cols-3 gap-3 py-1 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-3">
         {people.map((person) => (
-          <PersonCard key={person.id} person={person} className="h-full min-w-0" />
+          <PersonCard key={person.id} person={person} variant="compact" className="min-w-0" />
         ))}
         {Array.from({ length: placeholderCount }, (_, i) => (
           <UpcomingSpotlightCard key={`upcoming-${kind}-${i}`} kind={kind} />
@@ -165,7 +177,7 @@ export function PeopleSpotlightCarousel({
       role="region"
       aria-roledescription="carousel"
       aria-label={copy.regionLabel}
-      className="mx-auto flex w-full max-w-[244px] flex-col gap-3 sm:max-w-[460px] md:max-w-full"
+      className="flex w-full flex-col gap-3"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -173,7 +185,7 @@ export function PeopleSpotlightCarousel({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
       }}
     >
-      <div className="w-full overflow-hidden py-1">
+      <div className="-mx-1.5 overflow-hidden py-1">
         <div
           className={cn("flex w-full", animate && "transition-transform duration-500 ease-out")}
           style={{ transform: `translateX(-${(index * 100) / visible}%)` }}
@@ -185,7 +197,7 @@ export function PeopleSpotlightCarousel({
               className="min-w-0 shrink-0 grow-0 px-1.5"
               style={{ width: `${100 / visible}%`, flexBasis: `${100 / visible}%` }}
             >
-              <PersonCard person={person} className="h-full min-w-0" />
+              <PersonCard person={person} variant="compact" className="min-w-0" />
             </div>
           ))}
         </div>
@@ -201,33 +213,29 @@ export function PeopleSpotlightCarousel({
         >
           <ChevronLeft className="size-3.5" />
         </Button>
-        {count <= MAX_DOT_INDICATORS ? (
-          <div className="flex items-center gap-1" role="tablist" aria-label={copy.tablistLabel}>
-            {people.map((p, i) => (
-              <button
-                key={p.id}
-                type="button"
-                role="tab"
-                aria-selected={activeDot === i}
-                aria-label={`Go to ${p.fullName}`}
-                onClick={() => {
-                  setAnimate(true);
-                  setIndex(i);
-                }}
-                className={cn(
-                  "size-1.5 rounded-full transition-[width,background-color]",
-                  activeDot === i
-                    ? "bg-primary w-4"
-                    : "bg-muted-foreground/35 hover:bg-muted-foreground/55",
-                )}
-              />
-            ))}
-          </div>
-        ) : (
-          <span className="num text-muted-foreground min-w-[3.25rem] text-center text-xs font-medium">
-            {activeDot + 1} / {count}
-          </span>
-        )}
+        {/* Same dot indicator for Students, Alumni and Mentors; long lists show a sliding
+            window of dots around the active slide instead of switching to a number. */}
+        <div className="flex items-center gap-1" role="tablist" aria-label={copy.tablistLabel}>
+          {dotWindow(count, activeDot).map((i) => (
+            <button
+              key={people[i]!.id}
+              type="button"
+              role="tab"
+              aria-selected={activeDot === i}
+              aria-label={`Go to ${people[i]!.fullName} (${i + 1} of ${count})`}
+              onClick={() => {
+                setAnimate(true);
+                setIndex(i);
+              }}
+              className={cn(
+                "size-1.5 rounded-full transition-[width,background-color]",
+                activeDot === i
+                  ? "bg-primary w-4"
+                  : "bg-muted-foreground/35 hover:bg-muted-foreground/55",
+              )}
+            />
+          ))}
+        </div>
         <Button
           type="button"
           size="icon-xs"
@@ -242,6 +250,13 @@ export function PeopleSpotlightCarousel({
   );
 }
 
+/** Indices of at most MAX_DOT_INDICATORS dots, kept centred on the active slide. */
+function dotWindow(count: number, active: number): number[] {
+  const size = Math.min(count, MAX_DOT_INDICATORS);
+  const start = Math.min(Math.max(0, active - Math.floor(size / 2)), count - size);
+  return Array.from({ length: size }, (_, k) => start + k);
+}
+
 export function MentorSpotlightCarousel({ mentors }: { mentors: PersonPublic[] }) {
   return <PeopleSpotlightCarousel people={mentors} kind="mentor" />;
 }
@@ -253,22 +268,17 @@ function UpcomingSpotlightCard({ kind }: { kind: SpotlightKind }) {
   return (
     <div
       aria-label={copy.upcomingAria}
-      className="bg-card/60 border-border/80 flex h-full min-w-0 flex-col gap-3 rounded-xl border border-dashed p-3 sm:p-4"
+      className="bg-card/60 border-border/80 flex h-full min-w-0 flex-col items-center gap-2 rounded-xl border border-dashed p-2 pb-3 text-center"
     >
-      <div className="bg-surface-2/60 border-border/60 relative flex aspect-[4/5] w-full flex-col items-center justify-center gap-2.5 overflow-hidden rounded-lg border border-dashed px-4 text-center">
-        <span className="bg-background/80 border-border/70 flex size-12 items-center justify-center rounded-full border">
-          <Icon className="text-muted-foreground/75 size-6" aria-hidden="true" />
-        </span>
-        <span className="text-muted-foreground text-[10px] font-semibold uppercase tracking-wider">
-          To Be Announced
-        </span>
+      <div className="bg-surface-2/60 border-border/60 flex aspect-square w-full shrink-0 items-center justify-center rounded-lg border border-dashed">
+        <Icon className="text-muted-foreground/75 size-6" aria-hidden="true" />
       </div>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-muted-foreground truncate text-[15px] font-semibold leading-tight">
+      <div className="flex min-h-[5.5rem] w-full min-w-0 flex-col items-center gap-0.5">
+        <span className="text-muted-foreground w-full truncate text-xs font-semibold leading-snug sm:text-sm">
           {copy.upcomingTitle}
         </span>
-        <span className="text-muted-foreground/80 truncate text-[13px]">
-          {copy.upcomingSubtitle}
+        <span className="text-muted-foreground/80 w-full truncate text-[11px] sm:text-xs">
+          To be announced
         </span>
       </div>
     </div>

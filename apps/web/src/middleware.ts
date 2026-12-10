@@ -3,13 +3,41 @@ import { NextResponse, type NextRequest } from "next/server";
 import { decideRoute, homeFor } from "@eee/rbac";
 
 import { needsRevalidation, verifySession } from "@/lib/auth/token";
-import { fail } from "@/lib/errors/action-result";
+import { fail } from "@/lib/errors/result";
 import { getRequestOrigin } from "@/lib/http/origin";
+import { checkBotHeaders, extractClientIp, isEnvBlockedIp } from "@/lib/security/bot-guard";
 
 const COOKIE = process.env.SESSION_COOKIE_NAME ?? "eee_session";
 const SIGNED_IN_HINT_COOKIE = "eee_signed_in";
 const SECRET = process.env.SESSION_SECRET ?? "";
 const IS_DEV = process.env.NODE_ENV !== "production";
+const IS_E2E = process.env.E2E_DEMO_AUTH === "1" || process.env.E2E_RELAX_RATE_LIMITS === "1";
+const SAFE_METHODS = new Set(["GET", "HEAD"]);
+
+function denied(pathname: string, status: 403 | 404 = 403) {
+  const headers = { "cache-control": "no-store" };
+  return pathname.startsWith("/api/")
+    ? NextResponse.json(fail(status === 404 ? "not-found" : "forbidden"), { status, headers })
+    : new NextResponse(status === 404 ? "Not found" : "Forbidden", { status, headers });
+}
+
+/**
+ * Same-origin CORS policy for `/api/*`: no `Access-Control-Allow-Origin` is ever sent, so
+ * browsers can't read responses cross-origin, and cross-origin preflights / state-changing
+ * requests are refused outright. Returns a response to short-circuit, or null to continue.
+ */
+function enforceCors(req: NextRequest, pathname: string, origin: string): NextResponse | null {
+  if (!pathname.startsWith("/api/")) return null;
+  const reqOrigin = req.headers.get("origin");
+  const crossOrigin = !!reqOrigin && reqOrigin !== origin;
+  if (req.method === "OPTIONS") {
+    return crossOrigin
+      ? denied(pathname)
+      : new NextResponse(null, { status: 204, headers: { allow: "GET, HEAD, POST, DELETE" } });
+  }
+  if (crossOrigin && !SAFE_METHODS.has(req.method)) return denied(pathname);
+  return null;
+}
 
 const AUTH_PAGE_PREFIXES = ["/sign-in", "/sign-up", "/reset-password", "/verify-email", "/invite"];
 
@@ -18,13 +46,26 @@ function isAuthPage(pathname: string): boolean {
 }
 
 /**
- * 1. Builds a per-request CSP nonce and header.
- * 2. Enforces route policy from `@eee/rbac` using the session JWT (no DB).
- * 3. Forces a claims refresh every 15 minutes so role changes propagate.
+ * 1. Blocks env-listed IPs, scanner/scripted-bot user agents and cross-origin API calls.
+ * 2. Builds a per-request CSP nonce and header.
+ * 3. Enforces route policy from `@eee/rbac` using the session JWT (no DB).
+ * 4. Forces a claims refresh every 15 minutes so role changes propagate.
  */
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const origin = getRequestOrigin(req);
+
+  // 1. Network & client hygiene: static IP blocklist, scanner / scripted-bot user agents, CORS.
+  if (isEnvBlockedIp(extractClientIp(req.headers))) return denied(pathname);
+  const bot = checkBotHeaders({
+    pathname,
+    userAgent: req.headers.get("user-agent"),
+    isProduction: !IS_DEV,
+    isDemoOrE2e: IS_E2E,
+  });
+  if (bot.blocked) return denied(pathname);
+  const cors = enforceCors(req, pathname, origin);
+  if (cors) return cors;
 
   const token = req.cookies.get(COOKIE)?.value;
   const claims = token && SECRET ? await verifySession(token, SECRET) : null;
@@ -151,7 +192,7 @@ function buildCsp(nonce: string | null) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data: https:",
     "font-src 'self' data:",
-    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google.com https://*.cloudfunctions.net wss://*.firebaseio.com" +
+    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google.com wss://*.firebaseio.com" +
       wsOrigin +
       (IS_DEV ? " http://127.0.0.1:* http://localhost:* ws://localhost:*" : ""),
     "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com",

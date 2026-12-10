@@ -18,7 +18,7 @@ export type MediaCarouselItem = {
   badge?: string | null;
 };
 
-const AUTO_MS = 3000;
+const AUTO_MS = 6000;
 
 export function MediaCarousel({
   items,
@@ -26,6 +26,8 @@ export function MediaCarousel({
   className,
   mediaClassName,
   variant = "card",
+  intervalMs = AUTO_MS,
+  phaseMs = 0,
 }: {
   items: MediaCarouselItem[];
   /** Accessible name for the carousel region. */
@@ -35,6 +37,10 @@ export function MediaCarousel({
   mediaClassName?: string;
   /** `photo` = image slide with a small caption under it (gallery). */
   variant?: "card" | "photo";
+  /** Autoplay interval. Give paired carousels the same interval and different `phaseMs`. */
+  intervalMs?: number;
+  /** Wall-clock offset of each tick (e.g. half the interval so two carousels alternate). */
+  phaseMs?: number;
 }) {
   const listId = useId();
   const scrollerRef = useRef<HTMLUListElement>(null);
@@ -48,9 +54,9 @@ export function MediaCarousel({
       const el = scrollerRef.current;
       if (!el || count === 0) return;
       const target = ((i % count) + count) % count;
-      const slide = el.children[target] as HTMLElement | undefined;
-      if (!slide) return;
-      el.scrollTo({ left: slide.offsetLeft - el.offsetLeft, behavior: "smooth" });
+      // Slides are exactly one viewport wide with no gap, so the offset is index × width.
+      // (offsetLeft depends on the offsetParent and left a sliver of the previous slide.)
+      el.scrollTo({ left: target * el.clientWidth, behavior: "smooth" });
       indexRef.current = target;
       setIndex(target);
     },
@@ -68,34 +74,42 @@ export function MediaCarousel({
     const el = scrollerRef.current;
     if (!el) return;
     const onScroll = () => {
-      const children = Array.from(el.children) as HTMLElement[];
-      if (children.length === 0) return;
-      const left = el.scrollLeft;
-      let best = 0;
-      let bestDist = Infinity;
-      children.forEach((child, i) => {
-        const dist = Math.abs(child.offsetLeft - el.offsetLeft - left);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = i;
-        }
-      });
+      if (el.clientWidth === 0 || count === 0) return;
+      const best = Math.min(count - 1, Math.max(0, Math.round(el.scrollLeft / el.clientWidth)));
       indexRef.current = best;
       setIndex(best);
     };
+    // Keep the active slide pinned when the viewport (and so slide width) changes.
+    const onResize = () => {
+      el.scrollTo({ left: indexRef.current * el.clientWidth, behavior: "auto" });
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", onResize);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
   }, [count]);
 
   useEffect(() => {
     if (paused || count <= 1) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) return;
-    const id = window.setInterval(() => {
-      scrollTo(indexRef.current + 1);
-    }, AUTO_MS);
-    return () => window.clearInterval(id);
-  }, [paused, count, scrollTo]);
+    // Ticks are locked to the wall clock (period `intervalMs`, phase `phaseMs`), so paired
+    // carousels with the same interval and different phases always alternate — even after
+    // one of them is paused by hover/focus and resumes.
+    let timeoutId: number | undefined;
+    const schedule = () => {
+      const now = Date.now();
+      const next = Math.ceil((now - phaseMs + 1) / intervalMs) * intervalMs + phaseMs;
+      timeoutId = window.setTimeout(() => {
+        scrollTo(indexRef.current + 1);
+        schedule();
+      }, next - now);
+    };
+    schedule();
+    return () => window.clearTimeout(timeoutId);
+  }, [paused, count, scrollTo, intervalMs, phaseMs]);
 
   if (count === 0) return null;
 
@@ -121,7 +135,7 @@ export function MediaCarousel({
         {items.map((item, i) => (
           <li
             key={item.id}
-            className="w-full shrink-0 snap-center self-stretch"
+            className="w-full shrink-0 snap-start snap-always self-stretch"
             aria-label={`${i + 1} of ${count}`}
             aria-hidden={i !== index ? true : undefined}
           >

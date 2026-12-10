@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { PAPER_TYPE_LABEL, paperType, type Paper, type ResearchAreaPublic } from "@eee/schemas";
 
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -278,7 +279,7 @@ export function PaperForm({
 
         <Section title="Authors">
           <AuthorsEditor value={authors} onChange={setAuthors} disabled={pending} />
-          {authorsError ? <p className="text-destructive text-sm">{authorsError}</p> : null}
+          {authorsError ? <FieldAlert tone="warning">{authorsError}</FieldAlert> : null}
           <p className="text-muted-foreground text-xs">
             Members are linked to their profile; external co-authors are plain names.
           </p>

@@ -24,6 +24,7 @@ import {
   type GraduationUpgradeInput,
 } from "@eee/schemas";
 
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -392,11 +393,7 @@ function UpgradeDialog({
               )}
             />
 
-            {error ? (
-              <p role="alert" className="text-destructive text-sm">
-                {error}
-              </p>
-            ) : null}
+            {error ? <FieldAlert>{error}</FieldAlert> : null}
 
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
@@ -519,11 +516,7 @@ function ExtendDialog({
               )}
             />
 
-            {error ? (
-              <p role="alert" className="text-destructive text-sm">
-                {error}
-              </p>
-            ) : null}
+            {error ? <FieldAlert>{error}</FieldAlert> : null}
 
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>

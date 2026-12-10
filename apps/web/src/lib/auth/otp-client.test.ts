@@ -5,124 +5,75 @@ vi.mock("server-only", () => ({}));
 
 import { AppError } from "@/lib/errors/app-error";
 
-import { sendResetOtp, verifyResetOtp, type OtpServiceConfig } from "./otp-client";
+import { OTP_MAX_ATTEMPTS, sendResetOtp, verifyResetOtp, type OtpMailer } from "./otp-client";
 
-const CONFIG: OtpServiceConfig = {
-  otpUrl: "https://otp-service.example.test/",
-  smtpUser: "mrsl-bot@gmail.com",
-  smtpPass: "abcdefghijklmnop",
-};
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+function captureMailer() {
+  const sent: Parameters<OtpMailer>[0][] = [];
+  const mailer: OtpMailer = async (msg) => {
+    sent.push(msg);
+  };
+  const lastCode = () => /\b(\d{6})\b/.exec(sent.at(-1)?.text ?? "")?.[1] ?? "";
+  return { sent, mailer, lastCode };
 }
 
-describe("otp-client", () => {
-  it("posts the expected payload to /otp/send", async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse({ success: true, message: "OTP sent" }));
+const isValidation = (e: unknown) => AppError.is(e) && e.code === "validation";
 
-    await sendResetOtp("student@iiuc.ac.bd", { config: CONFIG, fetchImpl: fetchMock });
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://otp-service.example.test/otp/send");
-    expect(init?.method).toBe("POST");
-    const sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
-    expect(sent).toMatchObject({
-      email: "student@iiuc.ac.bd",
-      smtp_user: "mrsl-bot@gmail.com",
-      smtp_pass: "abcdefghijklmnop",
-      app_name: "MRSL Portal",
-    });
-    expect(sent.subject).toBeTypeOf("string");
-    expect(sent.message).toBeTypeOf("string");
-    expect(sent.footer).toBeTypeOf("string");
+describe("otp-client (self-hosted)", () => {
+  it("emails a 6-digit code and never includes credentials in the message", async () => {
+    const { sent, mailer, lastCode } = captureMailer();
+    await sendResetOtp("Student@IIUC.ac.bd", { mailer });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe("student@iiuc.ac.bd");
+    expect(lastCode()).toMatch(/^\d{6}$/);
+    expect(sent[0]!.html).toContain(lastCode());
   });
 
-  it("maps 429 on /otp/send to rate-limited and 401/500 to unavailable", async () => {
-    await expect(
-      sendResetOtp("student@iiuc.ac.bd", {
-        config: CONFIG,
-        fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ error: "limit" }, 429)),
-      }),
-    ).rejects.toSatisfy((e: unknown) => AppError.is(e) && e.code === "rate-limited");
-
-    await expect(
-      sendResetOtp("student@iiuc.ac.bd", {
-        config: CONFIG,
-        fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ error: "auth" }, 401)),
-      }),
-    ).rejects.toSatisfy((e: unknown) => AppError.is(e) && e.code === "unavailable");
+  it("verifies the right code once (single use)", async () => {
+    const { mailer, lastCode } = captureMailer();
+    await sendResetOtp("once@iiuc.ac.bd", { mailer });
+    const code = lastCode();
+    await expect(verifyResetOtp("once@iiuc.ac.bd", code)).resolves.toEqual({ verified: true });
+    await expect(verifyResetOtp("once@iiuc.ac.bd", code)).rejects.toSatisfy(isValidation);
   });
 
-  it("throws unavailable when SMTP credentials are missing", async () => {
-    await expect(
-      sendResetOtp("student@iiuc.ac.bd", {
-        config: { ...CONFIG, smtpPass: undefined },
-        fetchImpl: vi.fn<typeof fetch>(),
-      }),
-    ).rejects.toSatisfy((e: unknown) => AppError.is(e) && e.code === "unavailable");
+  it("counts wrong attempts and locks after the maximum", async () => {
+    const { mailer, lastCode } = captureMailer();
+    await sendResetOtp("guess@iiuc.ac.bd", { mailer });
+    const right = lastCode();
+    const wrong = right === "000000" ? "111111" : "000000";
+    for (let i = 1; i < OTP_MAX_ATTEMPTS; i++) {
+      await expect(verifyResetOtp("guess@iiuc.ac.bd", wrong)).rejects.toSatisfy(
+        (e: unknown) =>
+          isValidation(e) && /remaining/.test(String((e as AppError).fieldErrors?.code)),
+      );
+    }
+    await expect(verifyResetOtp("guess@iiuc.ac.bd", wrong)).rejects.toSatisfy(isValidation);
+    // Locked: even the right code no longer works.
+    await expect(verifyResetOtp("guess@iiuc.ac.bd", right)).rejects.toSatisfy(isValidation);
   });
 
-  it("posts the expected payload to /otp/verify and returns verified: true", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ verified: true }));
-
-    const result = await verifyResetOtp("student@iiuc.ac.bd", "123456", {
-      config: CONFIG,
-      fetchImpl: fetchMock,
-    });
-    expect(result).toEqual({ verified: true });
-
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://otp-service.example.test/otp/verify");
-    expect(JSON.parse(String(init?.body))).toEqual({
-      email: "student@iiuc.ac.bd",
-      smtp_user: "mrsl-bot@gmail.com",
-      code: "123456",
-    });
+  it("rejects verification when no code was ever sent", async () => {
+    await expect(verifyResetOtp("never@iiuc.ac.bd", "123456")).rejects.toSatisfy(isValidation);
   });
 
-  it("maps invalid and expired OTP errors to field-level validation errors", async () => {
-    await expect(
-      verifyResetOtp("student@iiuc.ac.bd", "000000", {
-        config: CONFIG,
-        fetchImpl: vi
-          .fn<typeof fetch>()
-          .mockResolvedValue(
-            jsonResponse({ verified: false, error: "Invalid OTP", attempts_left: 3 }, 400),
-          ),
-      }),
-    ).rejects.toSatisfy(
-      (e: unknown) =>
-        AppError.is(e) &&
-        e.code === "validation" &&
-        e.fieldErrors?.code === "Incorrect code. 3 attempts remaining.",
+  it("a new code replaces the previous one", async () => {
+    const { mailer, lastCode } = captureMailer();
+    await sendResetOtp("again@iiuc.ac.bd", { mailer });
+    const first = lastCode();
+    await sendResetOtp("again@iiuc.ac.bd", { mailer });
+    const second = lastCode();
+    if (first !== second) {
+      await expect(verifyResetOtp("again@iiuc.ac.bd", first)).rejects.toSatisfy(isValidation);
+    }
+    await expect(verifyResetOtp("again@iiuc.ac.bd", second)).resolves.toEqual({ verified: true });
+  });
+
+  it("maps a mail transport failure to unavailable and discards the code", async () => {
+    const failing: OtpMailer = async () => {
+      throw new Error("smtp down");
+    };
+    await expect(sendResetOtp("down@iiuc.ac.bd", { mailer: failing })).rejects.toSatisfy(
+      (e: unknown) => AppError.is(e) && e.code === "unavailable",
     );
-
-    await expect(
-      verifyResetOtp("student@iiuc.ac.bd", "000000", {
-        config: CONFIG,
-        fetchImpl: vi
-          .fn<typeof fetch>()
-          .mockResolvedValue(jsonResponse({ verified: false, error: "OTP expired" }, 400)),
-      }),
-    ).rejects.toSatisfy(
-      (e: unknown) =>
-        AppError.is(e) && e.code === "validation" && /expired/i.test(e.fieldErrors?.code ?? ""),
-    );
-
-    await expect(
-      verifyResetOtp("student@iiuc.ac.bd", "000000", {
-        config: CONFIG,
-        fetchImpl: vi
-          .fn<typeof fetch>()
-          .mockResolvedValue(jsonResponse({ verified: false, error: "Locked" }, 429)),
-      }),
-    ).rejects.toSatisfy((e: unknown) => AppError.is(e) && e.code === "rate-limited");
   });
 });

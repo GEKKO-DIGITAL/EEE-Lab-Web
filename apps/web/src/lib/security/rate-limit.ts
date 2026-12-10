@@ -4,28 +4,33 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { env } from "@/env";
 import { fail } from "@/lib/errors/action-result";
+import { extractClientIp } from "@/lib/security/bot-guard";
 
 type Bucket =
   | "auth"
   | "passwordReset"
+  | "otpVerifyEmail"
   | "contact"
   | "search"
   | "upload"
   | "media"
   | "signup"
   | "graduation"
+  | "export"
   | "realtime"
   | "realtimeIp";
 
 const LIMITS: Record<Bucket, { tokens: number; window: `${number} ${"s" | "m" | "h"}` }> = {
   auth: { tokens: 10, window: "1 m" },
   passwordReset: { tokens: 5, window: "10 m" },
+  otpVerifyEmail: { tokens: 6, window: "15 m" },
   signup: { tokens: 5, window: "10 m" },
   contact: { tokens: 3, window: "10 m" },
   search: { tokens: 60, window: "1 m" },
   upload: { tokens: 20, window: "10 m" },
   media: { tokens: 60, window: "10 m" },
   graduation: { tokens: 5, window: "10 m" },
+  export: { tokens: 10, window: "10 m" },
   realtime: { tokens: 30, window: "1 m" },
   realtimeIp: { tokens: 120, window: "1 m" },
 };
@@ -79,12 +84,12 @@ async function getLimiter(bucket: Bucket): Promise<Limiter> {
 }
 
 export function clientIp(req: NextRequest | Request) {
-  const h = req.headers;
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? "anonymous";
+  return extractClientIp(req.headers);
 }
 
 function relaxForE2e() {
-  return process.env.E2E_RELAX_RATE_LIMITS === "1";
+  // Never honour the E2E escape hatch on a real (Vercel) deployment.
+  return process.env.E2E_RELAX_RATE_LIMITS === "1" && !process.env.VERCEL;
 }
 
 /** Returns a 429 response when limited, otherwise null. */

@@ -84,6 +84,7 @@ export function Logo({
   compact = false,
   inverse = false,
   withCrest = false,
+  crestClassName,
   className,
 }: {
   href?: string;
@@ -92,6 +93,8 @@ export function Logo({
   inverse?: boolean;
   /** Show the IIUC crest after a divider (site header). */
   withCrest?: boolean;
+  /** Extra classes for the crest link, e.g. to hide it at breakpoints where space is tight. */
+  crestClassName?: string;
   className?: string;
 }) {
   return (
@@ -111,7 +114,7 @@ export function Logo({
       >
         <LogoMark />
         {!compact ? (
-          <span className="flex flex-col leading-none">
+          <span className="flex flex-col whitespace-nowrap leading-none">
             <span
               className={cn(
                 "font-display text-[19px] font-semibold tracking-tight",
@@ -137,7 +140,7 @@ export function Logo({
           target="_blank"
           rel="noopener noreferrer"
           title="International Islamic University Chittagong"
-          className="border-border hidden items-center border-l pl-3 sm:flex"
+          className={cn("border-border hidden items-center border-l pl-3 sm:flex", crestClassName)}
         >
           <IiucCrest size={34} />
         </a>

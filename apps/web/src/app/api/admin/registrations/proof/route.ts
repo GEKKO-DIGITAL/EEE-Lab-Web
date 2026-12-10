@@ -7,6 +7,7 @@ import { getUserByUid } from "@/features/auth/users.repo";
 import { getCurrentUser } from "@/lib/auth/session";
 import { fail } from "@/lib/errors/action-result";
 import { readProof } from "@/lib/storage";
+import { enforceIpBlocklist } from "@/lib/security/ip-blocklist";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ const query = z.object({ uid: z.string().min(1).max(128) });
 
 /** Streams one applicant's proof to a reviewer. Private, never cached, served as inert content. */
 export async function GET(req: NextRequest) {
+  const blocked = await enforceIpBlocklist(req);
+  if (blocked) return blocked;
   const reviewer = await getCurrentUser();
   if (!reviewer) return NextResponse.json(fail("unauthenticated"), { status: 401 });
   if (reviewer.status !== "active" || !can(reviewer.role, "registrations:review"))
@@ -30,14 +33,15 @@ export async function GET(req: NextRequest) {
   if (!file) return NextResponse.json(fail("not-found"), { status: 404 });
 
   const isPdf = user.proof.contentType === "application/pdf";
+  const safeName = user.proof.name.replace(/[^\w. -]/g, "_");
   return new Response(Buffer.from(file.bytes), {
     headers: {
       "content-type": user.proof.contentType,
-      "content-disposition": `inline; filename="${user.proof.name.replace(/[^\w. -]/g, "_")}"`,
+      "content-disposition": `${isPdf ? "attachment" : "inline"}; filename="${safeName}"`,
       "x-content-type-options": "nosniff",
       "cache-control": "private, no-store",
       "referrer-policy": "no-referrer",
-      ...(isPdf ? {} : { "content-security-policy": "default-src 'none'; sandbox" }),
+      "content-security-policy": "default-src 'none'; sandbox",
     },
   });
 }

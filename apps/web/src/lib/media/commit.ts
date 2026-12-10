@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import type { MediaKind, User } from "@eee/schemas";
 
 import { AppError } from "@/lib/errors/app-error";
+import { claimUploadRecord, forgetUploadRecord, releaseUploadRecord } from "@/lib/media/ledger";
 import {
   cvPathOf,
   deleteObject,
@@ -47,25 +48,42 @@ export async function claimUploadedMedia(opts: {
       userMessage: expiredMsg,
     });
   }
-  if (meta.metadata.kind !== opts.kind) {
-    throw new AppError("validation", "Uploaded image kind mismatch", {
-      fieldErrors: { cover: mismatchMsg },
-      userMessage: mismatchMsg,
-    });
+  const ledger = await claimUploadRecord({
+    path,
+    kind: opts.kind,
+    actorUid: opts.actor.uid,
+    canOverrideOwner: opts.canOverrideOwner,
+    messages: { mismatch: mismatchMsg, inUse: inUseMsg, field: "cover" },
+  });
+  if (ledger === "no-record") {
+    if (meta.metadata.kind !== opts.kind) {
+      throw new AppError("validation", "Uploaded image kind mismatch", {
+        fieldErrors: { cover: mismatchMsg },
+        userMessage: mismatchMsg,
+      });
+    }
+    if (meta.metadata.committed !== "false") {
+      throw new AppError("validation", "Uploaded image already committed", {
+        fieldErrors: { cover: inUseMsg },
+        userMessage: inUseMsg,
+      });
+    }
+    // Fail closed: when Storage omits ownership metadata, only staff with override rights may claim.
+    // Prevents another user from claiming (then replacing/deleting) a victim's committed photo.
+    if (!opts.canOverrideOwner && meta.metadata.uploadedBy !== opts.actor.uid) {
+      throw new AppError("forbidden", "Uploaded image belongs to another user");
+    }
   }
-  if (meta.metadata.committed !== "false") {
-    throw new AppError("validation", "Uploaded image already committed", {
-      fieldErrors: { cover: inUseMsg },
-      userMessage: inUseMsg,
-    });
-  }
-  // Unguessable mediaId is the capability token; allow claim when Storage omitted uploadedBy.
-  if (
-    !opts.canOverrideOwner &&
-    meta.metadata.uploadedBy &&
-    meta.metadata.uploadedBy !== opts.actor.uid
-  ) {
-    throw new AppError("forbidden", "Uploaded image belongs to another user");
+  if (ledger === "claimed") {
+    // The ledger transaction is authoritative; mirror the flag onto the object for cleanup jobs.
+    await setObjectMeta(path, { committed: "true" }, { baseMetadata: meta.metadata }).catch((e) =>
+      console.warn("[media] could not mirror committed flag", path, e),
+    );
+    return {
+      path,
+      width: Math.max(1, Number(meta.metadata.width) || 1600),
+      height: Math.max(1, Number(meta.metadata.height) || 1067),
+    };
   }
   const claimToken = randomBytes(12).toString("base64url");
   const claimed = await setObjectMeta(
@@ -108,6 +126,7 @@ export async function claimUploadedMedia(opts: {
  */
 export async function releaseUploadedMedia(path: string | null | undefined) {
   if (!path || !parseMediaPath(path)) return;
+  await releaseUploadRecord(path);
   try {
     await setObjectMeta(path, { committed: "false", claimToken: "" });
   } catch (e) {
@@ -273,6 +292,7 @@ export async function dropMediaObject(path: string | null | undefined) {
   if (!path || (!parseMediaPath(path) && !parseCvPath(path))) return;
   try {
     await deleteObject(path);
+    await forgetUploadRecord(path);
   } catch (e) {
     console.error("[media] could not delete object", path, e);
   }
@@ -297,10 +317,25 @@ export async function claimUploadedCv(opts: {
       userMessage: expiredMsg,
     });
   }
+  const cvMismatch = "That file cannot be used as a CV. Please upload a PDF.";
+  const ledger = await claimUploadRecord({
+    path,
+    kind: "person-cv",
+    actorUid: opts.actor.uid,
+    canOverrideOwner: opts.canOverrideOwner,
+    messages: { mismatch: cvMismatch, inUse: inUseMsg, field: "cv" },
+  });
+  if (ledger === "claimed") {
+    await setObjectMeta(path, { committed: "true" }, { baseMetadata: meta.metadata }).catch((e) =>
+      console.warn("[media] could not mirror committed flag", path, e),
+    );
+    return { path };
+  }
+  // Legacy object (no ledger entry): fail closed on missing ownership metadata.
   if (meta.metadata.kind !== "person-cv") {
     throw new AppError("validation", "Uploaded CV kind mismatch", {
-      fieldErrors: { cv: "That file cannot be used as a CV. Please upload a PDF." },
-      userMessage: "That file cannot be used as a CV. Please upload a PDF.",
+      fieldErrors: { cv: cvMismatch },
+      userMessage: cvMismatch,
     });
   }
   if (meta.metadata.committed !== "false") {
@@ -309,11 +344,7 @@ export async function claimUploadedCv(opts: {
       userMessage: inUseMsg,
     });
   }
-  if (
-    !opts.canOverrideOwner &&
-    meta.metadata.uploadedBy &&
-    meta.metadata.uploadedBy !== opts.actor.uid
-  ) {
+  if (!opts.canOverrideOwner && meta.metadata.uploadedBy !== opts.actor.uid) {
     throw new AppError("forbidden", "Uploaded CV belongs to another user");
   }
   const claimToken = randomBytes(12).toString("base64url");
@@ -340,6 +371,7 @@ export async function claimUploadedCv(opts: {
 
 export async function releaseUploadedCv(path: string | null | undefined) {
   if (!path || !parseCvPath(path)) return;
+  await releaseUploadRecord(path);
   try {
     await setObjectMeta(path, { committed: "false", claimToken: "" });
   } catch (e) {

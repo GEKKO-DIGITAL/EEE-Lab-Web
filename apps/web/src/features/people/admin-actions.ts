@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
-import type { Role } from "@eee/rbac";
+import { can, type Role } from "@eee/rbac";
 import { personToSearchDoc } from "@eee/search";
 import {
   getDhakaYear,
@@ -224,6 +224,7 @@ export async function savePersonAction(raw: unknown) {
         previous: existing?.researchPublications ?? [],
         next: person.researchPublications ?? [],
         actorUid: actor.uid,
+        canPublish: can(actor.role, "papers:publish"),
       });
     }
     await upsertSearchDoc(personToSearchDoc(person, now));
@@ -403,6 +404,7 @@ export async function deletePersonAction(raw: unknown) {
         previous: person.researchPublications ?? [],
         next: [],
         actorUid: actor.uid,
+        canPublish: can(actor.role, "papers:publish"),
       });
     }
     await Promise.all([dropMediaObject(person.photoPath), dropMediaObject(person.cvPath)]);

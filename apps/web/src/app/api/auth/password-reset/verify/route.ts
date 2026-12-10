@@ -5,6 +5,7 @@ import { verifyPasswordResetCode } from "@/features/auth/password-reset";
 import { errorResponse } from "@/lib/api/error-response";
 import { APP_CHECK_HEADER, verifyAppCheck } from "@/lib/security/app-check";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
+import { enforceIpBlocklist } from "@/lib/security/ip-blocklist";
 
 const body = z
   .object({
@@ -17,10 +18,19 @@ const body = z
   .strict();
 
 export async function POST(req: NextRequest) {
+  const blocked = await enforceIpBlocklist(req);
+  if (blocked) return blocked;
   const limited = await enforceRateLimit(req, "auth");
   if (limited) return limited;
   try {
     const parsed = body.parse(await req.json());
+    // Per-email cap on guesses, on top of the per-IP limit and the 5-attempt code lockout.
+    const limitedEmail = await enforceRateLimit(
+      req,
+      "otpVerifyEmail",
+      `otpv:${parsed.email.toLowerCase()}`,
+    );
+    if (limitedEmail) return limitedEmail;
     await verifyAppCheck(req.headers.get(APP_CHECK_HEADER), "auth.password-reset.verify");
     await verifyPasswordResetCode(parsed.email, parsed.code);
     return NextResponse.json(

@@ -1,39 +1,9 @@
 import { ZodError } from "zod";
 
-import { AppError, type ErrorCode } from "./app-error";
-import { toUserMessage } from "./messages";
+import { AppError } from "./app-error";
+import { fail, ok, type ActionResult } from "./result";
 
-/**
- * Every server action returns this shape. Components never see thrown errors;
- * they branch on `ok` and show `error.title/description` or field errors.
- */
-export type ActionResult<T = void> =
-  | { ok: true; data: T }
-  | {
-      ok: false;
-      error: {
-        code: ErrorCode;
-        title: string;
-        description: string;
-        fieldErrors?: Record<string, string>;
-      };
-    };
-
-export function ok<T>(data: T): ActionResult<T> {
-  return { ok: true, data };
-}
-
-export function fail<T = never>(
-  code: ErrorCode,
-  fieldErrors?: Record<string, string>,
-  override?: string,
-): ActionResult<T> {
-  const m = toUserMessage(code);
-  return {
-    ok: false,
-    error: { code, title: m.title, description: override ?? m.description, fieldErrors },
-  };
-}
+export { fail, ok, type ActionResult } from "./result";
 
 function zodToFieldErrors(err: ZodError): Record<string, string> {
   const out: Record<string, string> = {};
@@ -50,6 +20,9 @@ function zodToFieldErrors(err: ZodError): Record<string, string> {
  */
 export async function safeAction<T>(name: string, fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
+    // Every mutation is refused for admin-blocked IPs (lazy import keeps this module client-safe).
+    const { assertRequestIpAllowed } = await import("@/lib/security/ip-blocklist");
+    await assertRequestIpAllowed();
     return ok(await fn());
   } catch (e) {
     return toFailure<T>(name, e);

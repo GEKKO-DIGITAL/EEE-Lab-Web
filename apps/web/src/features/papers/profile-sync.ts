@@ -180,8 +180,10 @@ export async function syncProfileMrslPublications(opts: {
   previous: readonly ProfilePublication[];
   next: readonly ProfilePublication[];
   actorUid: string;
+  /** Whether the actor holds `papers:publish`; otherwise new synced papers go to review. */
+  canPublish: boolean;
 }): Promise<{ synced: number; removed: number }> {
-  const { person, previous, next, actorUid } = opts;
+  const { person, previous, next, actorUid, canPublish } = opts;
   const prevMrsl = new Map<string, ProfilePublication>();
   for (const p of previous) {
     if (p.mrslAffiliated) prevMrsl.set(profilePaperIdFor(p), p);
@@ -218,6 +220,36 @@ export async function syncProfileMrslPublications(opts: {
     const cleanTitle = pub.title.trim().slice(0, 300);
     if (cleanTitle.length < 3) continue;
 
+    // Never overwrite a manually curated paper that happens to share the deterministic id.
+    if (existing && !existing.profileSourceKey) continue;
+    // A profile sync may only rewrite a paper this person already co-authors. A newcomer whose
+    // name appears in the existing author list is linked in place; anything else is ignored so
+    // one profile can't hijack another author's paper by reusing its DOI/title.
+    if (existing && !existing.authorIds.includes(person.id)) {
+      const idx = existing.authors.findIndex(
+        (a) => !a.personId && authorMatchesPerson(a.name, person),
+      );
+      if (idx === -1) continue;
+      const authors = existing.authors.map((a, i) =>
+        i === idx ? { ...a, personId: person.id, slug: person.slug, external: false } : a,
+      );
+      await papersCol.update(id, {
+        authors,
+        authorIds: [...existing.authorIds, person.id],
+        updatedAt: now,
+      });
+      touchedIds.push(id);
+      synced++;
+      continue;
+    }
+    // Without publish rights, a published paper's metadata stays as staff approved it.
+    if (existing && existing.status === "published" && !canPublish) continue;
+    const status: Paper["status"] = existing
+      ? existing.status
+      : canPublish
+        ? "published"
+        : "review";
+
     const cleanDoi = normalizePublicationDoi(pub.doi);
     const rawUrl = pub.url?.trim() || "";
     const externalUrl = /^https?:\/\//i.test(rawUrl)
@@ -253,12 +285,12 @@ export async function syncProfileMrslPublications(opts: {
       authorNames,
       researchAreaIds: existing?.researchAreaIds ?? [],
       tags: tags.length > 0 ? tags : (existing?.tags ?? []),
-      status: "published",
+      status,
       featured: existing?.featured ?? false,
       mrslAffiliated: true,
       profileSourceKey: profilePublicationKey(pub),
       citationCount: existing?.citationCount ?? null,
-      publishedAt: existing?.publishedAt ?? now,
+      publishedAt: existing?.publishedAt ?? (status === "published" ? now : null),
       searchTokens: buildTextTokens(cleanTitle, [venue ?? "", ...authorNames, ...tags]),
     };
 
@@ -271,6 +303,7 @@ export async function syncProfileMrslPublications(opts: {
   for (const id of toRemoveIds) {
     const existing = existingById.get(id);
     if (!existing || !existing.profileSourceKey) continue;
+    if (!existing.authorIds.includes(person.id)) continue;
     const remainingIds = existing.authorIds.filter((aid) => aid !== person.id);
     if (remainingIds.length === 0) {
       await papersCol.delete(id);

@@ -5,6 +5,7 @@ import { ImagePlus, Loader2, Trash2, Upload } from "lucide-react";
 
 import { MEDIA_INTAKE_MAX_BYTES, type MediaKind, type MediaUploadResult } from "@eee/schemas";
 
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { uploadFile } from "@/lib/uploads";
@@ -240,7 +241,7 @@ export function MultiImageUploadField({
       )}
 
       {description ? <p className="text-muted-foreground text-xs">{description}</p> : null}
-      {displayError ? <p className="text-destructive text-xs font-medium">{displayError}</p> : null}
+      {displayError ? <FieldAlert>{displayError}</FieldAlert> : null}
     </div>
   );
 }

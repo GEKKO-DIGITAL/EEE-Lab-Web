@@ -213,6 +213,19 @@ export async function savePaperAction(raw: unknown) {
       if (!existing) throw new AppError("not-found", "Paper");
       if (!canEditPaper(user, existing)) throw new AppError("forbidden");
       if (!can(user.role, "papers:create")) throw new AppError("forbidden");
+      // Once published, a non-publisher may only change a paper they created themselves (which
+      // sends it back to admin review). Co-authors can't unpublish or rewrite someone else's paper.
+      if (
+        existing.status === "published" &&
+        !can(user.role, "papers:publish") &&
+        !can(user.role, "papers:edit-any") &&
+        existing.createdBy !== user.uid
+      ) {
+        throw new AppError(
+          "forbidden",
+          "Only the submitter or lab staff can change a published paper",
+        );
+      }
       const wasPublished = existing.status === "published";
       const updateFields = {
         ...fields,
@@ -404,7 +417,11 @@ export async function deletePaperAction(id: string) {
     const user = await requireMember();
     const paper = await getPaper(idSchema.parse(id));
     if (!paper) throw new AppError("not-found", "Paper");
-    const own = paper.createdBy === user.uid && can(user.role, "papers:edit-own");
+    // Students may withdraw only unpublished submissions; teachers keep control of their own papers.
+    const own =
+      paper.createdBy === user.uid &&
+      can(user.role, "papers:edit-own") &&
+      (paper.status !== "published" || can(user.role, "papers:publish"));
     if (!own && !can(user.role, "papers:delete")) throw new AppError("forbidden");
 
     const db = await getDb();

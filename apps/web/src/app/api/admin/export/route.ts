@@ -8,31 +8,41 @@ import {
   EXPORT_KEYS,
   EXPORTABLE,
   iterateCollection,
+  toCsvHeader,
   toCsvLine,
   type ExportKey,
 } from "@/features/system/export";
-import { getViewer } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { fail } from "@/lib/errors/action-result";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
+import { enforceIpBlocklist } from "@/lib/security/ip-blocklist";
 
-const query = z.object({
-  collection: z.enum(EXPORT_KEYS as [ExportKey, ...ExportKey[]]),
-  format: z.enum(["json", "csv"]).default("json"),
-});
+const query = z
+  .object({
+    collection: z.enum(EXPORT_KEYS as [ExportKey, ...ExportKey[]]),
+    format: z.enum(["json", "csv"]).default("json"),
+  })
+  .strict();
 
 export const dynamic = "force-dynamic";
 
 /** Streams a collection as JSON lines or CSV. Masteradmin only; every export is audited. */
 export async function GET(req: NextRequest) {
-  const viewer = await getViewer();
-  if (!viewer) return NextResponse.json(fail("unauthenticated"), { status: 401 });
-  if (!can(viewer.role, "data:export"))
+  const blocked = await enforceIpBlocklist(req);
+  if (blocked) return blocked;
+  // DB-verified session: suspended/demoted/revoked admins are rejected immediately.
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json(fail("unauthenticated"), { status: 401 });
+  if (user.status !== "active" || !can(user.role, "data:export"))
     return NextResponse.json(fail("forbidden"), { status: 403 });
+  const limited = await enforceRateLimit(req, "export", `export:${user.uid}`);
+  if (limited) return limited;
   const parsed = query.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));
   if (!parsed.success) return NextResponse.json(fail("validation"), { status: 400 });
   const { collection, format } = parsed.data;
 
   await writeAudit({
-    actor: viewer,
+    actor: user,
     action: "data.export",
     targetType: "collection",
     targetId: collection,
@@ -52,7 +62,7 @@ export async function GET(req: NextRequest) {
           if (format === "csv") {
             if (!cols) {
               cols = Object.keys(row);
-              controller.enqueue(encoder.encode(cols.join(",") + "\n"));
+              controller.enqueue(encoder.encode(toCsvHeader(cols)));
             }
             controller.enqueue(encoder.encode(toCsvLine(cols, row)));
           } else {
@@ -74,6 +84,7 @@ export async function GET(req: NextRequest) {
         format === "csv" ? "text/csv; charset=utf-8" : "application/x-ndjson; charset=utf-8",
       "content-disposition": `attachment; filename="${filename}"`,
       "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
     },
   });
 }

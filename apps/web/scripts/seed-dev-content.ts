@@ -91,11 +91,22 @@ async function crossref(doi: string): Promise<CrossrefWork | null> {
   }
 }
 
-const clean = (s: string) =>
+// Crossref returns HTML-escaped text ("Optics &amp; Laser Technology"); decode it once so
+// React doesn't display the entity literally. `&amp;` goes last to avoid double-decoding.
+const decodeEntities = (s: string) =>
   s
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+const clean = (s: string) =>
+  decodeEntities(
+    s
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
 const nameKey = (s: string) =>
   normalize(s.replace(/\b(dr|prof|engr|md|mohammad|mohammed|muhammad)\b\.?/gi, " "))
     .replace(/[^a-z ]/g, "")

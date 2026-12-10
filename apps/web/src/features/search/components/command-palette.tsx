@@ -144,7 +144,7 @@ export function CommandPalette({ className }: { className?: string }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        const desktop = window.matchMedia("(min-width: 1280px)").matches;
+        const desktop = window.matchMedia("(min-width: 1536px)").matches;
         if (desktop) {
           setOpen(true);
           desktopInputRef.current?.focus();
@@ -259,7 +259,7 @@ export function CommandPalette({ className }: { className?: string }) {
             type="button"
             variant="ghost"
             size="icon"
-            className="xl:hidden"
+            className="2xl:hidden"
             aria-label="Search"
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(true)}
@@ -271,7 +271,7 @@ export function CommandPalette({ className }: { className?: string }) {
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="w-[min(calc(100vw-1.5rem),22rem)] p-0 shadow-lg xl:hidden"
+          className="w-[min(calc(100vw-1.5rem),22rem)] p-0 shadow-lg 2xl:hidden"
         >
           <div className="relative border-b px-3 py-2">
             <Search className="text-muted-foreground pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2" />
@@ -326,7 +326,7 @@ export function CommandPalette({ className }: { className?: string }) {
         }}
       >
         <PopoverAnchor asChild>
-          <div ref={desktopAnchorRef} className="relative hidden xl:block">
+          <div ref={desktopAnchorRef} className="relative hidden 2xl:block">
             <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
             <Input
               ref={desktopInputRef}
@@ -338,7 +338,7 @@ export function CommandPalette({ className }: { className?: string }) {
               onFocus={() => setOpen(true)}
               onKeyDown={(e) => handleNavKeyDown(e, true)}
               placeholder="Search people, papers…"
-              className="h-9 w-72 pl-9 pr-14 text-[13px] xl:w-80"
+              className="h-9 w-72 pl-9 pr-14 text-[13px]"
               title="Search (Ctrl+K)"
               aria-expanded={open}
               aria-controls={`${listId}-desktop`}
@@ -380,7 +380,7 @@ export function CommandPalette({ className }: { className?: string }) {
             const t = e.target as HTMLElement | null;
             if (t && desktopAnchorRef.current?.contains(t)) e.preventDefault();
           }}
-          className="hidden w-80 p-0 shadow-lg xl:block xl:w-[22rem]"
+          className="hidden w-80 p-0 shadow-lg 2xl:block 2xl:w-[22rem]"
         >
           <SearchSuggestions
             listDomId={`${listId}-desktop`}

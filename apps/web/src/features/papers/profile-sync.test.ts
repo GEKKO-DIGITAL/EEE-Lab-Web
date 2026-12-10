@@ -82,6 +82,7 @@ describe("MRSL-affiliated publication sync and filtering", () => {
       previous: [],
       next: [sharedPub, nonMrslPub],
       actorUid: "uid-dmzh",
+      canPublish: true,
     });
     expect(r1).toEqual({ synced: 1, removed: 0 });
 
@@ -91,6 +92,7 @@ describe("MRSL-affiliated publication sync and filtering", () => {
       previous: [],
       next: [sharedPub],
       actorUid: "uid-mrz",
+      canPublish: true,
     });
     expect(r2).toEqual({ synced: 1, removed: 0 });
 
@@ -106,6 +108,7 @@ describe("MRSL-affiliated publication sync and filtering", () => {
       previous: [sharedPub, nonMrslPub],
       next: [{ ...sharedPub, mrslAffiliated: false }, nonMrslPub],
       actorUid: "uid-dmzh",
+      canPublish: true,
     });
     const afterOneUncheck = await listPapers({ limit: 20 });
     expect(afterOneUncheck.items).toHaveLength(1);
@@ -117,6 +120,7 @@ describe("MRSL-affiliated publication sync and filtering", () => {
       previous: [sharedPub],
       next: [{ ...sharedPub, mrslAffiliated: false }],
       actorUid: "uid-mrz",
+      canPublish: true,
     });
     const afterBothUncheck = await listPapers({ limit: 20 });
     expect(afterBothUncheck.items).toHaveLength(0);
@@ -220,6 +224,7 @@ describe("MRSL-affiliated publication sync and filtering", () => {
       previous: [],
       next: [pubA, pubB],
       actorUid: "uid-dmzh",
+      canPublish: true,
     });
     expect(initial).toEqual({ synced: 2, removed: 0 });
 
@@ -229,6 +234,7 @@ describe("MRSL-affiliated publication sync and filtering", () => {
       previous: [pubA, pubB],
       next: [{ ...pubA }, { ...pubB }],
       actorUid: "uid-dmzh",
+      canPublish: true,
     });
     expect(noop).toEqual({ synced: 0, removed: 0 });
 
@@ -238,6 +244,7 @@ describe("MRSL-affiliated publication sync and filtering", () => {
       previous: [pubA, pubB],
       next: [{ ...pubA, venue: "Journal of Alloys and Compounds" }, pubB],
       actorUid: "uid-dmzh",
+      canPublish: true,
     });
     expect(edited).toEqual({ synced: 1, removed: 0 });
   });
