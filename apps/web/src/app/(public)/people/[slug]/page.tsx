@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Mail } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Mail, Phone } from "lucide-react";
 
 import { isMember, isPublicRouteDisabled, isStaff } from "@eee/rbac";
 import {
@@ -116,6 +116,16 @@ export default async function PersonPage({ params }: Props) {
   const linkedLabPaperCount = Math.max(person.paperCount, papers.length);
   const totalPublications = linkedLabPaperCount + (isAcademic ? manualPublications.length : 0);
   const hasMoreLabPapers = person.paperCount > papers.length;
+  const publicEmailLower = person.publicEmail?.trim().toLowerCase() ?? null;
+  const extraEmails = [
+    ...new Set(
+      (person.contactEmails ?? [])
+        .map((e) => e.trim())
+        .filter((e) => e && e.toLowerCase() !== publicEmailLower),
+    ),
+  ];
+  const phones = [...new Set((person.contactPhones ?? []).map((p) => p.trim()).filter(Boolean))];
+  const externalLinks = PROFILE_LINKS.filter(({ key }) => Boolean(person.links[key]));
 
   const academicTabs: AcademicProfileTab[] = [];
   if (isAcademic) {
@@ -325,21 +335,49 @@ export default async function PersonPage({ params }: Props) {
             {person.country ? <Row label="Country">{person.country}</Row> : null}
             {person.publicEmail ? (
               <Row label="Institutional email">
-                <EmailLink address={person.publicEmail} className="text-primary hover:underline" />
+                <span className="inline-flex items-center gap-1.5 break-all">
+                  <Mail className="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
+                  <EmailLink
+                    address={person.publicEmail}
+                    className="text-primary hover:underline"
+                  />
+                </span>
               </Row>
             ) : null}
-            {(person.contactEmails ?? []).map((e) => (
-              <Row key={e} label="Email">
-                <EmailLink address={e} className="text-primary hover:underline" />
+            {extraEmails.length > 0 ? (
+              <Row label={extraEmails.length > 1 ? "Emails" : "Email"}>
+                <div className="flex flex-col gap-1">
+                  {extraEmails.map((e) => (
+                    <span key={e} className="inline-flex items-center gap-1.5 break-all">
+                      <Mail
+                        className="text-muted-foreground size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <EmailLink address={e} className="text-primary hover:underline" />
+                    </span>
+                  ))}
+                </div>
               </Row>
-            ))}
-            {(person.contactPhones ?? []).map((p) => (
-              <Row key={p} label="Phone">
-                <a href={`tel:${p.replace(/\s+/g, "")}`} className="text-primary hover:underline">
-                  {p}
-                </a>
+            ) : null}
+            {phones.length > 0 ? (
+              <Row label={phones.length > 1 ? "Phones" : "Phone"}>
+                <div className="flex flex-col gap-1">
+                  {phones.map((p) => (
+                    <a
+                      key={p}
+                      href={`tel:${p.replace(/\s+/g, "")}`}
+                      className="text-primary num inline-flex items-center gap-1.5 hover:underline"
+                    >
+                      <Phone
+                        className="text-muted-foreground size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      {p}
+                    </a>
+                  ))}
+                </div>
               </Row>
-            ))}
+            ) : null}
             {totalPublications > 0 ? (
               <Row label="Publications">
                 <span className="num">{totalPublications}</span>
@@ -360,23 +398,13 @@ export default async function PersonPage({ params }: Props) {
               ))}
             </div>
           ) : null}
-          <div className="flex flex-wrap gap-2">
-            {PROFILE_LINKS.map(({ key, label, Icon }) =>
-              person.links[key] ? (
+          {externalLinks.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {externalLinks.map(({ key, label, Icon }) => (
                 <LinkButton key={key} href={person.links[key]!} icon={Icon} label={label} />
-              ) : null,
-            )}
-            {person.publicEmail ? (
-              <LinkButton href={`mailto:${person.publicEmail}`} icon={MailIcon} label="Email" />
-            ) : null}
-            {(person.contactEmails ?? [])
-              .slice(0, 1)
-              .map((e) =>
-                e !== person.publicEmail ? (
-                  <LinkButton key={e} href={`mailto:${e}`} icon={MailIcon} label="Email" />
-                ) : null,
-              )}
-          </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       </header>
 
@@ -463,8 +491,6 @@ export default async function PersonPage({ params }: Props) {
     </Container>
   );
 }
-
-const MailIcon = (p: { className?: string }) => <Mail className={p.className} aria-hidden="true" />;
 
 function FormattedParagraphs({ content }: { content: string }) {
   return (

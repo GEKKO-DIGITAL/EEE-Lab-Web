@@ -141,8 +141,11 @@ export function EventForm({
         });
         if (res.ok) {
           toast.success(status === "published" ? "Event published" : "Saved as draft");
-          void qc.invalidateQueries({ queryKey: ["admin", "table", "events"] });
-          void qc.invalidateQueries({ queryKey: keys.events.all });
+          await Promise.all([
+            qc.invalidateQueries({ queryKey: ["admin", "table", "events"] }),
+            qc.invalidateQueries({ queryKey: keys.events.all }),
+            qc.invalidateQueries({ queryKey: ["search"] }),
+          ]);
           router.push(backHref);
           router.refresh();
         } else {

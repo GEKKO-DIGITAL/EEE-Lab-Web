@@ -22,7 +22,8 @@ import { getUserByUid } from "@/features/auth/users.repo";
 import { emitDirectNotification } from "@/features/notifications/emit";
 import { getPersonById } from "@/features/people/people.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
-import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
+import { recountPublicStatsIfMemory } from "@/features/site/site.repo";
+import { CACHE_TAGS, entityTag } from "@/lib/cache";
 import { requirePermission, requireRole, requestMeta } from "@/lib/auth/guards";
 import { getDb, inc } from "@/lib/db";
 import { safeAction } from "@/lib/errors/action-result";
@@ -35,8 +36,18 @@ import { runAlumniTransitionPass, syncPromotedAlumniAuth } from "./transition";
 
 const clean = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
+function revalidateGraduationQueueOnly() {
+  revalidateTag(CACHE_TAGS.badges);
+  revalidatePath("/portal/profile");
+  revalidatePath("/portal/admin");
+  revalidatePath("/portal/admin/graduations");
+}
+
 function revalidateGraduationViews(slug?: string) {
-  revalidateTag(CACHE_TAGS.people);
+  revalidateTag(CACHE_TAGS.peopleStudents);
+  revalidateTag(CACHE_TAGS.peopleAlumni);
+  revalidateTag(CACHE_TAGS.peopleBatches);
+  if (slug) revalidateTag(entityTag.person(slug));
   revalidateTag(CACHE_TAGS.stats);
   revalidateTag(CACHE_TAGS.badges);
   revalidatePath("/");
@@ -133,7 +144,7 @@ export async function submitGraduationUpgradeAction(raw: unknown) {
       diff: { finalSemester: req.finalSemester, currentGraduationYear: req.currentGraduationYear },
       ...(await requestMeta()),
     });
-    revalidateGraduationViews();
+    revalidateGraduationQueueOnly();
     return { status: req.status };
   });
 }
@@ -211,7 +222,7 @@ export async function submitGraduationExtendAction(raw: unknown) {
       },
       ...(await requestMeta()),
     });
-    revalidateGraduationViews();
+    revalidateGraduationQueueOnly();
     return { status: req.status };
   });
 }
@@ -434,7 +445,7 @@ export async function rejectGraduationRequestAction(raw: unknown) {
       actorName: actor.displayName,
       dedupeKey: `graduation:reject:${req.personId}:${now}`,
     });
-    revalidateGraduationViews(req.personSlug);
+    revalidateGraduationQueueOnly();
     return { personId: req.personId };
   });
 }

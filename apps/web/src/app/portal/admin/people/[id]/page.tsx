@@ -62,6 +62,8 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
                 description="This removes the directory profile and unlinks any account. Papers and projects that credit this person must be reassigned first."
                 confirmLabel="Delete profile"
                 successMessage="Profile deleted"
+                invalidate={[["admin", "table", "people"], ["people"], ["search"]]}
+                redirectTo="/portal/admin/people"
                 variant="destructive"
                 className="w-full sm:w-auto"
               >

@@ -9,7 +9,7 @@ import {
   type PublishStatus,
 } from "@eee/schemas";
 
-import { CACHE_TAGS, CACHE_TTL, cachedRead, timeBucketIso } from "@/lib/cache";
+import { CACHE_TAGS, CACHE_TTL, cachedRead, entityTag, timeBucketIso } from "@/lib/cache";
 import { getDb, inc, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
 import { resolveUrl } from "@/lib/storage";
 
@@ -70,7 +70,7 @@ const listPublishedEventsCached = cachedRead(
       includeMembersOnly,
       now: nowBucket,
     }),
-  { tags: [CACHE_TAGS.events], revalidate: CACHE_TTL.feed },
+  { tags: [CACHE_TAGS.events, CACHE_TAGS.eventsList], revalidate: CACHE_TTL.feed },
 );
 
 export async function listEvents(params: EventsListParams): Promise<Page<EventPublic>> {
@@ -130,7 +130,7 @@ const getEventBySlugCached = cachedRead(
     const rows = await (await col()).query({ where: [["slug", "==", slug]], limit: 1 });
     return rows[0] ?? null;
   },
-  { tags: [CACHE_TAGS.events], revalidate: CACHE_TTL.feed },
+  { tags: (slug) => [CACHE_TAGS.events, entityTag.event(slug)], revalidate: CACHE_TTL.feed },
 );
 
 export async function getEventBySlug(slug: string): Promise<Event | null> {
@@ -169,7 +169,7 @@ const listFeaturedEventsCached = cachedRead(
     upcoming.filter((e) => !e.featured).forEach(push);
     return out;
   },
-  { tags: [CACHE_TAGS.events], revalidate: CACHE_TTL.feed },
+  { tags: [CACHE_TAGS.events, CACHE_TAGS.eventsFeatured], revalidate: CACHE_TTL.feed },
 );
 
 /**

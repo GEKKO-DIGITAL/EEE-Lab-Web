@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { docId, email, isoDate, optionalStudentIdInput, yearSchema } from "./common";
-import { validateStudentIdAndBatch } from "./graduation";
 
 export const roleSchema = z.enum([
   "pending",
@@ -71,16 +70,7 @@ export const signUpFields = z.object({
   note: z.string().trim().max(600).optional(),
 });
 
-export const signUpInput = signUpFields.superRefine((val, ctx) => {
-  const check = validateStudentIdAndBatch(val);
-  if (!check.ok) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["requestedBatch"],
-      message: check.message,
-    });
-  }
-});
+export const signUpInput = signUpFields;
 export type SignUpInput = z.infer<typeof signUpInput>;
 
 /** Safe projection sent to the browser. Never includes uid-derived secrets. */

@@ -16,7 +16,7 @@ import {
   type PersonType,
 } from "@eee/schemas";
 
-import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
+import { CACHE_TAGS, CACHE_TTL, cachedRead, entityTag, personTypeTag } from "@/lib/cache";
 import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
 import { resolveUrl } from "@/lib/storage";
 
@@ -236,7 +236,7 @@ const listPeopleCached = cachedRead(
     const page = toPage(rows, limit, orderBy);
     return { ...page, items: await Promise.all(page.items.map(toPublic)) };
   },
-  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+  { tags: (type) => [CACHE_TAGS.people, personTypeTag(type)], revalidate: CACHE_TTL.catalog },
 );
 
 /**
@@ -269,7 +269,7 @@ const listLabStudentsCached = cachedRead(
     });
     return Promise.all(rows.map(toPublic));
   },
-  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+  { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleStudents], revalidate: CACHE_TTL.catalog },
 );
 
 /** Every public student of the lab, newest batch first, for the supervisor-grouped view. */
@@ -291,7 +291,7 @@ const listAllAlumniCached = cachedRead(
     });
     return Promise.all(rows.map(toPublic));
   },
-  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+  { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleAlumni], revalidate: CACHE_TTL.catalog },
 );
 
 /** Every public alumnus, for the by-country outcomes view. */
@@ -313,7 +313,7 @@ const listLeadershipCached = cachedRead(
     });
     return Promise.all(rows.map(toPublic));
   },
-  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+  { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleLeadership], revalidate: CACHE_TTL.catalog },
 );
 
 /** Public Leadership page: everyone in a group, in display order. */
@@ -335,7 +335,7 @@ const listLabRoleHoldersFlatCached = cachedRead(
     rows.sort((a, b) => a.rank - b.rank || a.sortName.localeCompare(b.sortName));
     return Promise.all(rows.map(toPublic));
   },
-  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+  { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleRoles], revalidate: CACHE_TTL.catalog },
 );
 
 /**
@@ -361,7 +361,7 @@ const getPersonBySlugCached = cachedRead(
     const rows = await col.query({ where: [["slug", "==", slug]], limit: 1 });
     return rows[0] ? hydratePersonDefaults(rows[0]) : null;
   },
-  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+  { tags: (slug) => [CACHE_TAGS.people, entityTag.person(slug)], revalidate: CACHE_TTL.catalog },
 );
 
 export async function getPersonBySlug(slug: string): Promise<Person | null> {
@@ -476,7 +476,10 @@ const listBatchesCached = cachedRead(
       b.localeCompare(a),
     );
   },
-  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+  {
+    tags: (type) => [CACHE_TAGS.people, CACHE_TAGS.peopleBatches, personTypeTag(type)],
+    revalidate: CACHE_TTL.facets,
+  },
 );
 
 /** Distinct batches for filter chips: derived from a bounded query per type. */
@@ -498,7 +501,7 @@ const listFeaturedTeachersCached = cachedRead(
     });
     return Promise.all(rows.map(toPublic));
   },
-  { tags: [CACHE_TAGS.people], revalidate: CACHE_TTL.catalog },
+  { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleTeachers], revalidate: CACHE_TTL.catalog },
 );
 
 /** Featured faculty for the landing page. */

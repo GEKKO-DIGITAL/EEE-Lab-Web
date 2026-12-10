@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import {
+  ADVISORY_BOARD_ROLES,
   LAB_ROLE_LABEL,
   LAB_ROLE_TIERS,
   LEADERSHIP_GROUP_LABEL,
@@ -60,6 +63,7 @@ import {
 import { StringListField } from "@/features/people/components/string-list-field";
 import { PERSON_TYPE_LABEL } from "@/features/people/labels";
 import { applyFieldErrors } from "@/lib/forms";
+import { keys } from "@/lib/query/keys";
 
 const optionalUrl = z
   .string()
@@ -83,11 +87,11 @@ const schema = z.object({
   designation: z.string().trim().max(80),
   currentPosition: z.string().trim().max(160),
   currentOrganization: z.string().trim().max(160),
-  interests: z.string().trim().max(1200),
+  interests: z.string().trim().max(5000),
   headline: z.string().trim().max(600),
-  bio: z.string().trim().max(20_000),
-  message: z.string().trim().max(1500),
-  otherInfo: z.string().trim().max(20_000),
+  bio: z.string().trim().max(50_000),
+  message: z.string().trim().max(10_000),
+  otherInfo: z.string().trim().max(50_000),
   publicEmail: z.string().trim().email("Enter a valid email").or(z.literal("")),
   visibility: personVisibility,
   rank: z.coerce.number().int().min(0).max(999),
@@ -113,6 +117,7 @@ export function PersonForm({
   photoPreviewUrl?: string | null;
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const [pending, start] = useTransition();
   const [areaIds, setAreaIds] = useState<string[]>(person?.researchAreaIds ?? []);
   const [photo, setPhoto] = useState<CoverMediaValue>({
@@ -174,7 +179,9 @@ export function PersonForm({
   const leadership = form.watch("leadershipGroup");
   const academic = type === "student" || type === "alumni";
   const faculty = type === "teacher" || type === "staff";
+  const isAdvisory = leadership === "advisory";
   const academicProfile = type === "teacher" || leadership !== "none";
+  const advisoryPresetNames = new Set<string>(ADVISORY_BOARD_ROLES.map((r) => r.designation));
 
   function onSubmit(v: Values) {
     setPubError(null);
@@ -195,24 +202,26 @@ export function PersonForm({
         .slice(0, max);
 
     start(async () => {
+      const advisorySubmit = v.leadershipGroup === "advisory";
       const res = await savePersonAction({
         id: person?.id,
         data: {
           ...v,
           graduationYear: v.graduationYear ? Number(v.graduationYear) : null,
           leadershipGroup: v.leadershipGroup === "none" ? null : v.leadershipGroup,
-          labRole: v.labRole === "none" ? null : v.labRole,
-          researchAreaIds: areaIds,
+          labRole: advisorySubmit || v.labRole === "none" ? null : v.labRole,
+          staffId: advisorySubmit ? "" : v.staffId,
+          researchAreaIds: advisorySubmit ? [] : areaIds,
           links: Object.fromEntries(
             Object.entries(v.links).filter(([, u]) => u),
           ) as Person["links"],
           interests: isAcademicSubmit
-            ? cleanItems(academicInterests, 20)
+            ? cleanItems(academicInterests, 50)
             : v.interests
                 .split(",")
                 .map((s) => s.trim())
                 .filter(Boolean)
-                .slice(0, 20),
+                .slice(0, 50),
           teachingExpertise: isAcademicSubmit ? cleanItems(teachingExpertise, 50) : undefined,
           researchPublications: isAcademicSubmit && parsedPubs?.ok ? parsedPubs.items : undefined,
           projectsAndAwards: isAcademicSubmit ? cleanItems(projectsAndAwards, 50) : undefined,
@@ -226,6 +235,11 @@ export function PersonForm({
       if (res.ok) {
         toast.success(person ? "Profile updated" : "Profile created");
         setPhoto({ mediaId: undefined, previewUrl: photo.previewUrl });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["admin", "table", "people"] }),
+          qc.invalidateQueries({ queryKey: keys.people.all }),
+          qc.invalidateQueries({ queryKey: ["search"] }),
+        ]);
         router.push(person ? backHref : `/portal/admin/people/${res.data.id}`);
         router.refresh();
       } else {
@@ -317,7 +331,7 @@ export function PersonForm({
                       <Input
                         className="num w-full"
                         placeholder={STUDENT_ID_PLACEHOLDER}
-                        maxLength={7}
+                        maxLength={40}
                         autoCapitalize="characters"
                         {...field}
                       />
@@ -372,59 +386,61 @@ export function PersonForm({
               />
             </div>
           ) : null}
-          <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
-            <FormField
-              control={form.control}
-              name="labRole"
-              render={({ field }) => (
-                <FormItem className="min-w-0">
-                  <FormLabel>MRSL position</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="none">No position</SelectItem>
-                      {LAB_ROLE_TIERS.map((tier) => (
-                        <SelectGroup key={tier.key}>
-                          <SelectLabel>{tier.title}</SelectLabel>
-                          {tier.roles.map((r) => (
-                            <SelectItem key={r} value={r}>
-                              {LAB_ROLE_LABEL[r]}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription className="text-xs">
-                    Coordination or research personnel role, listed on /leadership.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            {faculty ? (
+          {!isAdvisory ? (
+            <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
               <FormField
                 control={form.control}
-                name="staffId"
+                name="labRole"
                 render={({ field }) => (
                   <FormItem className="min-w-0">
-                    <FormLabel>ID</FormLabel>
-                    <FormControl>
-                      <Input className="num w-full" placeholder="2487" {...field} />
-                    </FormControl>
+                    <FormLabel>MRSL position</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">No position</SelectItem>
+                        {LAB_ROLE_TIERS.map((tier) => (
+                          <SelectGroup key={tier.key}>
+                            <SelectLabel>{tier.title}</SelectLabel>
+                            {tier.roles.map((r) => (
+                              <SelectItem key={r} value={r}>
+                                {LAB_ROLE_LABEL[r]}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormDescription className="text-xs">
-                      University employee ID, shown on /leadership.
+                      Coordination or research personnel role, listed on /leadership.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-            ) : null}
-          </div>
+              {faculty ? (
+                <FormField
+                  control={form.control}
+                  name="staffId"
+                  render={({ field }) => (
+                    <FormItem className="min-w-0">
+                      <FormLabel>ID</FormLabel>
+                      <FormControl>
+                        <Input className="num w-full" placeholder="2487" {...field} />
+                      </FormControl>
+                      <FormDescription className="text-xs">
+                        University employee ID, shown on /leadership.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : null}
+            </div>
+          ) : null}
           {faculty ? (
             <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
               <FormField
@@ -458,8 +474,59 @@ export function PersonForm({
                 name="designation"
                 render={({ field }) => (
                   <FormItem className="min-w-0">
-                    <FormLabel>Designation</FormLabel>
-                    {type === "teacher" ? (
+                    <FormLabel>{isAdvisory ? "Advisory Board position" : "Designation"}</FormLabel>
+                    {isAdvisory ? (
+                      <div className="flex flex-col gap-2">
+                        <Select
+                          value={
+                            advisoryPresetNames.has(field.value)
+                              ? field.value
+                              : field.value
+                                ? "__custom__"
+                                : ""
+                          }
+                          onValueChange={(next) => {
+                            if (next === "__custom__") return;
+                            field.onChange(next);
+                            const preset = ADVISORY_BOARD_ROLES.find((r) => r.designation === next);
+                            if (preset) {
+                              const currentRank = Number(form.getValues("rank"));
+                              if (
+                                !person ||
+                                currentRank === 100 ||
+                                (currentRank >= 1 && currentRank <= ADVISORY_BOARD_ROLES.length)
+                              ) {
+                                form.setValue("rank", preset.rank, { shouldDirty: true });
+                              }
+                            }
+                          }}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Select Advisory Board seat" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {ADVISORY_BOARD_ROLES.map((r) => (
+                              <SelectItem key={r.designation} value={r.designation}>
+                                {r.designation} — {r.seat}
+                              </SelectItem>
+                            ))}
+                            {field.value && !advisoryPresetNames.has(field.value) ? (
+                              <SelectItem value="__custom__">Custom: {field.value}</SelectItem>
+                            ) : null}
+                          </SelectContent>
+                        </Select>
+                        {field.value && !advisoryPresetNames.has(field.value) ? (
+                          <Input
+                            className="w-full"
+                            placeholder="Custom advisory title"
+                            value={field.value}
+                            onChange={field.onChange}
+                          />
+                        ) : null}
+                      </div>
+                    ) : type === "teacher" ? (
                       <Select value={field.value} onValueChange={field.onChange}>
                         <FormControl>
                           <SelectTrigger className="w-full">
@@ -480,9 +547,11 @@ export function PersonForm({
                       </FormControl>
                     )}
                     <FormDescription className="text-xs">
-                      {type === "teacher"
-                        ? "Academic title shown on public pages."
-                        : "Role or title shown on public pages."}
+                      {isAdvisory
+                        ? "Official seat on the MRSL Advisory Board (sets Chairman/Member and order)."
+                        : type === "teacher"
+                          ? "Academic title shown on public pages."
+                          : "Role or title shown on public pages."}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -591,10 +660,13 @@ export function PersonForm({
             name="bio"
             render={({ field }) => (
               <FormItem className="min-w-0">
-                <FormLabel>Bio</FormLabel>
+                <FormLabel>{academicProfile ? "Biography / Description" : "Bio"}</FormLabel>
                 <FormControl>
-                  <Textarea className="w-full" rows={6} {...field} />
+                  <Textarea className="w-full" rows={8} {...field} />
                 </FormControl>
+                <FormDescription className="text-xs">
+                  Up to 50,000 characters. Separate paragraphs with a blank line.
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -605,18 +677,18 @@ export function PersonForm({
               name="message"
               render={({ field }) => (
                 <FormItem className="min-w-0">
-                  <FormLabel>Message for the home page</FormLabel>
+                  <FormLabel>Message for the Leadership &amp; home pages</FormLabel>
                   <FormControl>
                     <Textarea
                       className="w-full"
-                      rows={4}
-                      placeholder="A short message from this leader to visitors (a few sentences)."
+                      rows={6}
+                      placeholder="Message from this leader to students, researchers, and visitors."
                       {...field}
                     />
                   </FormControl>
                   <FormDescription className="text-xs">
-                    Shown on the Leadership page and Executive cards on the home page — not on the
-                    profile page.
+                    Shown on the Leadership page and Executive cards on the home page (up to 10,000
+                    characters).
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -637,37 +709,52 @@ export function PersonForm({
                       {...field}
                     />
                   </FormControl>
-                  <FormDescription className="text-xs">Comma-separated, up to 20.</FormDescription>
+                  <FormDescription className="text-xs">Comma-separated, up to 50.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
           ) : null}
-          <div className="flex min-w-0 flex-col gap-2">
-            <FormLabel>Research areas</FormLabel>
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {areas.map((a) => {
-                const checked = areaIds.includes(a.id);
-                return (
-                  <li key={a.id} className="min-w-0">
-                    <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex min-h-10 cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm">
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={checked}
-                        disabled={pending || (!checked && areaIds.length >= 6)}
-                        onCheckedChange={(v) =>
-                          setAreaIds((prev) =>
-                            v ? [...prev, a.id] : prev.filter((x) => x !== a.id),
-                          )
-                        }
-                      />
-                      <span className="min-w-0 break-words">{a.name}</span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          {!isAdvisory ? (
+            <div className="flex min-w-0 flex-col gap-2">
+              <FormLabel>Research areas</FormLabel>
+              {areas.length > 0 ? (
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {areas.map((a) => {
+                    const checked = areaIds.includes(a.id);
+                    return (
+                      <li key={a.id} className="min-w-0">
+                        <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex min-h-10 cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm">
+                          <Checkbox
+                            className="mt-0.5"
+                            checked={checked}
+                            disabled={pending || (!checked && areaIds.length >= 6)}
+                            onCheckedChange={(v) =>
+                              setAreaIds((prev) =>
+                                v ? [...prev, a.id] : prev.filter((x) => x !== a.id),
+                              )
+                            }
+                          />
+                          <span className="min-w-0 break-words">{a.name}</span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground rounded-md border border-dashed px-3 py-2.5 text-xs">
+                  No active research areas yet.{" "}
+                  <Link
+                    href="/portal/admin/research-areas"
+                    className="text-primary font-medium hover:underline"
+                  >
+                    Create research areas
+                  </Link>{" "}
+                  to assign them here.
+                </p>
+              )}
+            </div>
+          ) : null}
         </FormSection>
 
         {academicProfile ? (
@@ -687,13 +774,13 @@ export function PersonForm({
               />
               <StringListField
                 label="Research interests"
-                description="Up to 20 research topics."
+                description="Up to 50 research topics (up to 300 characters each)."
                 values={academicInterests}
                 onChange={setAcademicInterests}
-                placeholder="e.g. Perovskite solar cells"
+                placeholder="e.g. First-principles DFT modeling of lead-free perovskite solar cells"
                 addLabel="Add research interest"
-                max={20}
-                maxLength={60}
+                max={50}
+                maxLength={300}
                 disabled={pending}
               />
               <StringListField

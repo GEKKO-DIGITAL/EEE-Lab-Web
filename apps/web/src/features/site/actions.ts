@@ -37,7 +37,9 @@ export async function saveSettingsAction(raw: unknown) {
       ...(await requestMeta()),
     });
     revalidateTag(CACHE_TAGS.settings);
-    revalidatePath("/", "layout");
+    revalidatePath("/");
+    revalidatePath("/contact");
+    revalidatePath("/portal/admin/settings");
   });
 }
 

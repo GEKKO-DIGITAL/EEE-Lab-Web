@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -33,6 +34,7 @@ import {
 } from "@/features/people/components/profile-publications-editor";
 import { StringListField } from "@/features/people/components/string-list-field";
 import { applyFieldErrors } from "@/lib/forms";
+import { keys } from "@/lib/query/keys";
 
 const optionalUrl = z
   .string()
@@ -44,10 +46,10 @@ const optionalUrl = z
 /** Client form schema: all fields present as strings so RHF types line up; converted before submit. */
 const schema = z.object({
   headline: z.string().trim().max(600),
-  bio: z.string().trim().max(20_000),
-  message: z.string().trim().max(1500),
-  otherInfo: z.string().trim().max(20_000),
-  interests: z.string().trim().max(1500),
+  bio: z.string().trim().max(50_000),
+  message: z.string().trim().max(10_000),
+  otherInfo: z.string().trim().max(50_000),
+  interests: z.string().trim().max(5000),
   currentPosition: z.string().trim().max(160),
   currentOrganization: z.string().trim().max(160),
   website: optionalUrl,
@@ -85,6 +87,7 @@ export function ProfileForm({
   contact: PersonPrivateContact | null;
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const [pending, start] = useTransition();
   const isAlumni = person.type === "alumni";
   const isAcademic = isAcademicProfile(person);
@@ -148,12 +151,12 @@ export function ProfileForm({
       const emails = cleanItems(contactEmails, 3);
       const phones = cleanItems(contactPhones, 3);
       const nextInterests = isAcademic
-        ? cleanItems(academicInterests, 20)
+        ? cleanItems(academicInterests, 50)
         : v.interests
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean)
-            .slice(0, 20);
+            .slice(0, 50);
       const nextTeaching = cleanItems(teachingExpertise, 50);
       const nextProjects = cleanItems(projectsAndAwards, 50);
       const nextBooks = cleanItems(books, 50);
@@ -201,6 +204,11 @@ export function ProfileForm({
           setPublications(toPublicationDrafts(nextPubs));
         }
         setExtraDirty(false);
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["admin", "table", "people"] }),
+          qc.invalidateQueries({ queryKey: keys.people.all }),
+          qc.invalidateQueries({ queryKey: ["search"] }),
+        ]);
         router.refresh();
       } else {
         applyFieldErrors(form, res.error.fieldErrors);
@@ -244,8 +252,11 @@ export function ProfileForm({
               <FormItem className="min-w-0">
                 <FormLabel>{isAcademic ? "Description" : "Bio"}</FormLabel>
                 <FormControl>
-                  <Textarea className="w-full" rows={6} {...field} />
+                  <Textarea className="w-full" rows={8} {...field} />
                 </FormControl>
+                <FormDescription className="text-xs">
+                  Up to 50,000 characters. Separate paragraphs with a blank line.
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -264,7 +275,7 @@ export function ProfileForm({
                       {...field}
                     />
                   </FormControl>
-                  <FormDescription className="text-xs">Comma-separated, up to 20.</FormDescription>
+                  <FormDescription className="text-xs">Comma-separated, up to 50.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -286,12 +297,12 @@ export function ProfileForm({
                   <FormControl>
                     <Textarea
                       className="w-full"
-                      rows={4}
-                      placeholder="A short message to lab students and visitors (a few sentences)."
+                      rows={6}
+                      placeholder="Message to lab students, researchers, and visitors."
                       {...field}
                     />
                   </FormControl>
-                  <FormDescription className="text-xs">Up to 1,500 characters.</FormDescription>
+                  <FormDescription className="text-xs">Up to 10,000 characters.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -319,16 +330,16 @@ export function ProfileForm({
               />
               <StringListField
                 label="Research interests"
-                description="Up to 20 research topics."
+                description="Up to 50 research topics (up to 300 characters each)."
                 values={academicInterests}
                 onChange={(next) => {
                   setAcademicInterests(next);
                   setExtraDirty(true);
                 }}
-                placeholder="e.g. Perovskite solar cells"
+                placeholder="e.g. First-principles DFT modeling of lead-free perovskite solar cells"
                 addLabel="Add research interest"
-                max={20}
-                maxLength={60}
+                max={50}
+                maxLength={300}
                 disabled={pending}
               />
               <StringListField

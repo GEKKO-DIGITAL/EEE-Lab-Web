@@ -35,6 +35,8 @@ type Props<I> = {
   immediate?: boolean;
   /** Query key prefixes to invalidate after success. */
   invalidate?: readonly unknown[][];
+  /** Optional route to navigate to after a successful action (e.g. deleting from an edit page). */
+  redirectTo?: string;
   variant?: VariantProps<typeof buttonVariants>["variant"];
   size?: VariantProps<typeof buttonVariants>["size"];
   className?: string;
@@ -52,6 +54,7 @@ export function ConfirmAction<I = void>({
   successMessage,
   immediate,
   invalidate,
+  redirectTo,
   variant = "outline",
   size = "sm",
   className,
@@ -68,9 +71,14 @@ export function ConfirmAction<I = void>({
       const res = await action(input as I);
       if (res.ok) {
         if (successMessage) toast.success(successMessage);
-        for (const key of invalidate ?? []) void qc.invalidateQueries({ queryKey: key });
-        router.refresh();
+        if (invalidate?.length) {
+          await Promise.all(invalidate.map((key) => qc.invalidateQueries({ queryKey: key })));
+        }
         setOpen(false);
+        if (redirectTo) {
+          router.push(redirectTo);
+        }
+        router.refresh();
       } else toast.error(res.error.title, { description: res.error.description });
     });
   }

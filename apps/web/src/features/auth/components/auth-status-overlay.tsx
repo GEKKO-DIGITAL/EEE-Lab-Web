@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { Waveform } from "@/components/eee/waveform";
+import { LatticeLoader } from "@/components/eee/lattice-loader";
 
 type Props = {
   open: boolean;
@@ -12,7 +12,7 @@ type Props = {
 };
 
 /**
- * Full-screen auth transition overlay featuring the EEE digital pulse waveform.
+ * Full-screen auth transition overlay featuring an animated MRSL crystal lattice.
  * Portaled to `document.body` so ancestors with `backdrop-filter` (e.g. sticky
  * glass headers) cannot trap it.
  */
@@ -33,8 +33,8 @@ export function AuthStatusOverlay({ open, title, description }: Props) {
       className="bg-background/80 fixed inset-0 z-50 flex items-center justify-center p-6 backdrop-blur-sm"
     >
       <div className="bg-card border-border/80 flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border p-6 text-center shadow-lg">
-        <div className="text-primary w-full">
-          <Waveform kind="pulse" animate className="h-14" />
+        <div className="flex w-full items-center justify-center py-1">
+          <LatticeLoader className="h-24 w-40" />
         </div>
         <div className="flex flex-col gap-1">
           <p className="text-base font-semibold tracking-tight">{title}</p>

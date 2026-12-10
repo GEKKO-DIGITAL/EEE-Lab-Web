@@ -16,7 +16,8 @@ import {
   linkPersonToUser,
   unlinkPersonFromUser,
 } from "@/features/people/people.repo";
-import { CACHE_TAGS, recountPublicStatsIfMemory } from "@/features/site/site.repo";
+import { recountPublicStatsIfMemory } from "@/features/site/site.repo";
+import { CACHE_TAGS, entityTag } from "@/lib/cache";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
@@ -92,7 +93,9 @@ export async function changeRoleAction(raw: unknown) {
     const syncedPerson = await syncLinkedPersonForUserRole(updated, role, now);
     if (syncedPerson) {
       await recountPublicStatsIfMemory();
-      revalidateTag(CACHE_TAGS.people);
+      revalidateTag(CACHE_TAGS.peopleStudents);
+      revalidateTag(CACHE_TAGS.peopleAlumni);
+      revalidateTag(CACHE_TAGS.peopleBatches);
       revalidatePath("/portal/admin/people");
       revalidatePath("/portal/admin/graduations");
     }
@@ -188,7 +191,11 @@ export async function linkAccountPersonAction(raw: unknown) {
       diff: { from: user.personId, to: input.personId },
       ...(await requestMeta()),
     });
-    revalidateTag(CACHE_TAGS.people);
+    if (input.personId) {
+      const linked = await getPersonById(input.personId);
+      if (linked) revalidateTag(entityTag.person(linked.slug));
+    }
     revalidatePath("/portal/admin/accounts");
+    revalidatePath("/portal/admin/people");
   });
 }
