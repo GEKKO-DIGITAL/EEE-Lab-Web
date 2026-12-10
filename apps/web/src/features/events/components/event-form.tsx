@@ -9,9 +9,21 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { EVENT_TYPE_LABEL, eventType, type Event } from "@eee/schemas";
+import {
+  EVENT_FORMAT_LABEL,
+  EVENT_MAX_GALLERY_IMAGES,
+  EVENT_TYPE_LABEL,
+  eventFormat,
+  eventType,
+  resolveEventFormat,
+  type Event,
+} from "@eee/schemas";
 
 import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
+import {
+  MultiImageUploadField,
+  type MultiMediaItem,
+} from "@/components/shared/multi-image-upload-field";
 import { PersonPicker, type PickedPerson } from "@/components/shared/person-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -52,7 +64,7 @@ const schema = z.object({
   startAt: z.string().min(1, "When does it start?"),
   endAt: z.string(),
   location: z.string().trim().max(200),
-  isOnline: z.boolean(),
+  format: eventFormat,
   audience: z.enum(["public", "members", "students", "alumni"]),
   registrationOpen: z.boolean(),
   registrationDeadline: z.string(),
@@ -73,6 +85,7 @@ const toIso = (local: string) => (local ? new Date(local).toISOString() : null);
 export function EventForm({
   event,
   initialCoverUrl,
+  initialGallery = [],
   initialOrganizers,
   canPublish,
   canFeature = false,
@@ -80,6 +93,7 @@ export function EventForm({
 }: {
   event: Event | null;
   initialCoverUrl?: string | null;
+  initialGallery?: Array<{ id: string; previewUrl: string }>;
   initialOrganizers: PickedPerson[];
   canPublish: boolean;
   canFeature?: boolean;
@@ -93,6 +107,9 @@ export function EventForm({
     mediaId: undefined,
     previewUrl: initialCoverUrl ?? null,
   });
+  const [gallery, setGallery] = useState<MultiMediaItem[]>(() =>
+    initialGallery.map((g) => ({ kind: "existing", id: g.id, previewUrl: g.previewUrl })),
+  );
   const [coverError, setCoverError] = useState<string | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -104,7 +121,7 @@ export function EventForm({
       startAt: toLocalInput(event?.startAt),
       endAt: toLocalInput(event?.endAt),
       location: event?.location ?? "",
-      isOnline: event?.isOnline ?? false,
+      format: event ? resolveEventFormat(event) : "onsite",
       audience: event?.audience ?? "public",
       registrationOpen: event?.registrationOpen ?? false,
       registrationDeadline: toLocalInput(event?.registrationDeadline),
@@ -113,6 +130,7 @@ export function EventForm({
     },
   });
   const registrationOpen = form.watch("registrationOpen");
+  const format = form.watch("format");
 
   function submit(status: "draft" | "published") {
     return form.handleSubmit((v) => {
@@ -129,7 +147,8 @@ export function EventForm({
             startAt: toIso(v.startAt),
             endAt: toIso(v.endAt),
             location: v.location,
-            isOnline: v.isOnline,
+            format: v.format,
+            isOnline: v.format !== "onsite",
             audience: v.audience,
             registrationOpen: v.registrationOpen,
             registrationDeadline: v.registrationOpen ? toIso(v.registrationDeadline) : null,
@@ -137,6 +156,11 @@ export function EventForm({
             organizerIds: organizers.map((o) => o.id),
             featured: canFeature ? v.featured : (event?.featured ?? false),
             coverMediaId: cover.mediaId,
+            galleryItems: gallery.map((item) =>
+              item.kind === "existing"
+                ? { kind: "existing" as const, id: item.id }
+                : { kind: "new" as const, mediaId: item.mediaId },
+            ),
           },
         });
         if (res.ok) {
@@ -264,6 +288,15 @@ export function EventForm({
             disabled={pending}
             alt="Event cover preview"
           />
+          <MultiImageUploadField
+            kind="event-photo"
+            items={gallery}
+            onChange={setGallery}
+            max={EVENT_MAX_GALLERY_IMAGES}
+            label={`Additional event photos (up to ${EVENT_MAX_GALLERY_IMAGES})`}
+            description={`Share up to ${EVENT_MAX_GALLERY_IMAGES} extra images along with the cover. JPG, PNG or WebP (2 MB max each).`}
+            disabled={pending}
+          />
         </Section>
 
         <Section title="When & where">
@@ -296,29 +329,53 @@ export function EventForm({
             />
             <FormField
               control={form.control}
-              name="location"
+              name="format"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Location</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Seminar Room 301, EEE Building" {...field} />
-                  </FormControl>
+                  <FormLabel>Format</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {eventFormat.options.map((fmt) => (
+                        <SelectItem key={fmt} value={fmt}>
+                          {EVENT_FORMAT_LABEL[fmt]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}
             />
             <FormField
               control={form.control}
-              name="isOnline"
+              name="location"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center gap-2 space-y-0 sm:pt-7">
+                <FormItem>
+                  <FormLabel>
+                    {format === "online"
+                      ? "Meeting platform / link"
+                      : format === "hybrid"
+                        ? "Venue & online platform"
+                        : "Venue"}
+                  </FormLabel>
                   <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={(v) => field.onChange(v === true)}
+                    <Input
+                      placeholder={
+                        format === "online"
+                          ? "Zoom / Google Meet"
+                          : format === "hybrid"
+                            ? "Seminar Room 301 + Zoom"
+                            : "Seminar Room 301, EEE Building"
+                      }
+                      {...field}
                     />
                   </FormControl>
-                  <FormLabel className="font-normal">Online / hybrid</FormLabel>
+                  <FormMessage />
                 </FormItem>
               )}
             />

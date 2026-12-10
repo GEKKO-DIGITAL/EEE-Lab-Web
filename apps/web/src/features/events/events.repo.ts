@@ -22,8 +22,16 @@ async function col() {
 }
 
 export async function toEventPublic(e: Event): Promise<EventPublic> {
-  const { searchTokens: _s, tenantId: _t, createdBy: _c, coverPath, ...rest } = e;
-  return { ...rest, coverUrl: await resolveUrl(coverPath) };
+  const { searchTokens: _s, tenantId: _t, createdBy: _c, coverPath, galleryPaths, ...rest } = e;
+  const [coverUrl, rawGalleryUrls] = await Promise.all([
+    resolveUrl(coverPath),
+    Promise.all((galleryPaths ?? []).map((p) => resolveUrl(p))),
+  ]);
+  return {
+    ...rest,
+    coverUrl,
+    galleryUrls: rawGalleryUrls.filter((u): u is string => Boolean(u)),
+  };
 }
 
 export type EventsListParams = {
