@@ -39,7 +39,7 @@ export function Spotlight({
       onPointerMove={onMove}
       onPointerLeave={onLeave}
       data-variant={variant}
-      className={cn("spotlight relative", className)}
+      className={cn("spotlight relative min-w-0", className)}
     >
       {children}
     </div>
