@@ -1,5 +1,12 @@
 import { Globe, Linkedin } from "lucide-react";
-import { siGithub, siGooglescholar, siOrcid, siResearchgate, siScopus } from "simple-icons";
+import {
+  siFacebook,
+  siGithub,
+  siGooglescholar,
+  siOrcid,
+  siResearchgate,
+  siScopus,
+} from "simple-icons";
 
 import type { Links } from "@eee/schemas";
 
@@ -25,6 +32,7 @@ const GoogleScholarIcon = (p: IconProps) => <Brand icon={siGooglescholar} color=
 const OrcidIcon = (p: IconProps) => <Brand icon={siOrcid} color="#A6CE39" {...p} />;
 const ResearchGateIcon = (p: IconProps) => <Brand icon={siResearchgate} color="#00CCBB" {...p} />;
 const ScopusIcon = (p: IconProps) => <Brand icon={siScopus} color="#E9711C" {...p} />;
+const FacebookIcon = (p: IconProps) => <Brand icon={siFacebook} color="#0866FF" {...p} />;
 /** GitHub's mark is near-black, so it follows the text colour to stay visible in dark mode. */
 const GithubIcon = (p: IconProps) => <Brand icon={siGithub} {...p} />;
 
@@ -97,6 +105,12 @@ export const PROFILE_LINKS: ReadonlyArray<{
       <Linkedin className={cn("size-4 shrink-0 text-[#0A66C2]", p.className)} aria-hidden="true" />
     ),
     placeholder: "https://www.linkedin.com/in/…",
+  },
+  {
+    key: "facebook",
+    label: "Facebook",
+    Icon: FacebookIcon,
+    placeholder: "https://www.facebook.com/…",
   },
   { key: "github", label: "GitHub", Icon: GithubIcon, placeholder: "https://github.com/…" },
   {
