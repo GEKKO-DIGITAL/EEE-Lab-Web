@@ -5,7 +5,14 @@ import Link from "next/link";
 import { parseAsString, useQueryStates } from "nuqs";
 import { UsersRound } from "lucide-react";
 
-import type { Page, PersonPublic, PersonType, ResearchAreaPublic } from "@eee/schemas";
+import {
+  PERSON_GENDER_LABEL,
+  personGender,
+  type Page,
+  type PersonPublic,
+  type PersonType,
+  type ResearchAreaPublic,
+} from "@eee/schemas";
 
 import type { ColumnDef } from "@/components/admin/data-table";
 import { PersonCard } from "@/components/cards/person-card";
@@ -100,6 +107,7 @@ export function PeopleDirectory({
     {
       q: parseAsString.withDefault(""),
       batch: parseAsString.withDefault(""),
+      gender: parseAsString.withDefault(""),
       area: parseAsString.withDefault(""),
     },
     { history: "replace", shallow: true },
@@ -110,11 +118,12 @@ export function PeopleDirectory({
       type,
       q: filters.q || null,
       batch: filters.batch || null,
+      gender: filters.gender || null,
       area: filters.area || null,
     }),
-    [type, filters.q, filters.batch, filters.area],
+    [type, filters.q, filters.batch, filters.gender, filters.area],
   );
-  const pristine = !filters.q && !filters.batch && !filters.area;
+  const pristine = !filters.q && !filters.batch && !filters.gender && !filters.area;
   const columns = useMemo(() => peopleColumns(type), [type]);
   const setQ = useCallback((q: string) => void setFilters({ q }), [setFilters]);
 
@@ -129,15 +138,27 @@ export function PeopleDirectory({
           }
           className="w-full lg:max-w-sm"
         />
-        {batches.length > 0 ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <FilterChips
-            ariaLabel="Batch"
-            value={filters.batch}
-            onChange={(batch) => void setFilters({ batch })}
-            options={batches.map((b) => ({ value: b, label: `Batch ${b}` }))}
-            allLabel="All batches"
+            ariaLabel="Gender"
+            value={filters.gender}
+            onChange={(gender) => void setFilters({ gender })}
+            options={personGender.options.map((g) => ({
+              value: g,
+              label: PERSON_GENDER_LABEL[g],
+            }))}
+            allLabel="All genders"
           />
-        ) : null}
+          {batches.length > 0 ? (
+            <FilterChips
+              ariaLabel="Batch"
+              value={filters.batch}
+              onChange={(batch) => void setFilters({ batch })}
+              options={batches.map((b) => ({ value: b, label: `Batch ${b}` }))}
+              allLabel="All batches"
+            />
+          ) : null}
+        </div>
       </div>
       {areas.length > 0 && !filters.q ? (
         <FilterChips

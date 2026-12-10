@@ -18,6 +18,13 @@ import { mediaIdSchema } from "./media";
 export const personType = z.enum(["student", "alumni", "teacher", "staff"]);
 export type PersonType = z.infer<typeof personType>;
 
+export const personGender = z.enum(["male", "female"]);
+export type PersonGender = z.infer<typeof personGender>;
+export const PERSON_GENDER_LABEL: Record<PersonGender, string> = {
+  male: "Male",
+  female: "Female",
+};
+
 export const personVisibility = z.enum(["public", "members", "hidden"]);
 export type PersonVisibility = z.infer<typeof personVisibility>;
 
@@ -287,6 +294,7 @@ export const personSchema = baseDoc.extend({
   studentIdNorm: z.string().nullable().default(null),
   batch: z.string().trim().max(20).nullable().default(null),
   session: z.string().trim().max(20).nullable().default(null),
+  gender: personGender.nullable().default(null),
   graduationYear: yearSchema.nullable().default(null),
   designation: z.string().trim().max(80).nullable().default(null),
   /** Alumni: where they are now. */
@@ -399,6 +407,7 @@ export const personSelfUpdateInput = z.object({
   links: linksSchema.optional(),
   currentPosition: z.string().trim().max(160).optional(),
   currentOrganization: z.string().trim().max(160).optional(),
+  gender: personGender.nullable().optional(),
   /** @deprecated Prefer contactPhones; kept for one release of form compat. */
   phone: optionalPhoneSchema.optional(),
   /** @deprecated Prefer contactEmails; kept for one release of form compat. */
@@ -421,6 +430,7 @@ export const personAdminInput = z.object({
   studentId: optionalStudentIdInput.default(""),
   batch: z.string().trim().max(20).optional().or(z.literal("")),
   session: z.string().trim().max(20).optional().or(z.literal("")),
+  gender: personGender.nullable().optional(),
   graduationYear: yearSchema.optional().nullable(),
   designation: z.string().trim().max(80).optional().or(z.literal("")),
   currentPosition: z.string().trim().max(160).optional().or(z.literal("")),
@@ -462,6 +472,7 @@ export const personPublicSchema = personSchema.pick({
   fullName: true,
   batch: true,
   session: true,
+  gender: true,
   graduationYear: true,
   designation: true,
   currentPosition: true,

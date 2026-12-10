@@ -7,6 +7,7 @@ import type { PortalBadges } from "@/components/layout/portal-sidebar";
 import { countPendingUsers } from "@/features/auth/users.repo";
 import { countPendingGraduationRequests } from "@/features/graduation/graduation.repo";
 import { countUnread as countUnreadMessages } from "@/features/inbox/messages.repo";
+import { countPapersInReview } from "@/features/papers/papers.repo";
 import { countReviewQueue } from "@/features/projects/projects.repo";
 import { countPendingSupervisorRequests } from "@/features/supervisor-requests/supervisor-requests.repo";
 
@@ -26,6 +27,11 @@ const countPendingSupervisorRequestsCached = cachedRead(
   () => countPendingSupervisorRequests(),
   { tags: [CACHE_TAGS.badges], revalidate: CACHE_TTL.badges },
 );
+const countPapersInReviewCached = cachedRead(
+  ["badges-pending-paper-reviews"],
+  () => countPapersInReview(),
+  { tags: [CACHE_TAGS.badges, CACHE_TAGS.papers], revalidate: CACHE_TTL.badges },
+);
 const countUnreadMessagesCached = cachedRead(
   ["badges-unread-messages"],
   () => countUnreadMessages(),
@@ -38,6 +44,7 @@ export async function getPortalBadges(viewer: SessionUser): Promise<PortalBadges
     pendingRegistrations,
     pendingGraduations,
     pendingSupervisorRequests,
+    pendingPaperReviews,
     unreadMessages,
     reviewQueue,
   ] = await Promise.all([
@@ -50,6 +57,9 @@ export async function getPortalBadges(viewer: SessionUser): Promise<PortalBadges
     can(viewer.role, "people:edit")
       ? countPendingSupervisorRequestsCached().catch(() => 0)
       : Promise.resolve(0),
+    can(viewer.role, "papers:edit-any")
+      ? countPapersInReviewCached().catch(() => 0)
+      : Promise.resolve(0),
     can(viewer.role, "inbox:view")
       ? countUnreadMessagesCached().catch(() => 0)
       : Promise.resolve(0),
@@ -61,6 +71,7 @@ export async function getPortalBadges(viewer: SessionUser): Promise<PortalBadges
   if (pendingRegistrations) out.pendingRegistrations = pendingRegistrations;
   if (pendingGraduations) out.pendingGraduations = pendingGraduations;
   if (pendingSupervisorRequests) out.pendingSupervisorRequests = pendingSupervisorRequests;
+  if (pendingPaperReviews) out.pendingPaperReviews = pendingPaperReviews;
   if (unreadMessages) out.unreadMessages = unreadMessages;
   if (reviewQueue) out.reviewQueue = reviewQueue;
   return out;

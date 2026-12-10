@@ -21,7 +21,7 @@ export default async function NewPersonPage({
     ? (type as PersonType)
     : "student";
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <PortalPageHeader
         title="Add person"
         backHref="/portal/admin/people"

@@ -1,10 +1,11 @@
 import { z } from "zod";
 
-import { pageParams, personType } from "@eee/schemas";
+import { pageParams, personGender, personType } from "@eee/schemas";
 
 export const peopleListQuery = pageParams.extend({
   type: personType.default("student"),
   batch: z.string().max(20).optional(),
+  gender: personGender.optional(),
   area: z.string().max(64).optional(),
   q: z.string().max(80).optional(),
 });

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Clock3, Loader2, UserRoundSearch } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock3, Loader2, UserRoundSearch, XCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -27,6 +27,7 @@ import {
   cancelSupervisorRequestAction,
   submitSupervisorRequestAction,
 } from "@/features/supervisor-requests/actions";
+import { formatDate } from "@/lib/format";
 import { applyFieldErrors } from "@/lib/forms";
 
 const formSchema = supervisorRequestInput.extend({
@@ -53,6 +54,10 @@ export function SupervisorRequestCard({ request, allocatedSupervisorName }: Prop
   });
 
   const isPending = request?.status === "pending";
+  const resolvedStatus =
+    request && request.status !== "pending"
+      ? (request.status as "approved" | "rejected" | "cancelled")
+      : null;
 
   function submit(values: FormValues) {
     start(async () => {
@@ -103,6 +108,55 @@ export function SupervisorRequestCard({ request, allocatedSupervisorName }: Prop
               Allocated under <span className="font-medium">{allocatedSupervisorName}</span>.
               Contact the office if this needs to change.
             </p>
+          </div>
+        ) : null}
+
+        {resolvedStatus === "approved" ? (
+          <div className="bg-success/10 text-success flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm">
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-medium">Request approved</p>
+              <p className="mt-0.5 text-xs opacity-90">
+                {request?.reviewedAt ? `Reviewed ${formatDate(request.reviewedAt)}. ` : ""}
+                {request?.allocatedSupervisorName
+                  ? `Assigned to ${request.allocatedSupervisorName}.`
+                  : "Your supervisor has been recorded."}
+              </p>
+              {request?.reviewNote ? (
+                <p className="mt-1 text-xs opacity-90">Note: “{request.reviewNote}”</p>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {resolvedStatus === "rejected" ? (
+          <div className="bg-destructive/10 text-destructive flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-medium">Request declined</p>
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                {request?.reviewedAt ? `Reviewed ${formatDate(request.reviewedAt)}. ` : ""}
+                You can submit a new request below if you still need a supervisor.
+              </p>
+              {request?.reviewNote ? (
+                <p className="text-muted-foreground mt-1 text-xs">
+                  Department note: “{request.reviewNote}”
+                </p>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {resolvedStatus === "cancelled" ? (
+          <div className="bg-muted/60 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm">
+            <XCircle className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-medium">Request cancelled</p>
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                {request?.updatedAt ? `Cancelled ${formatDate(request.updatedAt)}. ` : ""}
+                Submit a new request anytime below.
+              </p>
+            </div>
           </div>
         ) : null}
 

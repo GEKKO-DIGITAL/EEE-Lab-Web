@@ -107,6 +107,7 @@ export function buildPersonDoc(
     studentId,
     batch: blank(input.batch),
     session: blank(input.session),
+    gender: input.gender ?? null,
     graduationYear: input.graduationYear ?? null,
     designation: blank(input.designation),
     currentPosition: blank(input.currentPosition),
