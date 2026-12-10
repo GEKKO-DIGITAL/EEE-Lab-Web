@@ -348,12 +348,17 @@ async function listObjectEntry(bucketName: string, key: string): Promise<Storage
 }
 
 /** Fill kind from the logical path when Storage returns the object without custom metadata. */
-function enrichMediaMeta(path: string, metadata: Record<string, string>): Record<string, string> {
+export function enrichMediaMeta(
+  path: string,
+  metadata: Record<string, string>,
+): Record<string, string> {
   const parsed = parseMediaPath(path);
+  const isCv = Boolean(parseCvPath(path));
   const out = { ...metadata };
   if (parsed && !out.kind) out.kind = parsed.kind;
+  else if (isCv && !out.kind) out.kind = "person-cv";
   // Fresh uploads sometimes omit `committed` on list/info; treat as still claimable.
-  if (parsed && out.committed === undefined) out.committed = "false";
+  if ((parsed || isCv) && out.committed === undefined) out.committed = "false";
   return out;
 }
 

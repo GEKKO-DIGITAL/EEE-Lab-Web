@@ -1,0 +1,184 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { COLLECTIONS, type Paper, type Person } from "@eee/schemas";
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+}));
+vi.mock("@/env", () => ({
+  env: {
+    DATA_SOURCE: "memory",
+    AUTH_MODE: "demo",
+  },
+}));
+
+import {
+  listPapers,
+  listPapersByAuthor,
+  listRecentPapers,
+  savePaper,
+} from "@/features/papers/papers.repo";
+import { profilePaperIdFor, syncProfileMrslPublications } from "@/features/papers/profile-sync";
+import { MemoryDb } from "@/lib/db/memory";
+
+const NOW = "2026-12-10T00:00:00.000Z";
+
+function resetMemoryDb() {
+  globalThis.__eeeMemoryDb = new MemoryDb();
+  globalThis.__eeeMemorySeeded = Promise.resolve();
+}
+
+const DMZH: Pick<Person, "id" | "fullName" | "lastName" | "slug"> = {
+  id: "mrsl-dr-md-zahid-hasan",
+  fullName: "Dr. Md. Zahid Hasan",
+  lastName: "Hasan",
+  slug: "dr-md-zahid-hasan",
+};
+
+const MRZ: Pick<Person, "id" | "fullName" | "lastName" | "slug"> = {
+  id: "mrsl-md-rasheduzzaman",
+  fullName: "Md. Rasheduzzaman",
+  lastName: "Rasheduzzaman",
+  slug: "md-rasheduzzaman",
+};
+
+describe("MRSL-affiliated publication sync and filtering", () => {
+  beforeEach(() => {
+    resetMemoryDb();
+  });
+
+  it("syncs checked MRSL profile publications into papers, deduplicates co-authors, and removes when unchecked", async () => {
+    const sharedPub = {
+      title: "DFT based computational investigations of SrXO3 perovskites",
+      year: 2024,
+      type: "journal" as const,
+      venue: "Materials Today Communications",
+      doi: "10.1016/j.mtcomm.2023.107650",
+      authors: ["Nusrat Jamila", "Md. Rasheduzzaman", "Md. Zahid Hasan"],
+      abstract: "",
+      tags: [],
+      url: "https://doi.org/10.1016/j.mtcomm.2023.107650",
+      mrslAffiliated: true,
+    };
+    const nonMrslPub = {
+      title: "Pre-MRSL study on floating zone growth",
+      year: 2021,
+      type: "journal" as const,
+      venue: "Journal of Flux Growth",
+      doi: "",
+      authors: ["Md. Zahid Hasan"],
+      abstract: "",
+      tags: [],
+      url: "",
+      mrslAffiliated: false,
+    };
+
+    const r1 = await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [],
+      next: [sharedPub, nonMrslPub],
+      actorUid: "uid-dmzh",
+    });
+    expect(r1).toEqual({ synced: 1, removed: 0 });
+
+    // Co-author marks the same paper MRSL affiliated -> merges into the exact same paper doc
+    const r2 = await syncProfileMrslPublications({
+      person: MRZ,
+      previous: [],
+      next: [sharedPub],
+      actorUid: "uid-mrz",
+    });
+    expect(r2).toEqual({ synced: 1, removed: 0 });
+
+    const pubList = await listPapers({ limit: 20 });
+    expect(pubList.items).toHaveLength(1);
+    const id = profilePaperIdFor(sharedPub);
+    expect(pubList.items[0]?.id).toBe(id);
+    expect(pubList.items[0]?.authorIds).toEqual(expect.arrayContaining([DMZH.id, MRZ.id]));
+
+    // DMZH unchecks -> MRZ still keeps it in MRSL publications
+    await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [sharedPub, nonMrslPub],
+      next: [{ ...sharedPub, mrslAffiliated: false }, nonMrslPub],
+      actorUid: "uid-dmzh",
+    });
+    const afterOneUncheck = await listPapers({ limit: 20 });
+    expect(afterOneUncheck.items).toHaveLength(1);
+    expect(afterOneUncheck.items[0]?.authorIds).toEqual([MRZ.id]);
+
+    // MRZ unchecks -> removed from MRSL publications
+    await syncProfileMrslPublications({
+      person: MRZ,
+      previous: [sharedPub],
+      next: [{ ...sharedPub, mrslAffiliated: false }],
+      actorUid: "uid-mrz",
+    });
+    const afterBothUncheck = await listPapers({ limit: 20 });
+    expect(afterBothUncheck.items).toHaveLength(0);
+  });
+
+  it("hides mrslAffiliated=false papers from public /papers and recent lists while keeping them on author profiles", async () => {
+    const base: Omit<Paper, "id" | "title" | "titleLower" | "mrslAffiliated"> = {
+      tenantId: "eee",
+      createdAt: NOW,
+      updatedAt: NOW,
+      createdBy: "u1",
+      abstract: null,
+      year: 2025,
+      venue: "IEEE Access",
+      type: "journal",
+      doi: null,
+      externalUrl: null,
+      pdfPath: null,
+      authors: [
+        {
+          personId: "student-1",
+          name: "Test Student",
+          slug: "test-student",
+          order: 0,
+          external: false,
+          corresponding: true,
+        },
+      ],
+      authorIds: ["student-1"],
+      authorNames: ["Test Student"],
+      researchAreaIds: [],
+      tags: [],
+      status: "published",
+      featured: false,
+      citationCount: null,
+      publishedAt: NOW,
+      searchTokens: ["paper"],
+    };
+
+    await savePaper({
+      ...base,
+      id: "p-mrsl",
+      title: "MRSL Perovskite Paper",
+      titleLower: "mrsl perovskite paper",
+      mrslAffiliated: true,
+    });
+    await savePaper({
+      ...base,
+      id: "p-external",
+      title: "External Non-MRSL Paper",
+      titleLower: "external non-mrsl paper",
+      mrslAffiliated: false,
+    });
+
+    const publicArchive = await listPapers({ limit: 20 });
+    expect(publicArchive.items.map((p) => p.id)).toEqual(["p-mrsl"]);
+
+    const recent = await listRecentPapers(6);
+    expect(recent.map((p) => p.id)).toEqual(["p-mrsl"]);
+
+    const byAuthor = await listPapersByAuthor("student-1", 20);
+    expect(byAuthor.map((p) => p.id)).toEqual(expect.arrayContaining(["p-mrsl", "p-external"]));
+    expect(COLLECTIONS.papers).toBe("papers");
+  });
+});

@@ -56,7 +56,7 @@ export default async function LeadershipPage() {
     <Container className="flex flex-col gap-16 py-10 sm:py-14">
       <PageHeader
         eyebrow="Materials Research and Simulation Lab"
-        title="Organisational structure"
+        title="Organizational structure"
         description="MRSL works under an Advisory Board of university leadership, is directed by two Joint Directors, and runs its research through coordinators and research personnel."
       />
       <section aria-labelledby="advisory" className="flex flex-col gap-6">

@@ -928,7 +928,8 @@ export function PersonForm({
                       </FormLabel>
                       <FormDescription className="text-xs">
                         Spotlight this {type === "alumni" ? "alumnus" : "student"} in the People
-                        section on the home page.
+                        section on the home page (max {type === "alumni" ? 5 : 4}; highlighting a
+                        new one automatically rotates out the oldest).
                       </FormDescription>
                     </div>
                   </FormItem>

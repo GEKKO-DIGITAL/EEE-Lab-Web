@@ -10,6 +10,7 @@ import {
 } from "@eee/schemas";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -33,9 +34,10 @@ export type PublicationDraft = {
   abstract: string;
   tags: string;
   url: string;
+  mrslAffiliated: boolean;
 };
 
-const MAX_PUBLICATIONS = 100;
+const MAX_PUBLICATIONS = 500;
 let draftCounter = 0;
 
 function nextDraftId(): string {
@@ -63,6 +65,7 @@ export function toPublicationDrafts(items: ProfilePublication[] | undefined): Pu
     abstract: p.abstract ?? "",
     tags: Array.isArray(p.tags) ? p.tags.join(", ") : "",
     url: p.url ?? "",
+    mrslAffiliated: Boolean(p.mrslAffiliated),
   }));
 }
 
@@ -125,6 +128,7 @@ export function serializePublicationDrafts(
       abstract,
       tags,
       url,
+      mrslAffiliated: Boolean(d.mrslAffiliated),
     });
   }
   return { ok: true, items };
@@ -164,6 +168,7 @@ export function ProfilePublicationsEditor({
         abstract: "",
         tags: "",
         url: "",
+        mrslAffiliated: false,
       },
     ]);
   }
@@ -324,6 +329,23 @@ export function ProfilePublicationsEditor({
                   onChange={(e) => updateAt(i, { abstract: e.target.value })}
                 />
               </div>
+
+              <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex cursor-pointer items-start gap-2.5 rounded-lg border px-3.5 py-2.5">
+                <Checkbox
+                  id={`pub-mrsl-${pub.id}`}
+                  className="mt-0.5"
+                  checked={pub.mrslAffiliated}
+                  disabled={disabled}
+                  onCheckedChange={(v) => updateAt(i, { mrslAffiliated: v === true })}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-sm font-medium leading-none">MRSL affiliated</span>
+                  <span className="text-muted-foreground text-xs">
+                    Check this to feature this publication in the public MRSL Publications section
+                    (/papers).
+                  </span>
+                </span>
+              </label>
             </li>
           ))}
         </ul>

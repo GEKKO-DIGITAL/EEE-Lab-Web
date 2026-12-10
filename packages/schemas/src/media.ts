@@ -6,8 +6,8 @@ export const MEDIA_MAX_BYTES = 2 * 1024 * 1024;
 /** Stored ceiling for directory profile photos. */
 export const PERSON_PHOTO_MAX_BYTES = 1 * 1024 * 1024;
 
-/** Stored ceiling for profile CV PDF uploads (matches the 5 MiB Supabase media bucket limit). */
-export const PERSON_CV_MAX_BYTES = 5 * 1024 * 1024;
+/** Stored ceiling for profile CV PDF uploads (stays safely under Vercel's 4.5 MB body limit). */
+export const PERSON_CV_MAX_BYTES = 4 * 1024 * 1024;
 
 /** Stored ceiling for gallery album photos. */
 export const GALLERY_PHOTO_MAX_BYTES = 4 * 1024 * 1024;

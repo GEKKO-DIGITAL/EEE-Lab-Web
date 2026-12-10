@@ -95,6 +95,7 @@ function asPublications(value: unknown): NonNullable<PersonPublic["researchPubli
       abstract: typeof raw.abstract === "string" ? raw.abstract.trim() : "",
       tags,
       url,
+      mrslAffiliated: Boolean(raw.mrslAffiliated),
     });
   }
   return out;
@@ -123,6 +124,7 @@ function hydratePersonDefaults(p: Person): Person {
     searchTokens: p.searchTokens ?? [],
     labRole: knownLabRole,
     featured: Boolean(p.featured),
+    featuredAt: p.featuredAt ?? null,
   };
 }
 
@@ -183,6 +185,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     projectCount: person.projectCount,
     rank: person.rank,
     featured: Boolean(person.featured),
+    featuredAt: person.featuredAt ?? null,
     leadershipGroup: person.leadershipGroup,
     labRole: person.labRole,
     staffId: person.staffId ?? null,
@@ -530,6 +533,16 @@ const listFeaturedTeachersCached = cachedRead(
   },
   { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleTeachers], revalidate: CACHE_TTL.catalog },
 );
+
+/** Uncached list of currently highlighted students or alumni (used to enforce spotlight cap). */
+export async function listFeaturedPeopleByType(type: "student" | "alumni"): Promise<Person[]> {
+  const col = await peopleCol();
+  const rows = await col.query({
+    where: [["featured", "==", true]],
+    limit: 100,
+  });
+  return rows.map(hydratePersonDefaults).filter((p) => p.type === type);
+}
 
 /** Featured faculty for the landing page. */
 export async function listFeaturedTeachers(limit = 6): Promise<PersonPublic[]> {

@@ -16,6 +16,8 @@ export type CvUploadValue = {
   fileName?: string | null;
 };
 
+const MAX_CV_MB = Math.round(PERSON_CV_MAX_BYTES / (1024 * 1024));
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -56,7 +58,7 @@ export function CvUploadField({
       return;
     }
     if (file.size > PERSON_CV_MAX_BYTES) {
-      const msg = `CV must be under ${Math.round(PERSON_CV_MAX_BYTES / (1024 * 1024))} MB.`;
+      const msg = `CV must be under ${MAX_CV_MB} MB.`;
       setError(msg);
       toast.error("File too large", { description: msg });
       return;
@@ -67,15 +69,28 @@ export function CvUploadField({
       const body = new FormData();
       body.append("file", file);
       const res = await fetch("/api/uploads/cv", { method: "POST", body });
-      const json = (await res.json()) as
+      if (res.status === 413) {
+        const msg = `CV must be under ${MAX_CV_MB} MB.`;
+        setError(msg);
+        toast.error("File too large", { description: msg });
+        return;
+      }
+      type CvUploadResponse =
         | { ok: true; data: CvUploadResult }
         | {
             ok: false;
             error?: { title?: string; description?: string; fieldErrors?: Record<string, string> };
           };
-      if (!res.ok || !json.ok) {
+      let json: CvUploadResponse | null = null;
+      try {
+        json = (await res.json()) as CvUploadResponse;
+      } catch {
+        json = null;
+      }
+      if (!res.ok || !json || !json.ok) {
         const msg =
-          (!json.ok &&
+          (json &&
+            !json.ok &&
             (json.error?.fieldErrors?.file || json.error?.description || json.error?.title)) ||
           "Could not upload CV. Please try again.";
         setError(msg);
@@ -175,7 +190,8 @@ export function CvUploadField({
             <div className="flex flex-col gap-0.5">
               <p className="text-sm font-medium">No CV uploaded</p>
               <p className="text-muted-foreground text-xs">
-                PDF up to 5 MB. Leave empty to hide the CV download button on your public profile.
+                PDF up to {MAX_CV_MB} MB. Leave empty to hide the CV download button on your public
+                profile.
               </p>
             </div>
           </div>

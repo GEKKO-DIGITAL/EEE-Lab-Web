@@ -38,7 +38,7 @@ function sanitizeFileName(raw: string): string {
 }
 
 /**
- * Accepts a PDF CV up to PERSON_CV_MAX_BYTES (5 MiB), verifies PDF magic bytes,
+ * Accepts a PDF CV up to PERSON_CV_MAX_BYTES (4 MiB), verifies PDF magic bytes,
  * stores it uncommitted under `media/person-cv/<id>.pdf`, and returns an opaque 128-bit cvId.
  */
 export async function POST(req: NextRequest) {

@@ -5,7 +5,13 @@ import { z } from "zod";
 
 import type { Role } from "@eee/rbac";
 import { personToSearchDoc } from "@eee/search";
-import { getDhakaYear, personAdminInput, personPrivateContactSchema } from "@eee/schemas";
+import {
+  getDhakaYear,
+  personAdminInput,
+  personPrivateContactSchema,
+  spotlightLimitFor,
+  type Person,
+} from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { getUserByUid, updateUser } from "@/features/auth/users.repo";
@@ -13,14 +19,17 @@ import {
   closePendingGraduationRequest,
   syncLinkedRoleForPersonType,
 } from "@/features/graduation/transition";
+import { syncProfileMrslPublications } from "@/features/papers/profile-sync";
 import { fanOutPersonRename } from "@/features/people/fanout";
 import {
   deletePerson,
   getPersonById,
   getPersonByStudentId,
   getPrivateContact,
+  listFeaturedPeopleByType,
   savePerson,
   setPrivateContact,
+  updatePerson,
 } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
@@ -121,6 +130,48 @@ function invalidatePerson(person: PersonCacheSnapshot, existing?: PersonCacheSna
   revalidatePath(`/people/${person.slug}`);
 }
 
+function spotlightOrderKey(p: Pick<Person, "featuredAt" | "updatedAt" | "createdAt">): string {
+  return p.featuredAt ?? p.updatedAt ?? p.createdAt ?? "";
+}
+
+/**
+ * Keep at most `spotlightLimitFor(type)` highlighted people (including `keepId`).
+ * When over capacity, automatically un-highlights the oldest highlighted profile(s).
+ */
+async function enforceSpotlightCap(opts: {
+  type: "student" | "alumni";
+  keepId: string;
+  now: string;
+  actor: Awaited<ReturnType<typeof requirePermission>>;
+  meta: Awaited<ReturnType<typeof requestMeta>>;
+}): Promise<string[]> {
+  const cap = spotlightLimitFor(opts.type);
+  const others = (await listFeaturedPeopleByType(opts.type)).filter((p) => p.id !== opts.keepId);
+  if (others.length < cap) return [];
+
+  // Keep the newest (cap - 1) others; evict the oldest highlighted ones.
+  const sortedNewestFirst = [...others].sort((a, b) => {
+    const cmp = spotlightOrderKey(b).localeCompare(spotlightOrderKey(a));
+    return cmp !== 0 ? cmp : b.id.localeCompare(a.id);
+  });
+  const toEvict = sortedNewestFirst.slice(cap - 1);
+
+  for (const evicted of toEvict) {
+    await updatePerson(evicted.id, { featured: false, featuredAt: null, updatedAt: opts.now });
+    await writeAudit({
+      actor: opts.actor,
+      action: "person.update",
+      targetType: "person",
+      targetId: evicted.id,
+      targetLabel: evicted.fullName,
+      diff: { featured: { from: true, to: false } },
+      ...opts.meta,
+    });
+    revalidatePath(`/people/${evicted.slug}`);
+  }
+  return toEvict.map((p) => p.fullName);
+}
+
 export async function savePersonAction(raw: unknown) {
   return safeAction("people.save", async () => {
     const gate = saveAuthInput.parse(raw);
@@ -192,6 +243,14 @@ export async function savePersonAction(raw: unknown) {
           },
         ),
     );
+    if (input.data.researchPublications !== undefined) {
+      await syncProfileMrslPublications({
+        person,
+        previous: existing?.researchPublications ?? [],
+        next: person.researchPublications ?? [],
+        actorUid: actor.uid,
+      });
+    }
     await upsertSearchDoc(personToSearchDoc(person, now));
     if (existing && existing.fullName !== person.fullName) await fanOutPersonRename(person);
     if (existing && existing.type !== person.type) {
@@ -209,6 +268,18 @@ export async function savePersonAction(raw: unknown) {
       await recountPublicStatsIfMemory();
     }
 
+    const meta = await requestMeta();
+    const unhighlighted =
+      person.featured && (person.type === "student" || person.type === "alumni")
+        ? await enforceSpotlightCap({
+            type: person.type,
+            keepId: person.id,
+            now,
+            actor,
+            meta,
+          })
+        : [];
+
     const fieldDiff = existing ? diffOf(existing, person) : null;
     const diffExtra: Record<string, unknown> = { ...(fieldDiff ?? {}) };
     if (photoChange !== "unchanged") diffExtra.photo = photoChange;
@@ -221,7 +292,7 @@ export async function savePersonAction(raw: unknown) {
       targetId: person.id,
       targetLabel: person.fullName,
       diff,
-      ...(await requestMeta()),
+      ...meta,
     });
     invalidatePerson(person, existing);
     if (existing && existing.fullName !== person.fullName) {
@@ -231,7 +302,54 @@ export async function savePersonAction(raw: unknown) {
       revalidateTag(CACHE_TAGS.achievements);
       revalidateTag(CACHE_TAGS.research);
     }
-    return { id: person.id, slug: person.slug };
+    return { id: person.id, slug: person.slug, unhighlighted };
+  });
+}
+
+const featuredInput = z.object({
+  id: z.string().min(1),
+  featured: z.boolean(),
+});
+
+export async function setPersonFeaturedAction(raw: unknown) {
+  return safeAction("people.setFeatured", async () => {
+    const actor = await requirePermission("people:edit");
+    const { id, featured } = featuredInput.parse(raw);
+    const existing = await getPersonById(id);
+    if (!existing) throw new AppError("not-found", "Profile");
+    await assertCanManagePerson(actor, existing);
+    if (existing.type !== "student" && existing.type !== "alumni") {
+      throw blocked("Only students and alumni can be highlighted in the homepage spotlight.");
+    }
+    const nextFeatured = Boolean(featured);
+    if (Boolean(existing.featured) === nextFeatured) {
+      return { id: existing.id, featured: nextFeatured, unhighlighted: [] as string[] };
+    }
+    const now = new Date().toISOString();
+    const featuredAt = nextFeatured ? now : null;
+    await updatePerson(existing.id, { featured: nextFeatured, featuredAt, updatedAt: now });
+    const updated = { ...existing, featured: nextFeatured, featuredAt, updatedAt: now };
+    const meta = await requestMeta();
+    const unhighlighted = nextFeatured
+      ? await enforceSpotlightCap({
+          type: existing.type,
+          keepId: existing.id,
+          now,
+          actor,
+          meta,
+        })
+      : [];
+    await writeAudit({
+      actor,
+      action: "person.update",
+      targetType: "person",
+      targetId: existing.id,
+      targetLabel: existing.fullName,
+      diff: { featured: { from: Boolean(existing.featured), to: nextFeatured } },
+      ...meta,
+    });
+    invalidatePerson(updated, existing);
+    return { id: existing.id, featured: nextFeatured, unhighlighted };
   });
 }
 
@@ -301,6 +419,7 @@ function diffOf<T extends Record<string, unknown>>(a: T, b: T) {
     "batch",
     "designation",
     "visibility",
+    "featured",
     "rank",
     "graduationYear",
     "leadershipGroup",

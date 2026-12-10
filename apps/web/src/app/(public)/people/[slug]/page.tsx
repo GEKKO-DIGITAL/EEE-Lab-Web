@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { listAchievementsForPerson } from "@/features/achievements/achievements.repo";
 import { listPapersByAuthor } from "@/features/papers/papers.repo";
+import { profilePublicationKey } from "@/features/papers/profile-sync";
 import {
   AcademicProfileTabs,
   type AcademicProfileTab,
@@ -113,9 +114,24 @@ export default async function PersonPage({ params }: Props) {
     const areaSlug = id ? areaSlugById.get(id) : undefined;
     return areaSlug ? `/research/${areaSlug}` : "/research";
   };
-  const linkedLabPaperCount = Math.max(person.paperCount, papers.length);
+  const manualPubKeys = new Set(
+    isAcademic ? manualPublications.map((p) => profilePublicationKey(p)) : [],
+  );
+  const linkedPapers = isAcademic
+    ? papers.filter(
+        (p) =>
+          !manualPubKeys.has(
+            profilePublicationKey({ title: p.title, year: p.year, doi: p.doi ?? "" }),
+          ),
+      )
+    : papers;
+  const linkedLabPaperCount = Math.max(person.paperCount, linkedPapers.length);
   const totalPublications = linkedLabPaperCount + (isAcademic ? manualPublications.length : 0);
-  const hasMoreLabPapers = person.paperCount > papers.length;
+  const hasMoreLabPapers = person.paperCount > linkedPapers.length;
+  const hasAnyMrslPapers =
+    papers.length > 0 ||
+    person.paperCount > 0 ||
+    (isAcademic && manualPublications.some((p) => p.mrslAffiliated));
   const publicEmailLower = person.publicEmail?.trim().toLowerCase() ?? null;
   const extraEmails = [
     ...new Set(
@@ -175,29 +191,29 @@ export default async function PersonPage({ params }: Props) {
               title={`${totalPublications} publication${totalPublications === 1 ? "" : "s"}`}
               description={
                 hasMoreLabPapers
-                  ? `Showing the latest ${papers.length} of ${person.paperCount} linked lab papers.`
+                  ? `Showing the latest ${linkedPapers.length} of ${person.paperCount} linked lab papers.`
                   : undefined
               }
               action={
-                linkedLabPaperCount > 0 ? (
+                hasAnyMrslPapers ? (
                   <Link
                     href={`/papers?author=${person.id}`}
                     className="text-primary text-sm font-medium hover:underline"
                   >
-                    {hasMoreLabPapers ? "View all linked lab papers" : "Filter publications"}
+                    {hasMoreLabPapers ? "View all linked lab papers" : "Filter MRSL publications"}
                   </Link>
                 ) : undefined
               }
             />
-            {papers.length > 0 ? (
+            {linkedPapers.length > 0 ? (
               <div className="flex flex-col gap-6">
-                {[...new Set(papers.map((p) => p.year))].map((year) => (
+                {[...new Set(linkedPapers.map((p) => p.year))].map((year) => (
                   <div key={year} className="grid gap-3 md:grid-cols-[80px_1fr] md:gap-6">
                     <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
                       {year}
                     </h3>
                     <div className="bg-card rounded-xl border px-4">
-                      {papers
+                      {linkedPapers
                         .filter((p) => p.year === year)
                         .map((p) => (
                           <PaperRow key={p.id} paper={p} />
@@ -209,7 +225,7 @@ export default async function PersonPage({ params }: Props) {
             ) : null}
             {manualPublications.length > 0 ? (
               <div className="flex flex-col gap-6">
-                {papers.length > 0 ? (
+                {linkedPapers.length > 0 ? (
                   <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
                     Selected publications
                   </h3>
@@ -570,6 +586,14 @@ function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
           >
             {PROFILE_PUBLICATION_TYPE_LABEL[pub.type] ?? PROFILE_PUBLICATION_TYPE_LABEL.other}
           </Badge>
+          {pub.mrslAffiliated ? (
+            <Badge
+              variant="secondary"
+              className="bg-primary/10 text-primary text-[10px] font-semibold uppercase tracking-wider"
+            >
+              MRSL
+            </Badge>
+          ) : null}
           {cleanDoi && doiHref ? (
             <a
               href={doiHref}
@@ -626,7 +650,7 @@ function CvDownloadButton({ href, fileName }: { href: string; fileName: string }
       asChild
       className="group/cv press rounded-full border-emerald-200/90 bg-emerald-50 px-3.5 font-medium text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
     >
-      <a href={href} download={fileName} target="_blank" rel="noopener noreferrer">
+      <a href={href} download={fileName}>
         CV
         <Download
           className="ease-out-quart size-4 transition-transform duration-200 group-hover/cv:translate-y-0.5"

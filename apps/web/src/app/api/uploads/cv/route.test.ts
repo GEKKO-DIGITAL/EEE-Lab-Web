@@ -22,7 +22,7 @@ vi.mock("@/lib/security/rate-limit", () => ({
 }));
 
 import { POST } from "@/app/api/uploads/cv/route";
-import { cvPathOf, objectMeta } from "@/lib/storage";
+import { cvPathOf, enrichMediaMeta, objectMeta } from "@/lib/storage";
 
 const ACTIVE_USER: User = {
   uid: "teacher-1",
@@ -90,5 +90,17 @@ describe("POST /api/uploads/cv", () => {
     expect(meta?.contentType).toBe("application/pdf");
     expect(meta?.metadata.committed).toBe("false");
     expect(meta?.metadata.kind).toBe("person-cv");
+  });
+
+  it("enriches CV storage paths when Supabase omits custom upload metadata", () => {
+    const path = cvPathOf("abcdefghij123456");
+    expect(enrichMediaMeta(path, {})).toEqual({
+      kind: "person-cv",
+      committed: "false",
+    });
+    expect(enrichMediaMeta(path, { committed: "true" })).toEqual({
+      kind: "person-cv",
+      committed: "true",
+    });
   });
 });

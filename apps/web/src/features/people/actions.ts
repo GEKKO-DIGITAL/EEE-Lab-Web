@@ -7,6 +7,7 @@ import { personToSearchDoc } from "@eee/search";
 import { isAcademicProfile, mediaIdSchema, personSelfUpdateInput, type Person } from "@eee/schemas";
 
 import { writeAudit } from "@/features/audit/audit.repo";
+import { syncProfileMrslPublications } from "@/features/papers/profile-sync";
 import {
   getPersonById,
   getPrivateContact,
@@ -93,9 +94,10 @@ export async function updateMyProfileAction(input: unknown) {
               .filter(Boolean)
               .slice(0, 12),
             url: p.url?.trim() || "",
+            mrslAffiliated: Boolean(p.mrslAffiliated),
           }))
           .filter((p) => p.title.length > 0)
-          .slice(0, 100);
+          .slice(0, 500);
       }
       if (data.projectsAndAwards !== undefined) {
         patch.projectsAndAwards = data.projectsAndAwards
@@ -151,6 +153,15 @@ export async function updateMyProfileAction(input: unknown) {
             ),
         ),
     );
+
+    if (isAcademicProfile(person) && patch.researchPublications !== undefined) {
+      await syncProfileMrslPublications({
+        person,
+        previous: person.researchPublications ?? [],
+        next: patch.researchPublications,
+        actorUid: user.uid,
+      });
+    }
 
     try {
       await upsertSearchDoc(

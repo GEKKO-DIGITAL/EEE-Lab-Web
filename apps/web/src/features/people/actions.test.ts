@@ -30,6 +30,7 @@ import {
   deletePersonAction,
   savePersonAction,
   savePrivateContactAction,
+  setPersonFeaturedAction,
 } from "@/features/people/admin-actions";
 import {
   getPersonById,
@@ -545,6 +546,7 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
         abstract: "DFT investigation of structural and optical properties.",
         tags: ["DFT", "Perovskites"],
         url: "https://doi.org/10.1000/example",
+        mrslAffiliated: false,
       },
     ]);
     expect(pub.projectsAndAwards).toEqual(["Best Researcher Award 2024"]);
@@ -657,6 +659,7 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
         abstract: "Summary",
         tags: ["DFT"],
         url: "",
+        mrslAffiliated: false,
       },
     ]);
   });
@@ -673,6 +676,7 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
         abstract: "",
         tags: ["DFT"],
         url: "",
+        mrslAffiliated: false,
       },
     ]);
     expect(drafts[0]?.id).toBeTruthy();
@@ -681,5 +685,90 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
     const bad = serializePublicationDrafts([{ ...drafts[0]!, tags: `DFT, ${tooLongTag}` }]);
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.error).toContain("40 characters");
+  });
+});
+
+describe("setPersonFeaturedAction (homepage spotlight toggle)", () => {
+  beforeEach(() => {
+    resetMemoryDb();
+    sessionState.user = null;
+  });
+
+  afterEach(() => {
+    resetMemoryDb();
+  });
+
+  it("allows admins to toggle homepage highlight for alumni and blocks teacher profiles", async () => {
+    const admin = mkAlumniUser({
+      uid: "admin-spot",
+      email: "admin@eee.edu",
+      displayName: "Admin",
+      role: "admin",
+      personId: null,
+    });
+    await upsertUser(admin);
+    await savePerson(mkAlumniPerson({ id: "alumni-spot", slug: "alumni-spot", featured: false }));
+    await savePerson(
+      mkAlumniPerson({
+        id: "teacher-spot",
+        slug: "teacher-spot",
+        type: "teacher",
+        featured: false,
+      }),
+    );
+
+    sessionState.user = admin;
+
+    const on = await setPersonFeaturedAction({ id: "alumni-spot", featured: true });
+    expect(on.ok).toBe(true);
+    expect((await getPersonById("alumni-spot"))?.featured).toBe(true);
+
+    const off = await setPersonFeaturedAction({ id: "alumni-spot", featured: false });
+    expect(off.ok).toBe(true);
+    expect((await getPersonById("alumni-spot"))?.featured).toBe(false);
+
+    const blockedTeacher = await setPersonFeaturedAction({ id: "teacher-spot", featured: true });
+    expect(blockedTeacher.ok).toBe(false);
+    if (!blockedTeacher.ok) expect(blockedTeacher.error.code).toBe("conflict");
+  });
+
+  it("caps highlighted alumni at 5 and auto-unhighlights the oldest when a 6th is added", async () => {
+    const admin = mkAlumniUser({
+      uid: "admin-cap",
+      email: "admin-cap@eee.edu",
+      displayName: "Admin",
+      role: "admin",
+      personId: null,
+    });
+    await upsertUser(admin);
+    for (let i = 1; i <= 6; i++) {
+      await savePerson(
+        mkAlumniPerson({
+          id: `alumni-${i}`,
+          slug: `alumni-${i}`,
+          firstName: "Alumni",
+          lastName: `${i}`,
+          fullName: `Alumni ${i}`,
+          featured: i <= 5,
+          featuredAt: i <= 5 ? `2026-12-10T10:0${i}:00.000Z` : null,
+        }),
+      );
+    }
+
+    sessionState.user = admin;
+
+    const res = await setPersonFeaturedAction({ id: "alumni-6", featured: true });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.featured).toBe(true);
+      expect(res.data.unhighlighted).toEqual(["Alumni 1"]);
+    }
+
+    // Alumni 1 (oldest) is auto-unhighlighted; Alumni 2..6 remain highlighted (5 total)
+    expect((await getPersonById("alumni-1"))?.featured).toBe(false);
+    expect((await getPersonById("alumni-1"))?.featuredAt).toBeNull();
+    for (let i = 2; i <= 6; i++) {
+      expect((await getPersonById(`alumni-${i}`))?.featured).toBe(true);
+    }
   });
 });
