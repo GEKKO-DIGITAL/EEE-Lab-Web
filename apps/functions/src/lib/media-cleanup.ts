@@ -33,9 +33,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_REMOVALS_PER_RUN = 5000;
 const PAGE_SIZE = 400;
 
+const CLEANUP_MEDIA_KINDS = [...MEDIA_KINDS, "person-cv"] as const;
+
 /**
- * Pure runner for `cleanupOrphanMediaDaily`: walks each media kind folder and
- * deletes objects with `committed === "false"` older than 24 hours. The deleter
+ * Pure runner for `cleanupOrphanMediaDaily`: walks each media kind folder (including `person-cv`)
+ * and deletes objects with `committed === "false"` older than 24 hours. The deleter
  * must re-validate (or use an equivalent CAS) so a file committed during the
  * scan is never removed.
  */
@@ -48,7 +50,7 @@ export async function runOrphanMediaCleanup(
   const cutoff = new Date(cutoffMs).toISOString();
   let removed = 0;
 
-  for (const kind of MEDIA_KINDS) {
+  for (const kind of CLEANUP_MEDIA_KINDS) {
     let cursor: string | undefined;
     do {
       const page = await listPage({ kind, limit: PAGE_SIZE, cursor });

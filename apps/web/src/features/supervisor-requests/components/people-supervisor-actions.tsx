@@ -3,7 +3,17 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ExternalLink, Loader2, MoreHorizontal, UserMinus, UserPlus, X } from "lucide-react";
+import {
+  Check,
+  ExternalLink,
+  Loader2,
+  MoreHorizontal,
+  Star,
+  StarOff,
+  UserMinus,
+  UserPlus,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { PersonPicker, type PickedPerson } from "@/components/shared/person-picker";
@@ -25,6 +35,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { spotlightLimitFor } from "@eee/schemas";
+import { setPersonFeaturedAction } from "@/features/people/admin-actions";
 import {
   allocateSupervisorAction,
   clearSupervisorAllocationAction,
@@ -36,6 +48,7 @@ export type PeopleSupervisorActionRow = {
   slug: string;
   type: string;
   fullName: string;
+  featured: boolean;
   supervisorPersonId: string | null;
   pendingSupervisorRequest: boolean;
   preferredSupervisorId: string | null;
@@ -57,6 +70,7 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
   const [note, setNote] = useState("");
 
   const isStudent = row.type === "student";
+  const canHighlight = row.type === "student" || row.type === "alumni";
 
   function close() {
     setMode(null);
@@ -68,14 +82,19 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
     );
   }
 
-  function run(
-    fn: () => Promise<{ ok: boolean; error?: { title: string; description: string } }>,
-    okMsg: string,
+  function run<T = unknown>(
+    fn: () => Promise<{ ok: boolean; data?: T; error?: { title: string; description: string } }>,
+    okMsg: string | ((data: T | undefined) => { title: string; description?: string }),
   ) {
     start(async () => {
       const res = await fn();
       if (res.ok) {
-        toast.success(okMsg);
+        if (typeof okMsg === "function") {
+          const msg = okMsg(res.data);
+          toast.success(msg.title, msg.description ? { description: msg.description } : undefined);
+        } else {
+          toast.success(okMsg);
+        }
         close();
         await qc.invalidateQueries({ queryKey: ["admin", "table", "people"] });
         router.refresh();
@@ -100,13 +119,47 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
             <MoreHorizontal className="size-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52" data-no-row>
+        <DropdownMenuContent align="end" className="w-56" data-no-row>
           <DropdownMenuItem asChild>
             <a href={`/people/${row.slug}`} target="_blank" rel="noreferrer">
               <ExternalLink className="size-4" />
               View public profile
             </a>
           </DropdownMenuItem>
+          {canHighlight ? (
+            <DropdownMenuItem
+              disabled={pending}
+              onSelect={() => {
+                const nextFeatured = !row.featured;
+                const cap = spotlightLimitFor(row.type === "alumni" ? "alumni" : "student");
+                run(
+                  () => setPersonFeaturedAction({ id: row.id, featured: nextFeatured }),
+                  (data) => {
+                    if (!nextFeatured) return { title: "Removed from homepage spotlight" };
+                    const evicted = data?.unhighlighted ?? [];
+                    return {
+                      title: "Highlighted on homepage",
+                      description: evicted.length
+                        ? `Auto-unhighlighted ${evicted.join(", ")} (max ${cap} spotlight slots).`
+                        : undefined,
+                    };
+                  },
+                );
+              }}
+            >
+              {row.featured ? (
+                <>
+                  <StarOff className="size-4" />
+                  Remove homepage highlight
+                </>
+              ) : (
+                <>
+                  <Star className="size-4" />
+                  Highlight on homepage
+                </>
+              )}
+            </DropdownMenuItem>
+          ) : null}
           {isStudent ? (
             <>
               <DropdownMenuSeparator />

@@ -11,5 +11,6 @@ export const GET = createListHandler(papersListQuery, (p) =>
     q: p.q ?? null,
     limit: p.limit,
     cursor: p.cursor ?? null,
+    mrslOnly: true,
   }),
 );

@@ -61,9 +61,10 @@ function cleanPublications(items: ProfilePublication[] | undefined): ProfilePubl
         .filter(Boolean)
         .slice(0, 12),
       url: p.url?.trim() || "",
+      mrslAffiliated: Boolean(p.mrslAffiliated),
     }))
     .filter((p) => p.title.length > 0)
-    .slice(0, 100);
+    .slice(0, 500);
 }
 
 /** Build a complete Person document from an admin input payload. */
@@ -85,6 +86,13 @@ export function buildPersonDoc(
     studentId,
     publicEmail: blank(input.publicEmail),
   });
+  const nextFeatured =
+    input.type === "student" || input.type === "alumni" ? Boolean(input.featured) : false;
+  const featuredAt = nextFeatured
+    ? ctx.existing?.featured
+      ? (ctx.existing.featuredAt ?? ctx.now)
+      : ctx.now
+    : null;
   return {
     id,
     tenantId: ctx.existing?.tenantId ?? "eee",
@@ -125,6 +133,7 @@ export function buildPersonDoc(
     otherInfo:
       input.otherInfo !== undefined ? blank(input.otherInfo) : (ctx.existing?.otherInfo ?? null),
     photoPath: ctx.existing?.photoPath ?? null,
+    cvPath: ctx.existing?.cvPath ?? null,
     links: input.links
       ? (Object.fromEntries(
           Object.entries(input.links).filter(([, v]) => typeof v === "string" && v.trim()),
@@ -142,7 +151,8 @@ export function buildPersonDoc(
     paperCount: ctx.existing?.paperCount ?? 0,
     projectCount: ctx.existing?.projectCount ?? 0,
     visibility: input.visibility,
-    featured: input.featured ?? false,
+    featured: nextFeatured,
+    featuredAt,
     userUid: ctx.existing?.userUid ?? null,
     rank: computePositionRank({
       type: input.type,

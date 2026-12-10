@@ -10,13 +10,17 @@ export async function LabAlumni() {
   const alumni = await listAllAlumni();
   const byCountry = new Map<string, PersonPublic[]>();
   for (const a of alumni) {
-    const key = a.country ?? "Elsewhere";
+    const key = a.country?.trim() || "Elsewhere";
     byCountry.set(key, [...(byCountry.get(key) ?? []), a]);
   }
-  const groups = [...byCountry.entries()].sort(
-    (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
-  );
-  const institutions = new Set(alumni.map((a) => a.currentOrganization).filter(Boolean)).size;
+  const groups = [...byCountry.entries()].sort((a, b) => {
+    if (a[0] === "Elsewhere") return 1;
+    if (b[0] === "Elsewhere") return -1;
+    return b[1].length - a[1].length || a[0].localeCompare(b[0]);
+  });
+  const countries = new Set(alumni.map((a) => a.country?.trim()).filter(Boolean)).size;
+  const institutions = new Set(alumni.map((a) => a.currentOrganization?.trim()).filter(Boolean))
+    .size;
 
   if (alumni.length === 0)
     return <p className="text-muted-foreground text-sm">No alumni listed yet.</p>;
@@ -26,7 +30,7 @@ export async function LabAlumni() {
       <dl className="grid max-w-2xl grid-cols-3 gap-3">
         {[
           ["Alumni", alumni.length],
-          ["Countries", groups.length],
+          ["Countries", countries],
           ["Institutions", institutions],
         ].map(([label, n]) => (
           <div key={label} className="bg-card rounded-lg border p-4">

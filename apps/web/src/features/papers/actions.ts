@@ -198,6 +198,7 @@ export async function savePaperAction(raw: unknown) {
       researchAreaIds: areas.map((a) => a.id),
       tags: d.tags,
       featured: can(user.role, "papers:edit-any") ? d.featured : false,
+      mrslAffiliated: d.mrslAffiliated,
       status: input.status,
       searchTokens: buildTextTokens(d.title, [d.venue ?? "", ...authorNames, ...d.tags]),
     } satisfies Partial<Paper>;
@@ -265,8 +266,14 @@ export async function savePaperAction(raw: unknown) {
         authorIds: [...authorIds, ...removedAuthorIds],
         authorSlugs: [...authorSlugs, ...removedAuthors.map((p) => p.slug)],
         affectsPublic: wasPublished || wantsPublish,
-        affectsFeatured: existing.featured || updateFields.featured,
-        affectsYears: wasPublished !== wantsPublish || existing.year !== d.year,
+        affectsFeatured:
+          existing.featured ||
+          updateFields.featured ||
+          (existing.mrslAffiliated !== false) !== updateFields.mrslAffiliated,
+        affectsYears:
+          wasPublished !== wantsPublish ||
+          existing.year !== d.year ||
+          (existing.mrslAffiliated !== false) !== updateFields.mrslAffiliated,
         statusChanged: wasPublished !== wantsPublish,
       });
       return { id: existing.id };

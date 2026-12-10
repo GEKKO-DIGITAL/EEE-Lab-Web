@@ -90,4 +90,31 @@ describe("runOrphanMediaCleanup (cleanupOrphanMediaDaily)", () => {
     expect(result.removed).toBe(1);
     expect(deleteItem).toHaveBeenCalledTimes(2);
   });
+
+  it("purges uncommitted person-cv PDFs older than 24 hours", async () => {
+    const nowMs = Date.parse("2026-11-30T04:30:00.000Z");
+    const oldTs = new Date(nowMs - 25 * 60 * 60 * 1000).toISOString();
+    const oldCv = mkItem("media/person-cv/orphan-cv.pdf", {
+      committed: "false",
+      createdAt: oldTs,
+    });
+    const committedCv = mkItem("media/person-cv/committed-cv.pdf", {
+      committed: "true",
+      createdAt: oldTs,
+    });
+
+    const deleted = new Set<string>();
+    const result = await runOrphanMediaCleanup(
+      async ({ kind }) => (kind === "person-cv" ? { items: [oldCv, committedCv] } : { items: [] }),
+      async (item) => {
+        deleted.add(item.path);
+        return "deleted";
+      },
+      nowMs,
+    );
+
+    expect(result.removed).toBe(1);
+    expect(deleted.has(oldCv.path)).toBe(true);
+    expect(deleted.has(committedCv.path)).toBe(false);
+  });
 });

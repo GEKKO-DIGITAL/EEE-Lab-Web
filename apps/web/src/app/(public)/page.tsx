@@ -3,7 +3,14 @@ import { PAPER_TYPE_LABEL } from "@eee/schemas";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronRight, Globe2, Landmark } from "lucide-react";
 
-import { advisorySeatOf, EVENT_TYPE_LABEL, LAB_ROLE_LABEL, type PersonPublic } from "@eee/schemas";
+import {
+  advisorySeatOf,
+  ALUMNI_SPOTLIGHT_LIMIT,
+  EVENT_TYPE_LABEL,
+  LAB_ROLE_LABEL,
+  STUDENT_SPOTLIGHT_LIMIT,
+  type PersonPublic,
+} from "@eee/schemas";
 import { isPublicRouteDisabled } from "@eee/rbac";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
@@ -95,7 +102,7 @@ async function Hero() {
     listLabStudents(),
     listAllAlumni(),
   ]);
-  const countries = new Set(alumni.map((a) => a.country).filter(Boolean)).size;
+  const countries = new Set(alumni.map((a) => a.country?.trim()).filter(Boolean)).size;
   const stats: HeroStatItem[] = [
     { id: "students", label: "Running students", value: students.length, href: "/people/students" },
     { id: "alumni", label: "Alumni", value: alumni.length, href: "/people/alumni" },
@@ -552,10 +559,18 @@ async function ResearchSection() {
   );
 }
 
-function pickHighlightedStudents(students: PersonPublic[], limit = 4): PersonPublic[] {
+function pickHighlightedStudents(
+  students: PersonPublic[],
+  limit = STUDENT_SPOTLIGHT_LIMIT,
+): PersonPublic[] {
   return [...students]
     .sort((a, b) => {
       if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1;
+      if (a.featured && b.featured) {
+        const fa = a.featuredAt ?? "";
+        const fb = b.featuredAt ?? "";
+        if (fa !== fb) return fb.localeCompare(fa);
+      }
       const aLead = a.labRole === "student-group-leader" ? 1 : 0;
       const bLead = b.labRole === "student-group-leader" ? 1 : 0;
       if (aLead !== bLead) return bLead - aLead;
@@ -569,10 +584,18 @@ function pickHighlightedStudents(students: PersonPublic[], limit = 4): PersonPub
     .slice(0, limit);
 }
 
-function pickHighlightedAlumni(alumni: PersonPublic[], limit = 4): PersonPublic[] {
+function pickHighlightedAlumni(
+  alumni: PersonPublic[],
+  limit = ALUMNI_SPOTLIGHT_LIMIT,
+): PersonPublic[] {
   return [...alumni]
     .sort((a, b) => {
       if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1;
+      if (a.featured && b.featured) {
+        const fa = a.featuredAt ?? "";
+        const fb = b.featuredAt ?? "";
+        if (fa !== fb) return fb.localeCompare(fa);
+      }
       const aRich = (a.country ? 2 : 0) + (a.currentPosition || a.currentOrganization ? 1 : 0);
       const bRich = (b.country ? 2 : 0) + (b.currentPosition || b.currentOrganization ? 1 : 0);
       if (aRich !== bRich) return bRich - aRich;
@@ -611,8 +634,8 @@ async function CommunitySection() {
       ).length,
     }))
     .filter((g) => g.count > 0);
-  const highlightedStudents = pickHighlightedStudents(students, 4);
-  const highlightedAlumni = pickHighlightedAlumni(alumni, 4);
+  const highlightedStudents = pickHighlightedStudents(students, STUDENT_SPOTLIGHT_LIMIT);
+  const highlightedAlumni = pickHighlightedAlumni(alumni, ALUMNI_SPOTLIGHT_LIMIT);
 
   return (
     <section className="flex flex-col gap-8">

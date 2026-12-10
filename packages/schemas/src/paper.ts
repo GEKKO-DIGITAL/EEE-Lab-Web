@@ -56,6 +56,10 @@ export const paperSchema = baseDoc.extend({
   tags: z.array(z.string().trim().max(40)).max(12).default([]),
   status: publishStatus.default("draft"),
   featured: z.boolean().default(false),
+  /** Whether this paper is MRSL-affiliated and shown in the public MRSL Publications section (`/papers`). Defaults to true when omitted. */
+  mrslAffiliated: z.boolean().optional(),
+  /** Deterministic key for papers auto-synced from a member's profile publications. */
+  profileSourceKey: z.string().trim().max(120).nullable().optional(),
   citationCount: z.number().int().min(0).nullable().default(null),
   publishedAt: z.string().nullable().default(null),
   searchTokens: z.array(z.string()).default([]),
@@ -84,6 +88,7 @@ export const paperInput = z.object({
   researchAreaIds: z.array(docId).max(6).default([]),
   tags: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
   featured: z.boolean().default(false),
+  mrslAffiliated: z.boolean().default(true),
 });
 export type PaperInput = z.infer<typeof paperInput>;
 

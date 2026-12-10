@@ -4,6 +4,7 @@ import {
   baseDoc,
   docId,
   email,
+  isoDate,
   linksSchema,
   mediumText,
   optionalStudentIdInput,
@@ -120,7 +121,7 @@ export function computePositionRank(p: {
 }
 
 /**
- * MRSL positions below the Executive Leadership, from the lab's organisational structure:
+ * MRSL positions below the Executive Leadership, from the lab's organizational structure:
  * C. Research Management and Coordination, D. Research Personnel. The Joint Directors assign
  * them from the member list; the Leadership page lists every position, filled or not.
  */
@@ -259,6 +260,8 @@ export const profilePublicationSchema = z.object({
     .refine((v) => v === "" || /^https?:\/\//i.test(v), "Must start with https://")
     .optional()
     .or(z.literal("")),
+  /** When true, this publication is also synced to the public MRSL Publications section (`/papers`). */
+  mrslAffiliated: z.boolean().optional(),
 });
 export type ProfilePublication = z.infer<typeof profilePublicationSchema>;
 
@@ -298,11 +301,13 @@ export const personSchema = baseDoc.extend({
   message: leadershipMessageText.nullable().default(null),
   /** Academic profile sections (Advisory Board, Joint Directors, and teachers). */
   teachingExpertise: z.array(profileListItem).max(50).optional(),
-  researchPublications: z.array(profilePublicationSchema).max(100).optional(),
+  researchPublications: z.array(profilePublicationSchema).max(500).optional(),
   projectsAndAwards: z.array(profileListItem).max(50).optional(),
   books: z.array(profileListItem).max(50).optional(),
   otherInfo: profileBioText.nullable().optional(),
   photoPath: storagePath.nullable().default(null),
+  /** Uploaded CV PDF storage path (`media/person-cv/<id>.pdf`); null/omitted hides the download button. */
+  cvPath: storagePath.nullable().optional(),
   links: linksSchema.default({}),
   /** Institutional email shown publicly for teachers only. */
   publicEmail: email.nullable().default(null),
@@ -315,6 +320,8 @@ export const personSchema = baseDoc.extend({
   visibility: personVisibility.default("public"),
   /** Highlights a student or alumnus in the homepage People spotlight. */
   featured: z.boolean().optional(),
+  /** ISO timestamp when this profile was last highlighted on the homepage (drives FIFO rotation). */
+  featuredAt: isoDate.nullable().optional(),
   /** Linked account uid, if the person has signed up. */
   userUid: z.string().nullable().default(null),
   /** Display priority for teachers (lower first). */
@@ -384,7 +391,7 @@ export const personSelfUpdateInput = z.object({
   bio: profileBioText.optional(),
   message: leadershipMessageText.optional(),
   teachingExpertise: z.array(profileListItem).max(50).optional(),
-  researchPublications: z.array(profilePublicationSchema).max(100).optional(),
+  researchPublications: z.array(profilePublicationSchema).max(500).optional(),
   projectsAndAwards: z.array(profileListItem).max(50).optional(),
   books: z.array(profileListItem).max(50).optional(),
   otherInfo: profileBioText.optional(),
@@ -400,6 +407,8 @@ export const personSelfUpdateInput = z.object({
   contactPhones: contactPhonesInput.optional(),
   /** Undefined keeps the current photo; null removes it; string commits a new upload. */
   photoMediaId: mediaIdSchema.nullable().optional(),
+  /** Undefined keeps the current CV; null removes it; string commits a new uploaded PDF. */
+  cvMediaId: mediaIdSchema.nullable().optional(),
 });
 export type PersonSelfUpdateInput = z.infer<typeof personSelfUpdateInput>;
 
@@ -422,7 +431,7 @@ export const personAdminInput = z.object({
   bio: profileBioText.optional().or(z.literal("")),
   message: leadershipMessageText.optional().or(z.literal("")),
   teachingExpertise: z.array(profileListItem).max(50).optional(),
-  researchPublications: z.array(profilePublicationSchema).max(100).optional(),
+  researchPublications: z.array(profilePublicationSchema).max(500).optional(),
   projectsAndAwards: z.array(profileListItem).max(50).optional(),
   books: z.array(profileListItem).max(50).optional(),
   otherInfo: profileBioText.optional().or(z.literal("")),
@@ -438,6 +447,8 @@ export const personAdminInput = z.object({
   links: linksSchema.optional(),
   /** Undefined keeps the current photo; null removes it; string commits a new upload. */
   photoMediaId: mediaIdSchema.nullable().optional(),
+  /** Undefined keeps the current CV; null removes it; string commits a new uploaded PDF. */
+  cvMediaId: mediaIdSchema.nullable().optional(),
 });
 export type PersonAdminInput = z.infer<typeof personAdminInput>;
 
@@ -474,6 +485,7 @@ export const personPublicSchema = personSchema.pick({
   projectCount: true,
   rank: true,
   featured: true,
+  featuredAt: true,
   supervisorKey: true,
   supervisorPersonId: true,
   thesisTeam: true,
@@ -482,11 +494,20 @@ export const personPublicSchema = personSchema.pick({
   labRole: true,
   staffId: true,
   photoPath: true,
+  cvPath: true,
 });
 export type PersonPublic = z.infer<typeof personPublicSchema>;
 
 /** Members see student ids; public does not. */
 export type PersonMember = PersonPublic & { studentId: string | null };
+
+/** Maximum number of students/alumni shown in the homepage People spotlight cards. */
+export const STUDENT_SPOTLIGHT_LIMIT = 4;
+export const ALUMNI_SPOTLIGHT_LIMIT = 5;
+
+export function spotlightLimitFor(type: "student" | "alumni"): number {
+  return type === "alumni" ? ALUMNI_SPOTLIGHT_LIMIT : STUDENT_SPOTLIGHT_LIMIT;
+}
 
 /** Whether a profile uses the academic/leadership section set (Advisory Board, Joint Directors, teachers). */
 export function isAcademicProfile(p: Pick<Person, "type" | "leadershipGroup">): boolean {

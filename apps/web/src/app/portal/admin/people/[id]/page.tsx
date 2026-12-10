@@ -28,12 +28,15 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
   const canPrivate = can(viewer.role, "directory:view-private-contact");
   const account = person.userUid ? await getUserByUid(person.userUid) : null;
   const editable = canManageLinkedPerson(viewer, account);
-  const [areas, contact, photoPreviewUrl] = await Promise.all([
+  const [areas, contact, photoPreviewUrl, cvPreviewUrl] = await Promise.all([
     editable ? listResearchAreas() : Promise.resolve([]),
     canPrivate && editable ? getPrivateContact(id) : Promise.resolve(null),
     person.photoPath?.startsWith("/") || /^https?:\/\//i.test(person.photoPath ?? "")
       ? Promise.resolve(person.photoPath)
       : resolveUrl(person.photoPath),
+    person.cvPath?.startsWith("/") || /^https?:\/\//i.test(person.cvPath ?? "")
+      ? Promise.resolve(person.cvPath)
+      : resolveUrl(person.cvPath),
   ]);
 
   return (
@@ -80,6 +83,7 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
             areas={areas}
             backHref="/portal/admin/people"
             photoPreviewUrl={photoPreviewUrl}
+            cvPreviewUrl={cvPreviewUrl}
           />
           {canPrivate ? <PrivateContactForm personId={person.id} contact={contact} /> : null}
         </>

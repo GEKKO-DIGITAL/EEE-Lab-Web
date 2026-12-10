@@ -6,9 +6,11 @@ import type { MediaKind, User } from "@eee/schemas";
 
 import { AppError } from "@/lib/errors/app-error";
 import {
+  cvPathOf,
   deleteObject,
   mediaPathOf,
   objectMeta,
+  parseCvPath,
   parseMediaPath,
   setObjectMeta,
 } from "@/lib/storage";
@@ -268,10 +270,132 @@ export async function withMediaGalleryUpdate<T>(
 
 /** Best-effort delete for objects under `media/`; ignores legacy external fixture URLs. */
 export async function dropMediaObject(path: string | null | undefined) {
-  if (!path || !parseMediaPath(path)) return;
+  if (!path || (!parseMediaPath(path) && !parseCvPath(path))) return;
   try {
     await deleteObject(path);
   } catch (e) {
     console.error("[media] could not delete object", path, e);
   }
+}
+
+/**
+ * Verify an uploaded CV PDF belongs to the actor (or staff override) and is uncommitted,
+ * then mark it committed atomically using the same claimToken guard as image uploads.
+ */
+export async function claimUploadedCv(opts: {
+  cvId: string;
+  actor: Pick<User, "uid">;
+  canOverrideOwner?: boolean;
+}): Promise<{ path: string }> {
+  const path = cvPathOf(opts.cvId);
+  const meta = await objectMeta(path);
+  const expiredMsg = "That uploaded CV has expired. Please upload it again.";
+  const inUseMsg = "That uploaded CV is already in use. Please upload a new one.";
+  if (!meta) {
+    throw new AppError("validation", "Uploaded CV not found", {
+      fieldErrors: { cv: expiredMsg },
+      userMessage: expiredMsg,
+    });
+  }
+  if (meta.metadata.kind !== "person-cv") {
+    throw new AppError("validation", "Uploaded CV kind mismatch", {
+      fieldErrors: { cv: "That file cannot be used as a CV. Please upload a PDF." },
+      userMessage: "That file cannot be used as a CV. Please upload a PDF.",
+    });
+  }
+  if (meta.metadata.committed !== "false") {
+    throw new AppError("validation", "Uploaded CV already committed", {
+      fieldErrors: { cv: inUseMsg },
+      userMessage: inUseMsg,
+    });
+  }
+  if (
+    !opts.canOverrideOwner &&
+    meta.metadata.uploadedBy &&
+    meta.metadata.uploadedBy !== opts.actor.uid
+  ) {
+    throw new AppError("forbidden", "Uploaded CV belongs to another user");
+  }
+  const claimToken = randomBytes(12).toString("base64url");
+  const claimed = await setObjectMeta(
+    path,
+    { committed: "true", claimToken },
+    { ifMetagenerationMatch: meta.metageneration, baseMetadata: meta.metadata },
+  );
+  if (!claimed) {
+    throw new AppError("validation", "Uploaded CV already committed", {
+      fieldErrors: { cv: inUseMsg },
+      userMessage: inUseMsg,
+    });
+  }
+  const after = await objectMeta(path);
+  if (after?.metadata.claimToken && after.metadata.claimToken !== claimToken) {
+    throw new AppError("validation", "Uploaded CV already committed", {
+      fieldErrors: { cv: inUseMsg },
+      userMessage: inUseMsg,
+    });
+  }
+  return { path };
+}
+
+export async function releaseUploadedCv(path: string | null | undefined) {
+  if (!path || !parseCvPath(path)) return;
+  try {
+    await setObjectMeta(path, { committed: "false", claimToken: "" });
+  } catch (e) {
+    console.error("[media] could not release uncommitted CV flag", path, e);
+  }
+}
+
+/**
+ * Resolve the next `cvPath` for a profile save action:
+ * - `cvId === undefined`: keep `previousPath` untouched.
+ * - `cvId === null`: clear the CV and delete `previousPath` after `writeFn` succeeds.
+ * - `cvId` string: atomically claim the new PDF, run `writeFn`, undo claim on error,
+ *   and delete `previousPath` only after `writeFn` succeeds.
+ */
+export async function withCvUpdate<T>(
+  opts: {
+    cvId: string | null | undefined;
+    previousPath: string | null | undefined;
+    actor: Pick<User, "uid">;
+    canOverrideOwner?: boolean;
+  },
+  writeFn: (resolved: { cvPath: string | null; change: CoverChange }) => Promise<T>,
+): Promise<{ cvPath: string | null; change: CoverChange; result: T }> {
+  const previous = opts.previousPath ?? null;
+  let cvPath: string | null;
+  let change: CoverChange;
+  let previousToDelete: string | null = null;
+  let newlyClaimedPath: string | null = null;
+
+  if (opts.cvId === undefined) {
+    cvPath = previous;
+    change = "unchanged";
+  } else if (opts.cvId === null) {
+    cvPath = null;
+    change = previous ? "removed" : "unchanged";
+    previousToDelete = previous;
+  } else {
+    const claimed = await claimUploadedCv({
+      cvId: opts.cvId,
+      actor: opts.actor,
+      canOverrideOwner: opts.canOverrideOwner,
+    });
+    cvPath = claimed.path;
+    change = "changed";
+    newlyClaimedPath = claimed.path;
+    previousToDelete = previous && previous !== claimed.path ? previous : null;
+  }
+
+  let result: T;
+  try {
+    result = await writeFn({ cvPath, change });
+  } catch (err) {
+    if (newlyClaimedPath) await releaseUploadedCv(newlyClaimedPath);
+    throw err;
+  }
+
+  await dropMediaObject(previousToDelete);
+  return { cvPath, change, result };
 }

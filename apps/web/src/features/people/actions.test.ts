@@ -30,6 +30,7 @@ import {
   deletePersonAction,
   savePersonAction,
   savePrivateContactAction,
+  setPersonFeaturedAction,
 } from "@/features/people/admin-actions";
 import {
   getPersonById,
@@ -43,7 +44,7 @@ import {
 } from "@/features/people/components/profile-publications-editor";
 import { canManageLinkedPerson } from "@/lib/auth/admin-profile-guard";
 import { buildPersonDoc } from "@/lib/domain/person";
-import { mediaPathOf, putObject } from "@/lib/storage";
+import { cvPathOf, mediaPathOf, putObject } from "@/lib/storage";
 
 const NOW = "2026-12-09T00:00:00.000Z";
 
@@ -307,6 +308,57 @@ describe("updateMyProfileAction", () => {
     expect(removed.ok).toBe(true);
     expect((await getPersonById("person-alumni-1"))?.photoPath).toBeNull();
   });
+
+  it("commits an uploaded CV PDF, blocks another user's cvId, resolves URL, and removes CV", async () => {
+    await savePerson(mkAlumniPerson());
+    sessionState.user = mkAlumniUser();
+
+    // Initially no CV is shown on public profile
+    expect((await toPublic((await getPersonById("person-alumni-1"))!)).cvPath).toBeNull();
+
+    const ownCvId = "OwnCvPdfId1234567890";
+    await putObject(
+      cvPathOf(ownCvId),
+      new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]),
+      "application/pdf",
+      {
+        uploadedBy: "alumni-uid-1",
+        kind: "person-cv",
+        committed: "false",
+        fileName: "nadia-cv.pdf",
+      },
+    );
+
+    const saved = await updateMyProfileAction({ cvMediaId: ownCvId });
+    expect(saved.ok).toBe(true);
+    const updated = await getPersonById("person-alumni-1");
+    expect(updated?.cvPath).toBe(cvPathOf(ownCvId));
+    expect((await toPublic(updated!)).cvPath).toBe(`/api/media/person-cv/${ownCvId}`);
+
+    // Another user's uncommitted CV cannot be claimed (IDOR)
+    const otherCvId = "OtherCvPdf1234567890";
+    await putObject(
+      cvPathOf(otherCvId),
+      new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+      "application/pdf",
+      {
+        uploadedBy: "someone-else",
+        kind: "person-cv",
+        committed: "false",
+        fileName: "other.pdf",
+      },
+    );
+    const idorCv = await updateMyProfileAction({ cvMediaId: otherCvId });
+    expect(idorCv.ok).toBe(false);
+    if (!idorCv.ok) expect(idorCv.error.code).toBe("forbidden");
+
+    // Removing the CV clears cvPath so download button is hidden again
+    const removed = await updateMyProfileAction({ cvMediaId: null });
+    expect(removed.ok).toBe(true);
+    const afterRemove = await getPersonById("person-alumni-1");
+    expect(afterRemove?.cvPath).toBeNull();
+    expect((await toPublic(afterRemove!)).cvPath).toBeNull();
+  });
 });
 
 describe("peer admin profile isolation (Admin A vs Admin B)", () => {
@@ -494,6 +546,7 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
         abstract: "DFT investigation of structural and optical properties.",
         tags: ["DFT", "Perovskites"],
         url: "https://doi.org/10.1000/example",
+        mrslAffiliated: false,
       },
     ]);
     expect(pub.projectsAndAwards).toEqual(["Best Researcher Award 2024"]);
@@ -606,6 +659,7 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
         abstract: "Summary",
         tags: ["DFT"],
         url: "",
+        mrslAffiliated: false,
       },
     ]);
   });
@@ -622,6 +676,7 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
         abstract: "",
         tags: ["DFT"],
         url: "",
+        mrslAffiliated: false,
       },
     ]);
     expect(drafts[0]?.id).toBeTruthy();
@@ -630,5 +685,90 @@ describe("peer admin profile isolation (Admin A vs Admin B)", () => {
     const bad = serializePublicationDrafts([{ ...drafts[0]!, tags: `DFT, ${tooLongTag}` }]);
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.error).toContain("40 characters");
+  });
+});
+
+describe("setPersonFeaturedAction (homepage spotlight toggle)", () => {
+  beforeEach(() => {
+    resetMemoryDb();
+    sessionState.user = null;
+  });
+
+  afterEach(() => {
+    resetMemoryDb();
+  });
+
+  it("allows admins to toggle homepage highlight for alumni and blocks teacher profiles", async () => {
+    const admin = mkAlumniUser({
+      uid: "admin-spot",
+      email: "admin@eee.edu",
+      displayName: "Admin",
+      role: "admin",
+      personId: null,
+    });
+    await upsertUser(admin);
+    await savePerson(mkAlumniPerson({ id: "alumni-spot", slug: "alumni-spot", featured: false }));
+    await savePerson(
+      mkAlumniPerson({
+        id: "teacher-spot",
+        slug: "teacher-spot",
+        type: "teacher",
+        featured: false,
+      }),
+    );
+
+    sessionState.user = admin;
+
+    const on = await setPersonFeaturedAction({ id: "alumni-spot", featured: true });
+    expect(on.ok).toBe(true);
+    expect((await getPersonById("alumni-spot"))?.featured).toBe(true);
+
+    const off = await setPersonFeaturedAction({ id: "alumni-spot", featured: false });
+    expect(off.ok).toBe(true);
+    expect((await getPersonById("alumni-spot"))?.featured).toBe(false);
+
+    const blockedTeacher = await setPersonFeaturedAction({ id: "teacher-spot", featured: true });
+    expect(blockedTeacher.ok).toBe(false);
+    if (!blockedTeacher.ok) expect(blockedTeacher.error.code).toBe("conflict");
+  });
+
+  it("caps highlighted alumni at 5 and auto-unhighlights the oldest when a 6th is added", async () => {
+    const admin = mkAlumniUser({
+      uid: "admin-cap",
+      email: "admin-cap@eee.edu",
+      displayName: "Admin",
+      role: "admin",
+      personId: null,
+    });
+    await upsertUser(admin);
+    for (let i = 1; i <= 6; i++) {
+      await savePerson(
+        mkAlumniPerson({
+          id: `alumni-${i}`,
+          slug: `alumni-${i}`,
+          firstName: "Alumni",
+          lastName: `${i}`,
+          fullName: `Alumni ${i}`,
+          featured: i <= 5,
+          featuredAt: i <= 5 ? `2026-12-10T10:0${i}:00.000Z` : null,
+        }),
+      );
+    }
+
+    sessionState.user = admin;
+
+    const res = await setPersonFeaturedAction({ id: "alumni-6", featured: true });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.featured).toBe(true);
+      expect(res.data.unhighlighted).toEqual(["Alumni 1"]);
+    }
+
+    // Alumni 1 (oldest) is auto-unhighlighted; Alumni 2..6 remain highlighted (5 total)
+    expect((await getPersonById("alumni-1"))?.featured).toBe(false);
+    expect((await getPersonById("alumni-1"))?.featuredAt).toBeNull();
+    for (let i = 2; i <= 6; i++) {
+      expect((await getPersonById(`alumni-${i}`))?.featured).toBe(true);
+    }
   });
 });
