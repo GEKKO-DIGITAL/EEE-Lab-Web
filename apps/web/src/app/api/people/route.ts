@@ -7,6 +7,7 @@ import { createListHandler } from "@/lib/api/list-handler";
 export const GET = createListHandler(peopleListQuery, (p, viewer) =>
   listPeople({
     type: p.type,
+    mentorOnly: Boolean(p.mentor),
     batch: p.batch ?? null,
     researchAreaId: p.area ?? null,
     q: p.q ?? null,

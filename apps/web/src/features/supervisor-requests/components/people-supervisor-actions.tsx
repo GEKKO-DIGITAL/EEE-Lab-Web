@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  Award,
   Check,
   ExternalLink,
   Loader2,
@@ -36,7 +37,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { spotlightLimitFor } from "@eee/schemas";
-import { setPersonFeaturedAction } from "@/features/people/admin-actions";
+import { setPersonFeaturedAction, setPersonMentorAction } from "@/features/people/admin-actions";
 import {
   allocateSupervisorAction,
   clearSupervisorAllocationAction,
@@ -49,6 +50,7 @@ export type PeopleSupervisorActionRow = {
   type: string;
   fullName: string;
   featured: boolean;
+  mentor: boolean;
   supervisorPersonId: string | null;
   pendingSupervisorRequest: boolean;
   preferredSupervisorId: string | null;
@@ -70,7 +72,8 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
   const [note, setNote] = useState("");
 
   const isStudent = row.type === "student";
-  const canHighlight = row.type === "student" || row.type === "alumni";
+  const isAlumni = row.type === "alumni";
+  const canHighlight = isStudent || isAlumni;
 
   function close() {
     setMode(null);
@@ -131,7 +134,9 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
               disabled={pending}
               onSelect={() => {
                 const nextFeatured = !row.featured;
-                const cap = spotlightLimitFor(row.type === "alumni" ? "alumni" : "student");
+                const cap = spotlightLimitFor(
+                  row.type === "alumni" ? (row.mentor ? "mentor" : "alumni") : "student",
+                );
                 run(
                   () => setPersonFeaturedAction({ id: row.id, featured: nextFeatured }),
                   (data) => {
@@ -158,6 +163,30 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
                   Highlight on homepage
                 </>
               )}
+            </DropdownMenuItem>
+          ) : null}
+          {isAlumni ? (
+            <DropdownMenuItem
+              disabled={pending}
+              onSelect={() => {
+                const nextMentor = !row.mentor;
+                run(
+                  () => setPersonMentorAction({ id: row.id, mentor: nextMentor }),
+                  () =>
+                    nextMentor
+                      ? {
+                          title: "Assigned as Mentor",
+                          description: `${row.fullName} now appears in Mentors instead of Alumni.`,
+                        }
+                      : {
+                          title: "Removed Mentor status",
+                          description: `${row.fullName} returned to the Alumni section.`,
+                        },
+                );
+              }}
+            >
+              <Award className="size-4" />
+              {row.mentor ? "Remove Mentor status" : "Assign as Mentor"}
             </DropdownMenuItem>
           ) : null}
           {isStudent ? (

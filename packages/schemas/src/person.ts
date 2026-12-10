@@ -322,6 +322,8 @@ export const personSchema = baseDoc.extend({
   featured: z.boolean().optional(),
   /** ISO timestamp when this profile was last highlighted on the homepage (drives FIFO rotation). */
   featuredAt: isoDate.nullable().optional(),
+  /** Alumni assigned to the Mentor category: featured in Mentors instead of Alumni. */
+  mentor: z.boolean().optional(),
   /** Linked account uid, if the person has signed up. */
   userUid: z.string().nullable().default(null),
   /** Display priority for teachers (lower first). */
@@ -440,6 +442,7 @@ export const personAdminInput = z.object({
   contactPhones: contactPhonesList.default([]),
   visibility: personVisibility.default("public"),
   featured: z.boolean().optional(),
+  mentor: z.boolean().optional(),
   rank: z.coerce.number().int().min(0).max(999).default(100),
   leadershipGroup: leadershipGroup.nullable().default(null),
   labRole: labRole.nullable().default(null),
@@ -486,6 +489,7 @@ export const personPublicSchema = personSchema.pick({
   rank: true,
   featured: true,
   featuredAt: true,
+  mentor: true,
   supervisorKey: true,
   supervisorPersonId: true,
   thesisTeam: true,
@@ -501,11 +505,13 @@ export type PersonPublic = z.infer<typeof personPublicSchema>;
 /** Members see student ids; public does not. */
 export type PersonMember = PersonPublic & { studentId: string | null };
 
-/** Maximum number of students/alumni shown in the homepage People spotlight cards. */
+/** Maximum number of students/alumni/mentors shown in the homepage People spotlight cards. */
 export const STUDENT_SPOTLIGHT_LIMIT = 4;
 export const ALUMNI_SPOTLIGHT_LIMIT = 5;
+export const MENTOR_SPOTLIGHT_LIMIT = 5;
 
-export function spotlightLimitFor(type: "student" | "alumni"): number {
+export function spotlightLimitFor(type: "student" | "alumni" | "mentor"): number {
+  if (type === "mentor") return MENTOR_SPOTLIGHT_LIMIT;
   return type === "alumni" ? ALUMNI_SPOTLIGHT_LIMIT : STUDENT_SPOTLIGHT_LIMIT;
 }
 

@@ -87,11 +87,13 @@ function peopleColumns(type: PersonType): ColumnDef<PersonPublic, unknown>[] {
 
 export function PeopleDirectory({
   type,
+  mentorOnly = false,
   initialPage,
   batches,
   areas,
 }: {
   type: PersonType;
+  mentorOnly?: boolean;
   initialPage: Page<PersonPublic>;
   batches: string[];
   areas: ResearchAreaPublic[];
@@ -108,11 +110,12 @@ export function PeopleDirectory({
   const params = useMemo(
     () => ({
       type,
+      mentor: mentorOnly ? "true" : null,
       q: filters.q || null,
       batch: filters.batch || null,
       area: filters.area || null,
     }),
-    [type, filters.q, filters.batch, filters.area],
+    [type, mentorOnly, filters.q, filters.batch, filters.area],
   );
   const pristine = !filters.q && !filters.batch && !filters.area;
   const columns = useMemo(() => peopleColumns(type), [type]);

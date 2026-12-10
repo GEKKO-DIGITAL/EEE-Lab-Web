@@ -97,6 +97,7 @@ const schema = z.object({
   publicEmail: z.string().trim().email("Enter a valid email").or(z.literal("")),
   visibility: personVisibility,
   featured: z.boolean(),
+  mentor: z.boolean(),
   leadershipGroup: z.enum(["none", ...leadershipGroup.options]),
   labRole: z.enum(["none", ...labRole.options]),
   staffId: z.string().trim().max(20),
@@ -172,6 +173,7 @@ export function PersonForm({
       publicEmail: person?.publicEmail ?? "",
       visibility: person?.visibility ?? "public",
       featured: Boolean(person?.featured),
+      mentor: person?.type === "alumni" && Boolean(person?.mentor),
       leadershipGroup:
         person?.leadershipGroup &&
         (leadershipGroup.options as readonly string[]).includes(person.leadershipGroup)
@@ -191,6 +193,7 @@ export function PersonForm({
   });
   const type = form.watch("type");
   const leadership = form.watch("leadershipGroup");
+  const isMentor = type === "alumni" && form.watch("mentor");
   const academic = type === "student" || type === "alumni";
   const faculty = type === "teacher" || type === "staff";
   const isAdvisory = leadership === "advisory";
@@ -221,6 +224,7 @@ export function PersonForm({
         data: {
           ...v,
           graduationYear: v.graduationYear ? Number(v.graduationYear) : null,
+          mentor: v.type === "alumni" ? v.mentor : false,
           featured: v.type === "student" || v.type === "alumni" ? v.featured : false,
           leadershipGroup: v.leadershipGroup === "none" ? null : v.leadershipGroup,
           labRole: advisorySubmit || v.labRole === "none" ? null : v.labRole,
@@ -909,6 +913,30 @@ export function PersonForm({
                 </FormItem>
               )}
             />
+            {type === "alumni" ? (
+              <FormField
+                control={form.control}
+                name="mentor"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start gap-2.5 space-y-0 rounded-lg border p-3.5 sm:max-w-md">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                        className="mt-0.5"
+                      />
+                    </FormControl>
+                    <div className="flex flex-col gap-0.5 leading-snug">
+                      <FormLabel className="cursor-pointer font-medium">Assign as Mentor</FormLabel>
+                      <FormDescription className="text-xs">
+                        Feature this alumnus in the Mentor section on the homepage and People
+                        directory instead of the Alumni section.
+                      </FormDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
+            ) : null}
             {academic ? (
               <FormField
                 control={form.control}
@@ -927,9 +955,10 @@ export function PersonForm({
                         Highlight on homepage
                       </FormLabel>
                       <FormDescription className="text-xs">
-                        Spotlight this {type === "alumni" ? "alumnus" : "student"} in the People
-                        section on the home page (max {type === "alumni" ? 5 : 4}; highlighting a
-                        new one automatically rotates out the oldest).
+                        Spotlight this{" "}
+                        {isMentor ? "mentor" : type === "alumni" ? "alumnus" : "student"} in the
+                        People section on the home page (max {type === "alumni" ? 5 : 4};
+                        highlighting a new one automatically rotates out the oldest).
                       </FormDescription>
                     </div>
                   </FormItem>
