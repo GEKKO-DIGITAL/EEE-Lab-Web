@@ -10,7 +10,7 @@ export type NavItem = {
 };
 
 export const PUBLIC_NAV: NavItem[] = [
-  { label: "Leadership", href: "/leadership" },
+  { label: "Leadership", href: "/leadership", icon: "landmark" },
   {
     label: "People",
     href: "/people",
@@ -41,11 +41,11 @@ export const PUBLIC_NAV: NavItem[] = [
       },
     ],
   },
-  { label: "Research", href: "/research" },
-  { label: "Publications", href: "/papers" },
-  { label: "Achievements", href: "/achievements" },
-  { label: "News", href: "/news" },
-  { label: "Contact", href: "/contact" },
+  { label: "Research", href: "/research", icon: "flask-conical" },
+  { label: "Publications", href: "/papers", icon: "book-open" },
+  { label: "Achievements", href: "/achievements", icon: "trophy" },
+  { label: "News", href: "/news", icon: "newspaper" },
+  { label: "Contact", href: "/contact", icon: "mail" },
 ];
 
 export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
