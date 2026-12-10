@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
+import { can } from "@eee/rbac";
 import { personToSearchDoc } from "@eee/search";
 import { isAcademicProfile, mediaIdSchema, personSelfUpdateInput, type Person } from "@eee/schemas";
 
@@ -168,6 +169,7 @@ export async function updateMyProfileAction(input: unknown) {
         previous: person.researchPublications ?? [],
         next: patch.researchPublications,
         actorUid: user.uid,
+        canPublish: can(user.role, "papers:publish"),
       });
     }
 

@@ -10,7 +10,7 @@ import type {
   SearchDoc,
 } from "@eee/schemas";
 
-import { buildTextTokens } from "./tokenize";
+import { buildPersonTokens, buildTextTokens } from "./tokenize";
 
 /**
  * Projection of each entity into the unified `searchDocs` index.
@@ -38,7 +38,8 @@ export function personToSearchDoc(p: Person, now: string): SearchDoc | null {
     href: `/people/${p.slug}`,
     visibility: p.visibility === "members" ? "members" : "public",
     rank: p.type === "teacher" ? 100 - Math.min(p.rank, 99) : 10 + p.paperCount,
-    tokens: p.searchTokens,
+    // Public search index excludes studentId and email to prevent unauthenticated ID prefix enumeration.
+    tokens: buildPersonTokens({ firstName: p.firstName, lastName: p.lastName }),
     updatedAt: now,
   };
 }

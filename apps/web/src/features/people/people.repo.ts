@@ -1,6 +1,6 @@
 import "server-only";
 
-import { queryTokens } from "@eee/search";
+import { buildPersonTokens, queryTokens } from "@eee/search";
 import {
   COLLECTIONS,
   computePositionRank,
@@ -108,6 +108,15 @@ function asPublications(value: unknown): NonNullable<PersonPublic["researchPubli
  * Fill array/object defaults missing on older Firestore docs so SSR never
  * crashes on `.map` / `.join` / Select values.
  */
+/**
+ * Whether `token` matches the person's *name* (not student ID / email). Public directory
+ * search uses this so anonymous callers can't use the shared token index as a student-ID
+ * prefix oracle; signed-in members still match on IDs.
+ */
+function matchesNameToken(p: Pick<Person, "firstName" | "lastName">, token: string): boolean {
+  return buildPersonTokens({ firstName: p.firstName, lastName: p.lastName }).includes(token);
+}
+
 function hydratePersonDefaults(p: Person): Person {
   const knownLabRole =
     p.labRole && (labRole.options as readonly string[]).includes(p.labRole) ? p.labRole : null;
@@ -185,8 +194,9 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     otherInfo: person.otherInfo ?? null,
     links: person.links,
     publicEmail: person.publicEmail,
-    contactEmails: person.contactEmails,
-    contactPhones: person.contactPhones,
+    // Student/alumni personal contact details are for signed-in members only (see toMember).
+    contactEmails: isStudentOrAlumni(person) ? [] : person.contactEmails,
+    contactPhones: isStudentOrAlumni(person) ? [] : person.contactPhones,
     paperCount: person.paperCount,
     projectCount: person.projectCount,
     rank: person.rank,
@@ -206,7 +216,39 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
 }
 
 export async function toMember(p: Person): Promise<PersonMember> {
-  return { ...(await toPublic(p)), studentId: p.studentId };
+  return {
+    ...(await toPublic(p)),
+    studentId: p.studentId,
+    contactEmails: p.contactEmails ?? [],
+    contactPhones: p.contactPhones ?? [],
+  };
+}
+
+const isStudentOrAlumni = (p: Pick<Person, "type">) => p.type === "student" || p.type === "alumni";
+
+/**
+ * Slim projection for directory/list API responses: everything a person card needs and
+ * nothing more (no bios, messages, publication lists or contact details).
+ */
+export function toPersonListItem(p: PersonPublic): PersonPublic {
+  return {
+    ...p,
+    bio: null,
+    message: null,
+    otherInfo: null,
+    teachingExpertise: [],
+    researchPublications: [],
+    projectsAndAwards: [],
+    books: [],
+    interests: [],
+    contactEmails: [],
+    contactPhones: [],
+    links: {},
+    cvPath: null,
+    thesisTeam: null,
+    supervisorKey: null,
+    supervisorPersonId: null,
+  };
 }
 
 export function toRef(p: Person): PersonRef {
@@ -248,11 +290,13 @@ const listPeopleCached = cachedRead(
       if (genderFilter) people = people.filter((p) => p.gender === genderFilter);
       if (q.length >= 1) {
         const needle = q.toLowerCase();
-        people = people.filter(
-          (p) =>
-            p.fullName.toLowerCase().includes(needle) ||
-            (p.studentId?.toLowerCase().includes(needle) ?? false) ||
-            p.searchTokens.some((t) => t.startsWith(needle)),
+        const { primary } = queryTokens(q);
+        people = people.filter((p) =>
+          visibilityScope === "members"
+            ? p.fullName.toLowerCase().includes(needle) ||
+              (p.studentId?.toLowerCase().includes(needle) ?? false) ||
+              p.searchTokens.some((t) => t.startsWith(needle))
+            : p.fullName.toLowerCase().includes(needle) || matchesNameToken(p, primary),
         );
       }
       people.sort((a, b) => a.sortName.localeCompare(b.sortName) || a.id.localeCompare(b.id));
@@ -318,6 +362,12 @@ const listPeopleCached = cachedRead(
           [...w, ["searchTokens", "array-contains", fallback]],
           ORDER_BY_NAME,
           null,
+        );
+      }
+      // Anonymous search matches names only (the token index also holds student-ID prefixes).
+      if (visibilityScope !== "members") {
+        rows = rows.filter(
+          (r) => matchesNameToken(r, primary) || (!!fallback && matchesNameToken(r, fallback)),
         );
       }
       const page = toPage(rows, limit, ORDER_BY_NAME);
@@ -552,8 +602,17 @@ export async function updatePersonWithPrivateContact(
   return now;
 }
 
-export async function linkPersonToUser(personId: string, uid: string) {
-  await updatePerson(personId, { userUid: uid });
+/**
+ * Link a profile to an account. When the profile has no photo yet, the account's photo
+ * (e.g. Google avatar) is copied over so public pages match the dashboard avatar.
+ */
+export async function linkPersonToUser(personId: string, uid: string, photoURL?: string | null) {
+  const patch: Partial<Person> = { userUid: uid };
+  if (photoURL) {
+    const existing = await getPersonById(personId);
+    if (existing && !existing.photoPath) patch.photoPath = photoURL;
+  }
+  await updatePerson(personId, patch);
 }
 
 export async function unlinkPersonFromUser(personId: string) {

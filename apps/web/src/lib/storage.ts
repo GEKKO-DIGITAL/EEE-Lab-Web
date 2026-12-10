@@ -180,6 +180,12 @@ export async function resolveUrl(
     return cv ? `/api/media/person-cv/${cv.id}` : null;
   }
 
+  // Local development against a real database without Supabase credentials: render pages
+  // with placeholders instead of crashing. Production still fails loudly (misconfiguration).
+  if (env.NODE_ENV !== "production" && (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY)) {
+    return null;
+  }
+
   if (isProofPath(path) || opts.private) {
     const ttlSec = opts.private || isProofPath(path) ? PRIVATE_READ_TTL_SEC : SIGNED_READ_TTL_SEC;
     const cacheTtlMs = ttlSec * 1000;

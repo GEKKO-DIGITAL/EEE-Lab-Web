@@ -51,13 +51,28 @@ export default async function EventPage({ params }: Props) {
   const raw = await getEventBySlug(slug);
   if (!raw || raw.status !== "published") notFound();
   const viewer = await getViewer();
-  if (raw.audience !== "public" && !isMember(viewer?.role)) notFound();
+  // Non-public events are visible only to signed-in members the audience actually includes
+  // (e.g. an alumni-only event is not shown to students).
+  if (
+    raw.audience !== "public" &&
+    !(viewer && isMember(viewer.role) && audienceAllows(raw.audience, viewer.role))
+  ) {
+    notFound();
+  }
   const [event, people, reg] = await Promise.all([
     toEventPublic(raw),
     getPeopleByIds(raw.organizerIds),
     viewer?.uid ? getRegistration(raw.id, viewer.uid) : Promise.resolve(null),
   ]);
-  const organizers = await Promise.all(people.map(toPublic));
+  const organizers = await Promise.all(
+    people
+      .filter((p) =>
+        isMember(viewer?.role)
+          ? p.visibility === "public" || p.visibility === "members"
+          : p.visibility === "public",
+      )
+      .map(toPublic),
+  );
   const past = new Date(event.startAt).getTime() < Date.now();
   const deadlinePassed =
     !!event.registrationDeadline && new Date(event.registrationDeadline).getTime() < Date.now();

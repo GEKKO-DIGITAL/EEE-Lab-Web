@@ -8,9 +8,11 @@ import { PERSON_CV_MAX_BYTES, type CvUploadResult } from "@eee/schemas";
 import { errorResponse } from "@/lib/api/error-response";
 import { getCurrentUser } from "@/lib/auth/session";
 import { fail } from "@/lib/errors/action-result";
+import { recordUpload } from "@/lib/media/ledger";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { assertSameOrigin, readBoundedFormData } from "@/lib/security/upload-guard";
 import { cvPathOf, putObject, resolveUrl } from "@/lib/storage";
+import { enforceIpBlocklist } from "@/lib/security/ip-blocklist";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,6 +44,8 @@ function sanitizeFileName(raw: string): string {
  * stores it uncommitted under `media/person-cv/<id>.pdf`, and returns an opaque 128-bit cvId.
  */
 export async function POST(req: NextRequest) {
+  const blocked = await enforceIpBlocklist(req);
+  if (blocked) return blocked;
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json(fail("unauthenticated"), { status: 401 });
@@ -97,6 +101,7 @@ export async function POST(req: NextRequest) {
       committed: "false",
       fileName,
     });
+    await recordUpload(path, "person-cv", user.uid);
 
     const previewUrl =
       (await resolveUrl(path, { private: true })) ?? `/api/media/person-cv/${cvId}`;
