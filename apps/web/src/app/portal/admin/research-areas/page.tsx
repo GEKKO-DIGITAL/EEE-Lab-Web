@@ -11,7 +11,7 @@ export default async function ResearchAreasAdminPage() {
   await requirePermission("research:manage");
   const areas = await listResearchAreas({ includeInactive: true });
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <PortalPageHeader
         title="Research areas"
         description="The taxonomy that organises faculty, papers and projects. Hidden areas stay attached to content but disappear from the public site."
