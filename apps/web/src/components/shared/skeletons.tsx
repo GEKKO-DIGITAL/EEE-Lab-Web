@@ -246,9 +246,9 @@ export function PortalTablePageSkeleton() {
   );
 }
 
-export function PortalFormPageSkeleton() {
+export function PortalFormPageSkeleton({ narrow = false }: { narrow?: boolean } = {}) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className={cn("flex w-full flex-col gap-6", narrow && "mx-auto max-w-3xl")}>
       <PortalHeadSkeleton />
       {Array.from({ length: 2 }, (_, s) => (
         <div key={s} className="bg-card flex flex-col gap-5 rounded-xl border p-6">
@@ -489,10 +489,18 @@ export function PeopleSectionSkeleton({
               ))}
             </div>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              {Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className="h-7 w-14 rounded-full" />
-              ))}
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <Skeleton key={i} className="h-7 w-16 rounded-full" />
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <Skeleton key={i} className="h-7 w-14 rounded-full" />
+                ))}
+              </div>
+              <Skeleton className="h-4 w-64 max-w-full" />
             </div>
           )}
           {Array.from({ length: 2 }, (_, g) => (
@@ -502,11 +510,16 @@ export function PeopleSectionSkeleton({
                   <Skeleton className="aspect-[4/5] w-14 rounded-md" />
                 ) : null}
                 <div className="flex flex-col gap-1.5">
-                  <Skeleton className="h-6 w-56" />
-                  {variant === "students" ? <Skeleton className="h-3 w-40" /> : null}
+                  <Skeleton className="h-6 w-56 max-w-full" />
+                  {variant === "students" ? <Skeleton className="h-3 w-40 max-w-full" /> : null}
                 </div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              <div
+                className={cn(
+                  "grid gap-3 sm:grid-cols-2 lg:grid-cols-3",
+                  variant !== "alumni" && "2xl:grid-cols-4",
+                )}
+              >
                 {Array.from({ length: 6 }, (_, i) => (
                   <MemberTileSkeleton key={i} />
                 ))}

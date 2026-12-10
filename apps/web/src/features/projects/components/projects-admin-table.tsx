@@ -1,10 +1,19 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { parseAsStringEnum, useQueryStates } from "nuqs";
-import { ClipboardCheck, Eye, EyeOff, MoreHorizontal, Star, StarOff, Trash2 } from "lucide-react";
+import {
+  ClipboardCheck,
+  Eye,
+  EyeOff,
+  Loader2,
+  MoreHorizontal,
+  Star,
+  StarOff,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -51,17 +60,29 @@ export function ProjectsAdminTable() {
   const params = useMemo(() => ({ status: filters.status }), [filters]);
   const qc = useQueryClient();
   const router = useRouter();
+  const [busyId, setBusyId] = useState<string | null>(null);
   const run = async (
+    id: string,
     p: Promise<{ ok: boolean; error?: { title: string; description?: string } }>,
     msg: string,
   ) => {
-    const r = await p;
-    if (r.ok) {
-      toast.success(msg);
-      void qc.invalidateQueries({ queryKey: ["admin", "table", "projects"] });
-      router.refresh();
-    } else
-      toast.error(r.error?.title ?? "Something went wrong", { description: r.error?.description });
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      const r = await p;
+      if (r.ok) {
+        toast.success(msg);
+        void qc.invalidateQueries({ queryKey: ["admin", "table", "projects"] });
+        router.refresh();
+      } else
+        toast.error(r.error?.title ?? "Something went wrong", {
+          description: r.error?.description,
+        });
+    } catch {
+      toast.error("Could not update project");
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const columns = useMemo<ColumnDef<ProjectAdminRow, unknown>[]>(
@@ -71,12 +92,12 @@ export function ProjectsAdminTable() {
         header: "Project",
         accessorFn: (r) => r.title,
         cell: ({ row }) => (
-          <div className="min-w-0 max-w-xl">
-            <p className="flex items-center gap-1.5 truncate font-medium">
+          <div className="min-w-0 max-w-[11rem] sm:max-w-md md:max-w-xl">
+            <p className="flex items-center gap-1.5 font-medium">
               {row.original.featured ? (
                 <Star className="fill-warning text-warning size-3.5 shrink-0" />
               ) : null}
-              {row.original.title}
+              <span className="truncate">{row.original.title}</span>
             </p>
             <p className="text-muted-foreground truncate text-xs">
               {PROJECT_TYPE_LABEL[row.original.type]} ·{" "}
@@ -94,6 +115,7 @@ export function ProjectsAdminTable() {
         header: "Year",
         accessorFn: (r) => r.year,
         cell: ({ row }) => <span className="num">{row.original.year}</span>,
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "status",
@@ -113,11 +135,22 @@ export function ProjectsAdminTable() {
         meta: { align: "right" as const },
         cell: ({ row }) => {
           const p = row.original;
+          const busy = busyId === p.id;
           return (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Actions" data-no-row>
-                  <MoreHorizontal className="size-4" />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Actions"
+                  disabled={busy}
+                  data-no-row
+                >
+                  {busy ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <MoreHorizontal className="size-4" />
+                  )}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
@@ -131,8 +164,10 @@ export function ProjectsAdminTable() {
                 {p.status === "published" ? (
                   <>
                     <DropdownMenuItem
+                      disabled={busy}
                       onSelect={() =>
                         void run(
+                          p.id,
                           featureProjectAction({ id: p.id, featured: !p.featured }),
                           p.featured ? "Removed from featured" : "Featured on the landing page",
                         )
@@ -142,8 +177,10 @@ export function ProjectsAdminTable() {
                       {p.featured ? "Unfeature" : "Feature"}
                     </DropdownMenuItem>
                     <DropdownMenuItem
+                      disabled={busy}
                       onSelect={() =>
                         void run(
+                          p.id,
                           unpublishProjectAction({ id: p.id }),
                           "Project hidden from the public site",
                         )
@@ -155,8 +192,9 @@ export function ProjectsAdminTable() {
                 ) : null}
                 {p.status === "approved" ? (
                   <DropdownMenuItem
+                    disabled={busy}
                     onSelect={() =>
-                      void run(republishProjectAction({ id: p.id }), "Project published")
+                      void run(p.id, republishProjectAction({ id: p.id }), "Project published")
                     }
                   >
                     <Eye className="size-4" /> Publish

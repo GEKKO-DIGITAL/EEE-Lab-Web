@@ -31,7 +31,7 @@ const columns: ColumnDef<OpportunityPublic, unknown>[] = [
     cell: ({ row }) => (
       <Link
         href={hrefFor(row.original)}
-        className="hover:text-primary block min-w-0 max-w-xl truncate font-medium"
+        className="hover:text-primary block min-w-0 max-w-[11rem] truncate font-medium sm:max-w-md md:max-w-xl"
       >
         {row.original.title}
       </Link>
@@ -41,6 +41,7 @@ const columns: ColumnDef<OpportunityPublic, unknown>[] = [
     id: "organization",
     header: "Organisation",
     cell: ({ row }) => <span className="text-muted-foreground">{row.original.organization}</span>,
+    meta: { className: "hidden sm:table-cell" },
   },
   {
     id: "kind",
@@ -50,6 +51,7 @@ const columns: ColumnDef<OpportunityPublic, unknown>[] = [
         {OPPORTUNITY_KIND_LABEL[row.original.kind]}
       </Badge>
     ),
+    meta: { className: "hidden sm:table-cell" },
   },
   {
     id: "where",

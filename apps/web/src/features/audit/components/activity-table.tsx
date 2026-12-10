@@ -91,7 +91,7 @@ export function ActivityTable() {
         header: "Target",
         enableSorting: false,
         cell: ({ row }) => (
-          <div className="min-w-0">
+          <div className="min-w-0 max-w-[12rem] lg:max-w-xs">
             <p className="truncate">
               {row.original.targetLabel ?? <span className="text-muted-foreground">—</span>}
             </p>
@@ -138,6 +138,8 @@ function DiffSummary({ diff }: { diff: Record<string, unknown> | null }) {
     .slice(0, 4)
     .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`);
   return (
-    <span className="text-muted-foreground line-clamp-2 text-xs">{parts.join(" · ") || "—"}</span>
+    <span className="text-muted-foreground line-clamp-2 whitespace-normal text-xs">
+      {parts.join(" · ") || "—"}
+    </span>
   );
 }

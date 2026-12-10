@@ -75,7 +75,7 @@ export function InvitesPanel({ viewerRole }: { viewerRole: Role }) {
         header: "Invitee",
         accessorFn: (r) => r.email,
         cell: ({ row }) => (
-          <div className="min-w-0">
+          <div className="min-w-0 max-w-[10rem] sm:max-w-xs">
             <p className="truncate font-medium">{row.original.email}</p>
             {row.original.note ? (
               <p className="text-muted-foreground truncate text-xs">{row.original.note}</p>
@@ -88,6 +88,7 @@ export function InvitesPanel({ viewerRole }: { viewerRole: Role }) {
         header: "Role",
         accessorFn: (r) => r.role,
         cell: ({ row }) => ROLE_LABEL[row.original.role],
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "status",

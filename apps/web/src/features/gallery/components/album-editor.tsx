@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ImagePlus, Pencil, Star, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Loader2, Pencil, Star, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -138,7 +138,10 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
   }
 
   async function setCover(id: string) {
+    if (busy) return;
+    setBusy(id);
     const res = await updatePhotoAction({ albumId: album.id, photoId: id, cover: true });
+    setBusy(null);
     if (res.ok) {
       toast.success("Cover updated");
       router.refresh();
@@ -182,7 +185,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
             </CardContent>
           </Card>
         ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
             {photos.map((p, i) => (
               <li
                 key={p.id}
@@ -203,13 +206,13 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                     Cover
                   </span>
                 ) : null}
-                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/70 to-transparent p-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/70 to-transparent p-2 opacity-100 transition-opacity sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100">
                   <div className="flex gap-0.5">
                     <Button
                       size="icon-xs"
                       variant="secondary"
                       onClick={() => void move(i, -1)}
-                      disabled={i === 0}
+                      disabled={i === 0 || busy === p.id}
                       aria-label="Move earlier"
                     >
                       <ArrowUp className="size-3" />
@@ -218,7 +221,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                       size="icon-xs"
                       variant="secondary"
                       onClick={() => void move(i, 1)}
-                      disabled={i === photos.length - 1}
+                      disabled={i === photos.length - 1 || busy === p.id}
                       aria-label="Move later"
                     >
                       <ArrowDown className="size-3" />
@@ -229,6 +232,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                       size="icon-xs"
                       variant="secondary"
                       onClick={() => void setCover(p.id)}
+                      disabled={busy === p.id}
                       aria-label="Use as cover"
                     >
                       <Star className="size-3" />
@@ -237,6 +241,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                       size="icon-xs"
                       variant="secondary"
                       onClick={() => openCaptionEdit(p)}
+                      disabled={busy === p.id}
                       aria-label="Edit caption"
                     >
                       <Pencil className="size-3" />
@@ -245,6 +250,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                       size="icon-xs"
                       variant="destructive"
                       onClick={() => void remove(p.id)}
+                      disabled={busy === p.id}
                       aria-label="Remove"
                     >
                       <Trash2 className="size-3" />
@@ -385,6 +391,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
               onClick={() => void saveCaptionEdit()}
               disabled={busy === captionEdit?.photo.id}
             >
+              {busy === captionEdit?.photo.id ? <Loader2 className="size-4 animate-spin" /> : null}
               Save
             </Button>
           </DialogFooter>

@@ -32,12 +32,12 @@ export function PapersAdminTable() {
         header: "Paper",
         accessorFn: (r) => r.title,
         cell: ({ row }) => (
-          <div className="min-w-0 max-w-[11rem] sm:max-w-xl">
-            <p className="flex items-center gap-1.5 truncate font-medium">
+          <div className="min-w-0 max-w-[9rem] sm:max-w-xl">
+            <p className="flex items-center gap-1.5 font-medium">
               {row.original.featured ? (
                 <Star className="fill-warning text-warning size-3.5 shrink-0" />
               ) : null}
-              {row.original.title}
+              <span className="truncate">{row.original.title}</span>
             </p>
             <p className="text-muted-foreground truncate text-xs">
               {joinNames(row.original.authorNames, 3)}
@@ -94,7 +94,8 @@ export function PapersAdminTable() {
                 variant="outline"
                 size="sm"
               >
-                <Check className="size-3.5" aria-hidden="true" /> Approve
+                <Check className="size-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Approve</span>
               </ConfirmAction>
             ) : null}
             <ConfirmAction

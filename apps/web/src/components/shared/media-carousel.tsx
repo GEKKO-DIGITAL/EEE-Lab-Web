@@ -208,16 +208,16 @@ export function MediaCarousel({
       >
         <Button
           type="button"
-          size="icon-xs"
+          size="icon-sm"
           variant="outline"
           aria-controls={listId}
           aria-label="Previous"
           onClick={() => go(-1)}
           tabIndex={count <= 1 ? -1 : undefined}
         >
-          <ChevronLeft className="size-3.5" />
+          <ChevronLeft className="size-4" />
         </Button>
-        <div className="flex items-center gap-1" role="tablist" aria-label={`${label} slides`}>
+        <div className="flex items-center" role="tablist" aria-label={`${label} slides`}>
           {items.map((item, i) => (
             <button
               key={item.id}
@@ -226,26 +226,30 @@ export function MediaCarousel({
               aria-selected={i === index}
               aria-label={`Go to slide ${i + 1}`}
               tabIndex={count <= 1 ? -1 : undefined}
-              className={cn(
-                "size-1.5 rounded-full transition-[width,background-color]",
-                i === index
-                  ? "bg-primary w-4"
-                  : "bg-muted-foreground/35 hover:bg-muted-foreground/55",
-              )}
+              className="inline-flex items-center justify-center p-2"
               onClick={() => scrollTo(i)}
-            />
+            >
+              <span
+                className={cn(
+                  "block h-1.5 rounded-full transition-[width,background-color]",
+                  i === index
+                    ? "bg-primary w-4"
+                    : "bg-muted-foreground/35 hover:bg-muted-foreground/55 w-1.5",
+                )}
+              />
+            </button>
           ))}
         </div>
         <Button
           type="button"
-          size="icon-xs"
+          size="icon-sm"
           variant="outline"
           aria-controls={listId}
           aria-label="Next"
           onClick={() => go(1)}
           tabIndex={count <= 1 ? -1 : undefined}
         >
-          <ChevronRight className="size-3.5" />
+          <ChevronRight className="size-4" />
         </Button>
       </div>
     </div>

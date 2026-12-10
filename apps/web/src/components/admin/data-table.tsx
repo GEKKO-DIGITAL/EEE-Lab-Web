@@ -66,7 +66,10 @@ export function DataTable<T>({
   const rows = table.getRowModel().rows;
 
   return (
-    <div className={cn("bg-card overflow-hidden rounded-xl border", className)}>
+    <div
+      aria-busy={loading || undefined}
+      className={cn("bg-card overflow-hidden rounded-xl border", className)}
+    >
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="bg-muted/40">

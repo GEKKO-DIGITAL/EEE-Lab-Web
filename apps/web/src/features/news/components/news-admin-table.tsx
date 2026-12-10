@@ -1,9 +1,19 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { parseAsStringEnum, useQueryStates } from "nuqs";
-import { Archive, Eye, EyeOff, MoreHorizontal, Pin, PinOff, Plus, Trash2 } from "lucide-react";
+import {
+  Archive,
+  Eye,
+  EyeOff,
+  Loader2,
+  MoreHorizontal,
+  Pin,
+  PinOff,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -49,14 +59,26 @@ export function NewsAdminTable({
     ]);
     router.refresh();
   };
+  const [busyId, setBusyId] = useState<string | null>(null);
   const run = async (
+    id: string,
     p: Promise<{ ok: boolean; error?: { title: string; description?: string } }>,
     msg: string,
   ) => {
-    const r = await p;
-    if (r.ok) await done(msg);
-    else
-      toast.error(r.error?.title ?? "Something went wrong", { description: r.error?.description });
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      const r = await p;
+      if (r.ok) await done(msg);
+      else
+        toast.error(r.error?.title ?? "Something went wrong", {
+          description: r.error?.description,
+        });
+    } catch {
+      toast.error("Could not update article");
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const columns = useMemo<ColumnDef<NewsAdminRow, unknown>[]>(
@@ -66,10 +88,10 @@ export function NewsAdminTable({
         header: "Article",
         accessorFn: (r) => r.title,
         cell: ({ row }) => (
-          <div className="min-w-0 max-w-xl">
-            <p className="flex items-center gap-1.5 truncate font-medium">
+          <div className="min-w-0 max-w-[11rem] sm:max-w-md md:max-w-xl">
+            <p className="flex items-center gap-1.5 font-medium">
               {row.original.pinned ? <Pin className="text-primary size-3.5 shrink-0" /> : null}
-              {row.original.title}
+              <span className="truncate">{row.original.title}</span>
             </p>
             <p className="text-muted-foreground truncate text-xs capitalize">
               {row.original.kind} · {row.original.audience}
@@ -105,11 +127,22 @@ export function NewsAdminTable({
         cell: ({ row }) => {
           const n = row.original;
           if (!canPublish && !canDelete) return null;
+          const busy = busyId === n.id;
           return (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Actions" data-no-row>
-                  <MoreHorizontal className="size-4" />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Actions"
+                  disabled={busy}
+                  data-no-row
+                >
+                  {busy ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <MoreHorizontal className="size-4" />
+                  )}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
@@ -117,8 +150,10 @@ export function NewsAdminTable({
                   <>
                     {n.status === "published" ? (
                       <DropdownMenuItem
+                        disabled={busy}
                         onSelect={() =>
                           void run(
+                            n.id,
                             setNewsStatusAction({ id: n.id, status: "draft" }),
                             "Unpublished",
                           )
@@ -128,8 +163,10 @@ export function NewsAdminTable({
                       </DropdownMenuItem>
                     ) : (
                       <DropdownMenuItem
+                        disabled={busy}
                         onSelect={() =>
                           void run(
+                            n.id,
                             setNewsStatusAction({ id: n.id, status: "published" }),
                             "Published",
                           )
@@ -139,8 +176,10 @@ export function NewsAdminTable({
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem
+                      disabled={busy}
                       onSelect={() =>
                         void run(
+                          n.id,
                           togglePinAction({ id: n.id, pinned: !n.pinned }),
                           n.pinned ? "Unpinned" : "Pinned",
                         )
@@ -151,8 +190,10 @@ export function NewsAdminTable({
                     </DropdownMenuItem>
                     {n.status !== "archived" ? (
                       <DropdownMenuItem
+                        disabled={busy}
                         onSelect={() =>
                           void run(
+                            n.id,
                             setNewsStatusAction({ id: n.id, status: "archived" }),
                             "Archived",
                           )

@@ -43,18 +43,23 @@ export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
   const role = form.watch("requestedRole");
 
   function submit(values: SignUpInput) {
+    if (pending) return;
     setError(null);
     start(async () => {
-      const res = await completeSignUpAction({
-        ...values,
-        note: values.note || undefined,
-      });
-      if (!res.ok) {
-        applyFieldErrors(form, res.error.fieldErrors);
-        if (!res.error.fieldErrors) setError(res.error.description);
-        return;
+      try {
+        const res = await completeSignUpAction({
+          ...values,
+          note: values.note || undefined,
+        });
+        if (!res.ok) {
+          applyFieldErrors(form, res.error.fieldErrors);
+          if (!res.error.fieldErrors) setError(res.error.description);
+          return;
+        }
+        router.refresh();
+      } catch {
+        setError("Could not complete sign-up right now. Please try again.");
       }
-      router.refresh();
     });
   }
 
@@ -107,7 +112,7 @@ export function CompleteSignUpForm({ defaultName }: { defaultName: string }) {
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-[1.4fr_1fr] items-start gap-3">
+            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1.4fr_1fr]">
               <FormField
                 control={form.control}
                 name="requestedStudentId"

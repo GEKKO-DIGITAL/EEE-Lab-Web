@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { AuthError, GoogleButton, OrDivider } from "@/features/auth/components/auth-shared";
+import { AuthStatusOverlay } from "@/features/auth/components/auth-status-overlay";
 import { PasswordStrengthMeter } from "@/features/auth/components/password-strength-meter";
 import { useFirebaseAuth } from "@/features/auth/components/use-firebase-auth";
 import { acceptInviteDemoAction } from "@/features/invites/actions";
@@ -77,14 +78,21 @@ export function InviteAcceptForm({
     });
   }
 
+  const loading = auth.busy !== null || auth.redirecting;
+
   return (
     <div className="flex flex-col gap-5">
+      <AuthStatusOverlay
+        open={auth.redirecting}
+        title="Opening your portal…"
+        description="Your invite has been accepted."
+      />
       <AuthError message={auth.error} />
       {demo ? <DemoAccept token={token} /> : null}
       <GoogleButton
         onClick={() => void auth.withGoogle()}
         busy={auth.busy === "google"}
-        disabled={!firebaseReady || auth.busy !== null}
+        disabled={!firebaseReady || loading}
         label="Continue with Google"
       />
       <OrDivider />
@@ -141,8 +149,10 @@ export function InviteAcceptForm({
               )}
             />
           ) : null}
-          <Button type="submit" className="w-full" disabled={!firebaseReady || auth.busy !== null}>
-            {auth.busy === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
+          <Button type="submit" className="w-full" disabled={!firebaseReady || loading}>
+            {auth.busy === "email" || auth.redirecting ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : null}
             {mode === "create" ? "Create account and accept" : "Sign in and accept"}
           </Button>
         </form>
@@ -151,6 +161,7 @@ export function InviteAcceptForm({
         type="button"
         variant="ghost"
         size="sm"
+        disabled={loading}
         onClick={() => setMode(mode === "create" ? "existing" : "create")}
       >
         {mode === "create"

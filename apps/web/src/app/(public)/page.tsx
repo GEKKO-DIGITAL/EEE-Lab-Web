@@ -30,11 +30,7 @@ import { MediaCarousel } from "@/components/shared/media-carousel";
 import { NewsTicker } from "@/components/shared/news-ticker";
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { Container, SectionHeader } from "@/components/shared/page-header";
-import {
-  CardGridSkeleton,
-  PeopleGridSkeleton,
-  RowListSkeleton,
-} from "@/components/shared/skeletons";
+import { CardGridSkeleton, RowListSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 import { AchievementItem } from "@/components/cards/achievement-item";
@@ -58,7 +54,7 @@ export default async function HomePage() {
       <JsonLd data={buildOrganizationJsonLd(settings)} />
       <JsonLd data={buildWebSiteJsonLd(settings)} />
       <Hero />
-      <Suspense fallback={null}>
+      <Suspense fallback={<div className="bg-surface/60 h-[41px] border-b" aria-hidden="true" />}>
         <NewsTicker />
       </Suspense>
       <Container className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-20 2xl:gap-28 2xl:py-24">
@@ -68,7 +64,15 @@ export default async function HomePage() {
         <Suspense fallback={<CardGridSkeleton count={4} cols="sm:grid-cols-2 lg:grid-cols-4" />}>
           <ResearchSection />
         </Suspense>
-        <Suspense fallback={<CardGridSkeleton count={3} />}>
+        <Suspense
+          fallback={
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }, (_, i) => (
+                <div key={i} className="bg-card h-44 animate-pulse rounded-xl border p-5" />
+              ))}
+            </div>
+          }
+        >
           <HighlightsSection />
         </Suspense>
         <Suspense fallback={<RowListSkeleton count={5} />}>
@@ -77,7 +81,15 @@ export default async function HomePage() {
         <Suspense fallback={<RowListSkeleton count={3} />}>
           <AchievementsSection />
         </Suspense>
-        <Suspense fallback={<PeopleGridSkeleton count={2} />}>
+        <Suspense
+          fallback={
+            <div className="grid gap-4 md:grid-cols-2">
+              {Array.from({ length: 2 }, (_, i) => (
+                <div key={i} className="bg-card h-36 animate-pulse rounded-xl border p-5" />
+              ))}
+            </div>
+          }
+        >
           <LeadershipSection />
         </Suspense>
         <Suspense fallback={<CardGridSkeleton count={2} cols="lg:grid-cols-2" />}>
@@ -86,7 +98,11 @@ export default async function HomePage() {
         <Suspense
           fallback={
             <div className="flex flex-col gap-16 sm:gap-20">
-              <CardGridSkeleton count={4} cols="md:grid-cols-2" />
+              <div className="grid gap-4 md:grid-cols-2">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <div key={i} className="bg-card h-36 animate-pulse rounded-xl border p-5" />
+                ))}
+              </div>
               <CardGridSkeleton count={2} cols="lg:grid-cols-2" />
             </div>
           }

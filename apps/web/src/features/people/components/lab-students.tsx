@@ -77,7 +77,8 @@ export async function LabStudents({ batch, gender }: { batch?: string; gender?: 
     },
   ].filter((g) => g.people.length > 0);
 
-  if (groups.length === 0)
+  const hasFilters = Boolean(active || activeGender);
+  if (groups.length === 0 && !hasFilters)
     return <p className="text-muted-foreground text-sm">No students listed yet.</p>;
 
   return (
@@ -126,6 +127,18 @@ export async function LabStudents({ batch, gender }: { batch?: string; gender?: 
           </nav>
         ) : null}
       </div>
+      {groups.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          No students match the selected filters.{" "}
+          <Link
+            href="/people/students"
+            scroll={false}
+            className="text-primary font-medium underline"
+          >
+            Clear filters
+          </Link>
+        </p>
+      ) : null}
       <p className="text-muted-foreground text-sm">
         {active || activeGender
           ? `${students.length} students${active ? ` in batch ${active}` : ""}${

@@ -91,6 +91,7 @@ export function ForgotPasswordForm({ resetReady }: { resetReady: boolean }) {
   }, [resendCooldown]);
 
   async function submitEmail({ email }: z.infer<typeof emailSchema>) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -137,6 +138,7 @@ export function ForgotPasswordForm({ resetReady }: { resetReady: boolean }) {
   }
 
   async function submitOtp({ code }: z.infer<typeof otpSchema>) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -163,6 +165,7 @@ export function ForgotPasswordForm({ resetReady }: { resetReady: boolean }) {
   }
 
   async function submitPassword({ password }: z.infer<typeof passwordSchema>) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -336,7 +339,7 @@ export function ForgotPasswordForm({ resetReady }: { resetReady: boolean }) {
               </Button>
             </form>
           </Form>
-          <div className="flex items-center justify-between gap-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <Button
               type="button"
               variant="ghost"

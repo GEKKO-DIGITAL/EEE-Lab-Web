@@ -173,7 +173,7 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
               </FormItem>
             )}
           />
-          <div className="grid grid-cols-[1.4fr_1fr] items-start gap-3">
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1.4fr_1fr]">
             <FormField
               control={form.control}
               name="requestedStudentId"

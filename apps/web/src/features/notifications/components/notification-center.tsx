@@ -46,6 +46,7 @@ export function NotificationCenter() {
   const router = useRouter();
   const [category, setCategory] = useQueryState("category", notificationCategoryParser);
   const [filteredItems, setFilteredItems] = useState<NotificationDTO[] | null>(null);
+  const [loadedCategory, setLoadedCategory] = useState<string>("all");
   const [filteredCursor, setFilteredCursor] = useState<string | null>(null);
   const [filterLoading, setFilterLoading] = useState(false);
   const [filterError, setFilterError] = useState<string | null>(null);
@@ -60,6 +61,7 @@ export function NotificationCenter() {
 
     if (category === "all") {
       setFilteredItems(null);
+      setLoadedCategory("all");
       setFilteredCursor(null);
       setFilterLoading(false);
       return;
@@ -86,6 +88,7 @@ export function NotificationCenter() {
           return;
         }
         setFilteredItems(body.data.items);
+        setLoadedCategory(category);
         setFilteredCursor(body.data.nextCursor);
       } catch (err) {
         if ((err as { name?: string }).name === "AbortError") return;
@@ -223,7 +226,11 @@ export function NotificationCenter() {
             disabled={unreadCount === 0 || markingAll}
             onClick={() => void markAllRead()}
           >
-            <CheckCheck className="mr-1.5 size-4" />
+            {markingAll ? (
+              <Loader2 className="mr-1.5 size-4 animate-spin" />
+            ) : (
+              <CheckCheck className="mr-1.5 size-4" />
+            )}
             Mark all read{unreadCount > 0 ? ` (${unreadCount})` : ""}
           </Button>
         </div>
@@ -259,8 +266,8 @@ export function NotificationCenter() {
 
       <Card>
         <CardContent className="p-0">
-          {filterLoading && filteredItems === null ? (
-            <div className="divide-y">
+          {category !== "all" && (filterLoading || loadedCategory !== category) ? (
+            <div aria-busy="true" className="divide-y">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div key={idx} className="space-y-2 p-4">
                   <Skeleton className="h-4 w-56" />

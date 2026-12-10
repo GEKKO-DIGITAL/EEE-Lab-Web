@@ -73,7 +73,7 @@ export default async function ResearchAreaPage({ params }: Props) {
         <ArrowLeft className="size-4" /> Research areas
       </Link>
       <header className="grid gap-8 lg:grid-cols-[1fr_320px]">
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           <span className="bg-accent text-accent-foreground flex size-12 items-center justify-center rounded-xl">
             <Icon name={area.icon} className="size-6" />
           </span>
@@ -104,7 +104,7 @@ export default async function ResearchAreaPage({ params }: Props) {
             </div>
           ) : null}
         </div>
-        <div className="grid grid-cols-3 gap-3 lg:grid-cols-1">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-1">
           <MultimeterStat label="People" value={area.memberCount} />
           <MultimeterStat label="Papers" value={area.paperCount} />
           <MultimeterStat label="Projects" value={area.projectCount} />

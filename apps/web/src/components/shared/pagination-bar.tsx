@@ -54,7 +54,7 @@ export function PaginationBar({
           Rows per page
         </span>
         <Select value={String(pageSize)} onValueChange={(v) => onPageSize(Number(v) as PageSize)}>
-          <SelectTrigger className="num h-8 w-[4.5rem]" aria-labelledby="rows-per-page">
+          <SelectTrigger className="num h-9 w-[4.5rem] sm:h-8" aria-labelledby="rows-per-page">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -75,6 +75,7 @@ export function PaginationBar({
             type="button"
             variant="outline"
             size="sm"
+            className="h-9 sm:h-8"
             onClick={onPrev}
             disabled={!hasPrev || busy}
             aria-label="Previous page"
@@ -85,6 +86,7 @@ export function PaginationBar({
             type="button"
             variant="outline"
             size="sm"
+            className="h-9 sm:h-8"
             onClick={onNext}
             disabled={!hasNext || busy}
             aria-label="Next page"

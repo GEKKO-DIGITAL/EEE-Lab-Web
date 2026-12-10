@@ -84,7 +84,10 @@ export function RegistrationQueue({ focus }: { focus?: string | null }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card
+        aria-busy={pager.isFetching || undefined}
+        className={cn(pager.isPlaceholderData && "opacity-60 transition-opacity")}
+      >
         <CardContent className="divide-y p-0">
           {rows.map((r) => (
             <div
@@ -467,7 +470,7 @@ function ReviewDialog({
             Check these details and the proof against department records, then approve or decline.
           </DialogDescription>
         </DialogHeader>
-        <dl className="grid grid-cols-[7.5rem_1fr] gap-x-4 gap-y-2.5 text-sm">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[7.5rem_1fr]">
           <Detail label="Email">{row.email}</Detail>
           <Detail label="Requested as">
             <span className="capitalize">{row.requestedRole ?? "—"}</span>

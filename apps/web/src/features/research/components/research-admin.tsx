@@ -59,14 +59,23 @@ type Values = z.infer<typeof schema>;
 
 export function ResearchAdmin({ areas }: { areas: ResearchAreaPublic[] }) {
   const [editing, setEditing] = useState<ResearchAreaPublic | null | "new">(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const router = useRouter();
 
   async function toggle(area: ResearchAreaPublic, active: boolean) {
-    const res = await toggleResearchAreaAction({ id: area.id, active });
-    if (res.ok) {
-      toast.success(active ? `${area.name} is now visible` : `${area.name} hidden`);
-      router.refresh();
-    } else toast.error(res.error.title, { description: res.error.description });
+    if (togglingId) return;
+    setTogglingId(area.id);
+    try {
+      const res = await toggleResearchAreaAction({ id: area.id, active });
+      if (res.ok) {
+        toast.success(active ? `${area.name} is now visible` : `${area.name} hidden`);
+        router.refresh();
+      } else toast.error(res.error.title, { description: res.error.description });
+    } catch {
+      toast.error("Could not update research area");
+    } finally {
+      setTogglingId(null);
+    }
   }
 
   return (
@@ -102,6 +111,7 @@ export function ResearchAdmin({ areas }: { areas: ResearchAreaPublic[] }) {
                 </div>
                 <Switch
                   checked={a.active}
+                  disabled={togglingId === a.id}
                   onCheckedChange={(v) => void toggle(a, v)}
                   aria-label="Visible on site"
                 />

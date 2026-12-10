@@ -59,7 +59,7 @@ export function PeopleAdminTable() {
                   .filter(Boolean)
                   .join(" · ") || "—";
           return (
-            <div className="min-w-0 max-w-[16rem] sm:max-w-xs md:max-w-sm">
+            <div className="min-w-0 max-w-[12rem] sm:max-w-xs md:max-w-sm">
               <div className="flex flex-wrap items-center gap-1.5">
                 {row.original.featured ? (
                   <Star
@@ -96,11 +96,11 @@ export function PeopleAdminTable() {
         header: "Position",
         accessorFn: (r) => r.labRole,
         cell: ({ row }) => (
-          <span className="text-muted-foreground line-clamp-2 max-w-[12rem] text-xs sm:max-w-[14rem]">
+          <span className="text-muted-foreground line-clamp-2 max-w-[12rem] whitespace-normal text-xs sm:max-w-[14rem]">
             {row.original.labRole ? LAB_ROLE_LABEL[row.original.labRole] : "—"}
           </span>
         ),
-        meta: { className: "hidden md:table-cell" },
+        meta: { className: "hidden lg:table-cell" },
       },
       {
         id: "visibility",
@@ -118,7 +118,7 @@ export function PeopleAdminTable() {
         id: "counts",
         header: "Work",
         enableSorting: false,
-        meta: { className: "hidden md:table-cell" },
+        meta: { className: "hidden lg:table-cell" },
         cell: ({ row }) => (
           <span className="num text-muted-foreground whitespace-nowrap text-xs">
             {row.original.paperCount} papers · {row.original.projectCount} projects
@@ -129,7 +129,7 @@ export function PeopleAdminTable() {
         id: "linked",
         header: "Account",
         enableSorting: false,
-        meta: { className: "hidden md:table-cell" },
+        meta: { className: "hidden xl:table-cell" },
         cell: ({ row }) =>
           row.original.linked ? (
             <span className="text-success inline-flex items-center gap-1 whitespace-nowrap text-xs">

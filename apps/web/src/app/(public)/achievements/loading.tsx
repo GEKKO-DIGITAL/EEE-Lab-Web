@@ -1,13 +1,24 @@
 import { Container } from "@/components/shared/page-header";
-import { PageHeaderSkeleton, RowListSkeleton } from "@/components/shared/skeletons";
+import { TableSkeleton } from "@/components/shared/skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <Container size="lg" className="flex flex-col gap-8 py-10 sm:py-14">
-      <PageHeaderSkeleton />
-      <Skeleton className="h-9 w-full max-w-md" />
-      <RowListSkeleton count={8} />
+    <Container className="flex flex-col gap-8 py-10 sm:py-14">
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-9 w-72 max-w-full" />
+        <Skeleton className="h-4 w-[28rem] max-w-full" />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-8 w-20 rounded-full" />
+          ))}
+        </div>
+        <Skeleton className="h-9 w-24 rounded-lg" />
+      </div>
+      <TableSkeleton rows={10} cols={5} />
     </Container>
   );
 }

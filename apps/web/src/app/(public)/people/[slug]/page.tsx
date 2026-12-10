@@ -245,7 +245,7 @@ export default async function PersonPage({ params }: Props) {
                     <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
                       {year}
                     </h3>
-                    <div className="bg-card rounded-xl border px-4">
+                    <div className="bg-card min-w-0 rounded-xl border px-4">
                       {linkedPapers
                         .filter((p) => p.year === year)
                         .map((p) => (
@@ -268,7 +268,7 @@ export default async function PersonPage({ params }: Props) {
                     <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
                       {year}
                     </h3>
-                    <div className="bg-card divide-y rounded-xl border px-4">
+                    <div className="bg-card min-w-0 divide-y rounded-xl border px-4">
                       {manualPublications
                         .filter((p) => p.year === year)
                         .map((pub, idx) => (
@@ -516,7 +516,7 @@ export default async function PersonPage({ params }: Props) {
                     <h3 className="font-display text-muted-foreground text-xl font-semibold md:pt-4">
                       {year}
                     </h3>
-                    <div className="bg-card rounded-xl border px-4">
+                    <div className="bg-card min-w-0 rounded-xl border px-4">
                       {papers
                         .filter((p) => p.year === year)
                         .map((p) => (
@@ -644,7 +644,7 @@ function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
               href={doiHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="num text-primary hover:underline"
+              className="num text-primary break-all hover:underline"
             >
               DOI: {cleanDoi}
             </a>
@@ -671,9 +671,9 @@ function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col">
+    <div className="flex min-w-0 flex-col">
       <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd className="font-medium">{children}</dd>
+      <dd className="break-words font-medium">{children}</dd>
     </div>
   );
 }

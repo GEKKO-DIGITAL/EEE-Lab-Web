@@ -187,7 +187,7 @@ export function PapersBrowser({
             <button
               type="button"
               onClick={() => void setF({ author: "" })}
-              className="hover:bg-background/60 rounded-full px-1.5 text-xs"
+              className="hover:bg-background/60 inline-flex size-7 items-center justify-center rounded-full text-xs"
               aria-label="Clear author filter"
             >
               ✕

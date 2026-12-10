@@ -132,50 +132,60 @@ export function EventForm({
   const registrationOpen = form.watch("registrationOpen");
   const format = form.watch("format");
 
+  const [pendingStatus, setPendingStatus] = useState<"draft" | "published" | null>(null);
+
   function submit(status: "draft" | "published") {
     return form.handleSubmit((v) => {
+      if (pending) return;
       setCoverError(null);
+      setPendingStatus(status);
       start(async () => {
-        const res = await saveEventAction({
-          id: event?.id ?? null,
-          status,
-          data: {
-            title: v.title,
-            type: v.type,
-            summary: v.summary,
-            description: v.description,
-            startAt: toIso(v.startAt),
-            endAt: toIso(v.endAt),
-            location: v.location,
-            format: v.format,
-            isOnline: v.format !== "onsite",
-            audience: v.audience,
-            registrationOpen: v.registrationOpen,
-            registrationDeadline: v.registrationOpen ? toIso(v.registrationDeadline) : null,
-            capacity: v.registrationOpen && v.capacity ? Number(v.capacity) : null,
-            organizerIds: organizers.map((o) => o.id),
-            featured: canFeature ? v.featured : (event?.featured ?? false),
-            coverMediaId: cover.mediaId,
-            galleryItems: gallery.map((item) =>
-              item.kind === "existing"
-                ? { kind: "existing" as const, id: item.id }
-                : { kind: "new" as const, mediaId: item.mediaId },
-            ),
-          },
-        });
-        if (res.ok) {
-          toast.success(status === "published" ? "Event published" : "Saved as draft");
-          await Promise.all([
-            qc.invalidateQueries({ queryKey: ["admin", "table", "events"] }),
-            qc.invalidateQueries({ queryKey: keys.events.all }),
-            qc.invalidateQueries({ queryKey: ["search"] }),
-          ]);
-          router.push(backHref);
-          router.refresh();
-        } else {
-          applyFieldErrors(form, res.error.fieldErrors);
-          if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
-          toast.error(res.error.title, { description: res.error.description });
+        try {
+          const res = await saveEventAction({
+            id: event?.id ?? null,
+            status,
+            data: {
+              title: v.title,
+              type: v.type,
+              summary: v.summary,
+              description: v.description,
+              startAt: toIso(v.startAt),
+              endAt: toIso(v.endAt),
+              location: v.location,
+              format: v.format,
+              isOnline: v.format !== "onsite",
+              audience: v.audience,
+              registrationOpen: v.registrationOpen,
+              registrationDeadline: v.registrationOpen ? toIso(v.registrationDeadline) : null,
+              capacity: v.registrationOpen && v.capacity ? Number(v.capacity) : null,
+              organizerIds: organizers.map((o) => o.id),
+              featured: canFeature ? v.featured : (event?.featured ?? false),
+              coverMediaId: cover.mediaId,
+              galleryItems: gallery.map((item) =>
+                item.kind === "existing"
+                  ? { kind: "existing" as const, id: item.id }
+                  : { kind: "new" as const, mediaId: item.mediaId },
+              ),
+            },
+          });
+          if (res.ok) {
+            toast.success(status === "published" ? "Event published" : "Saved as draft");
+            await Promise.all([
+              qc.invalidateQueries({ queryKey: ["admin", "table", "events"] }),
+              qc.invalidateQueries({ queryKey: keys.events.all }),
+              qc.invalidateQueries({ queryKey: ["search"] }),
+            ]);
+            router.push(backHref);
+            router.refresh();
+          } else {
+            applyFieldErrors(form, res.error.fieldErrors);
+            if (res.error.fieldErrors?.cover) setCoverError(res.error.fieldErrors.cover);
+            toast.error(res.error.title, { description: res.error.description });
+          }
+        } catch {
+          toast.error("Could not save event", { description: "Please try again." });
+        } finally {
+          setPendingStatus(null);
         }
       });
     })();
@@ -484,7 +494,11 @@ export function EventForm({
             onClick={() => submit("draft")}
             disabled={pending}
           >
-            {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
+            {pending && pendingStatus === "draft" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}{" "}
             Save draft
           </Button>
           {canPublish ? (
@@ -494,7 +508,9 @@ export function EventForm({
               disabled={pending}
               className="press"
             >
-              {pending ? <Loader2 className="size-4 animate-spin" /> : null}{" "}
+              {pending && pendingStatus === "published" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : null}{" "}
               {event?.status === "published" ? "Save & keep published" : "Publish"}
             </Button>
           ) : null}

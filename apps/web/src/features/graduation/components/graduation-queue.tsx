@@ -95,8 +95,8 @@ export function GraduationQueue() {
         cell: ({ row }) => {
           const r = row.original;
           return (
-            <div className="flex items-center gap-3">
-              <ProfileIcon kind="student" size="sm" />
+            <div className="flex min-w-0 max-w-[10rem] items-center gap-2.5 sm:max-w-xs">
+              <ProfileIcon kind="student" size="sm" className="hidden sm:inline-flex" />
               <div className="min-w-0">
                 <Link
                   href={`/people/${r.personSlug}`}
@@ -120,6 +120,7 @@ export function GraduationQueue() {
         cell: ({ row }) => (
           <StatusPill status={row.original.kind} label={KIND_LABEL[row.original.kind]} />
         ),
+        meta: { className: "hidden md:table-cell" },
       },
       {
         id: "details",
@@ -164,6 +165,7 @@ export function GraduationQueue() {
         header: "Status",
         accessorFn: (r) => r.status,
         cell: ({ row }) => <StatusPill status={row.original.status} />,
+        meta: { className: "hidden sm:table-cell" },
       },
       {
         id: "submitted",
@@ -190,15 +192,19 @@ export function GraduationQueue() {
                 size="sm"
                 variant="outline"
                 onClick={() => setActive({ row: r, mode: "reject" })}
+                aria-label="Decline"
               >
-                <X className="size-4" /> Decline
+                <X className="size-4" />
+                <span className="hidden sm:inline">Decline</span>
               </Button>
               <Button
                 size="sm"
                 className="press"
                 onClick={() => setActive({ row: r, mode: "approve" })}
+                aria-label="Approve"
               >
-                <Check className="size-4" /> Approve
+                <Check className="size-4" />
+                <span className="hidden sm:inline">Approve</span>
               </Button>
             </div>
           );
@@ -270,7 +276,7 @@ function GraduationCardList({
   return (
     <div className="flex flex-col gap-4">
       {toolbar}
-      {pager.isPending ? (
+      {pager.isPending || (pager.isPlaceholderData && pager.items.length === 0) ? (
         <RowListSkeleton count={5} />
       ) : pager.items.length === 0 && !pager.hasPrev ? (
         <EmptyState

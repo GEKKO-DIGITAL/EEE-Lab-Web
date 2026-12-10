@@ -75,14 +75,17 @@ function EventGroup({
       <Card>
         <CardContent className="divide-y p-0">
           {items.map((e) => (
-            <div key={e.id} className="flex items-center gap-4 px-4 py-3.5">
+            <div
+              key={e.id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:flex-nowrap"
+            >
               <div className="num flex w-14 shrink-0 flex-col text-center leading-tight">
                 <span className="text-lg font-semibold">{new Date(e.startAt).getDate()}</span>
                 <span className="text-muted-foreground text-[10px] uppercase tracking-wider">
                   {new Date(e.startAt).toLocaleDateString("en-GB", { month: "short" })}
                 </span>
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-[calc(100%-4.5rem)] sm:basis-auto">
                 <Link
                   href={
                     e.status === "published"
@@ -109,12 +112,14 @@ function EventGroup({
                   ) : null}
                 </p>
               </div>
-              <StatusPill status={e.status} />
-              <Button variant="ghost" size="icon" asChild aria-label="Edit">
-                <Link href={`/portal/teach/events/${e.id}/edit`}>
-                  <Pencil className="size-4" />
-                </Link>
-              </Button>
+              <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+                <StatusPill status={e.status} />
+                <Button variant="ghost" size="icon" asChild aria-label="Edit">
+                  <Link href={`/portal/teach/events/${e.id}/edit`}>
+                    <Pencil className="size-4" />
+                  </Link>
+                </Button>
+              </div>
             </div>
           ))}
         </CardContent>

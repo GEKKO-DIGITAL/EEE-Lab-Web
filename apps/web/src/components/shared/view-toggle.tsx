@@ -36,7 +36,7 @@ export function ViewToggle({
           aria-label={`${label} view`}
           onClick={() => onChange(id)}
           className={cn(
-            "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
+            "inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors sm:h-7",
             value === id
               ? "bg-card text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",

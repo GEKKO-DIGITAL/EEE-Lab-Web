@@ -30,7 +30,8 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(person.cvPath ?? null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [sizeLabel, setSizeLabel] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<"upload" | "remove" | null>(null);
+  const busy = busyAction !== null;
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,24 +45,33 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
     const previous = { previewUrl, fileName };
     setPreviewUrl(next.previewUrl);
     setFileName(next.fileName ?? null);
-    const res = await updateMyProfileCvAction({ cvMediaId });
-    if (!res.ok) {
+    try {
+      const res = await updateMyProfileCvAction({ cvMediaId });
+      if (!res.ok) {
+        setPreviewUrl(previous.previewUrl);
+        setFileName(previous.fileName);
+        const fieldHint = res.error.fieldErrors
+          ? Object.values(res.error.fieldErrors)[0]
+          : undefined;
+        toast.error(res.error.title, {
+          description: fieldHint ?? res.error.description,
+        });
+        return false;
+      }
+      toast.success(cvMediaId === null ? "CV removed" : "CV updated");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin", "table", "people"] }),
+        qc.invalidateQueries({ queryKey: keys.people.all }),
+        qc.invalidateQueries({ queryKey: ["search"] }),
+      ]);
+      router.refresh();
+      return true;
+    } catch {
       setPreviewUrl(previous.previewUrl);
       setFileName(previous.fileName);
-      const fieldHint = res.error.fieldErrors ? Object.values(res.error.fieldErrors)[0] : undefined;
-      toast.error(res.error.title, {
-        description: fieldHint ?? res.error.description,
-      });
+      toast.error("Could not update CV", { description: "Please try again." });
       return false;
     }
-    toast.success(cvMediaId === null ? "CV removed" : "CV updated");
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ["admin", "table", "people"] }),
-      qc.invalidateQueries({ queryKey: keys.people.all }),
-      qc.invalidateQueries({ queryKey: ["search"] }),
-    ]);
-    router.refresh();
-    return true;
   }
 
   async function handleFile(file: File | undefined) {
@@ -88,7 +98,7 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
       return;
     }
 
-    setBusy(true);
+    setBusyAction("upload");
     try {
       const body = new FormData();
       body.append("file", file);
@@ -131,7 +141,7 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
       setError(msg);
       toast.error("Upload failed", { description: msg });
     } finally {
-      setBusy(false);
+      setBusyAction(null);
       if (inputRef.current) inputRef.current.value = "";
     }
   }
@@ -173,7 +183,7 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
               disabled={busy}
               onClick={() => inputRef.current?.click()}
             >
-              {busy ? (
+              {busyAction === "upload" ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
                 <Upload className="size-3.5" />
@@ -187,19 +197,25 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
               className="text-muted-foreground hover:text-destructive"
               disabled={busy}
               onClick={() => {
+                if (busy) return;
                 void (async () => {
-                  setBusy(true);
+                  setBusyAction("remove");
                   setError(null);
                   try {
                     setSizeLabel(null);
                     await commitCv(null, { previewUrl: null, fileName: null });
                   } finally {
-                    setBusy(false);
+                    setBusyAction(null);
                   }
                 })();
               }}
             >
-              <Trash2 className="size-3.5" /> Remove
+              {busyAction === "remove" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="size-3.5" />
+              )}{" "}
+              Remove
             </Button>
           </div>
         </div>

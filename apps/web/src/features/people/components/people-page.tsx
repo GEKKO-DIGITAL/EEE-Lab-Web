@@ -43,14 +43,17 @@ export async function PeoplePage({
   return (
     <Container className="flex flex-col gap-8 py-10 sm:py-14">
       <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
-      <nav aria-label="People sections" className="flex gap-1 border-b">
+      <nav
+        aria-label="People sections"
+        className="flex gap-1 overflow-x-auto border-b [scrollbar-width:none]"
+      >
         {(Object.keys(PEOPLE_SEGMENTS) as PeopleSegment[]).map((s) => (
           <Link
             key={s}
             href={`/people/${s}`}
             aria-current={s === segment ? "page" : undefined}
             className={cn(
-              "-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
+              "-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
               s === segment
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent",
