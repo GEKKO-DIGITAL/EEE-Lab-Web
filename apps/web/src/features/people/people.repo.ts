@@ -3,6 +3,7 @@ import "server-only";
 import { queryTokens } from "@eee/search";
 import {
   COLLECTIONS,
+  computePositionRank,
   labRole,
   profilePublicationType,
   type LabRole,
@@ -311,6 +312,10 @@ const listLeadershipCached = cachedRead(
       orderBy: [["rank", "asc"]],
       limit: 50,
     });
+    rows.sort(
+      (a, b) =>
+        computePositionRank(a) - computePositionRank(b) || a.sortName.localeCompare(b.sortName),
+    );
     return Promise.all(rows.map(toPublic));
   },
   { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleLeadership], revalidate: CACHE_TTL.catalog },
@@ -332,7 +337,10 @@ const listLabRoleHoldersFlatCached = cachedRead(
       ],
       limit: 300,
     });
-    rows.sort((a, b) => a.rank - b.rank || a.sortName.localeCompare(b.sortName));
+    rows.sort(
+      (a, b) =>
+        computePositionRank(a) - computePositionRank(b) || a.sortName.localeCompare(b.sortName),
+    );
     return Promise.all(rows.map(toPublic));
   },
   { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleRoles], revalidate: CACHE_TTL.catalog },
@@ -499,6 +507,10 @@ const listFeaturedTeachersCached = cachedRead(
       orderBy: ORDER_TEACHERS,
       limit,
     });
+    rows.sort(
+      (a, b) =>
+        computePositionRank(a) - computePositionRank(b) || a.sortName.localeCompare(b.sortName),
+    );
     return Promise.all(rows.map(toPublic));
   },
   { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleTeachers], revalidate: CACHE_TTL.catalog },

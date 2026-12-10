@@ -1,5 +1,6 @@
 import { buildPersonTokens, normalize, normalizeId } from "@eee/search";
 import {
+  computePositionRank,
   normalizeStudentId,
   type Person,
   type PersonAdminInput,
@@ -142,7 +143,12 @@ export function buildPersonDoc(
     projectCount: ctx.existing?.projectCount ?? 0,
     visibility: input.visibility,
     userUid: ctx.existing?.userUid ?? null,
-    rank: input.rank,
+    rank: computePositionRank({
+      type: input.type,
+      leadershipGroup: input.leadershipGroup ?? null,
+      labRole: input.labRole ?? null,
+      designation: blank(input.designation),
+    }),
     leadershipGroup: input.leadershipGroup ?? null,
     labRole: input.labRole ?? null,
     staffId: blank(input.staffId),
