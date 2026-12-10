@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { PEOPLE_COPY, PEOPLE_SEGMENTS, type PeopleSegment } from "../params";
 import { LabAlumni } from "./lab-alumni";
+import { LabMentors } from "./lab-mentors";
 import { LabStudents } from "./lab-students";
 import { PeopleDirectory } from "./people-directory";
 
@@ -29,13 +30,20 @@ export async function PeoplePage({
   gender?: string;
 }) {
   const type = PEOPLE_SEGMENTS[segment];
-  const grouped = (segment === "students" || segment === "alumni") && view !== "search";
+  const isMentors = segment === "mentors";
+  const isDirectoryView = view === "search" || view === "table" || view === "grid";
+  const grouped = (segment === "students" || segment === "alumni" || isMentors) && !isDirectoryView;
   const viewer = grouped || type === "teacher" ? null : await getViewer();
   const [initialPage, batches, areas] = grouped
     ? [{ items: [], nextCursor: null, hasMore: false } as never, [], []]
     : await Promise.all([
-        listPeople({ type, limit: DEFAULT_PAGE_SIZE, includeMembersOnly: isMember(viewer?.role) }),
-        type === "teacher" ? Promise.resolve([]) : listBatches(type),
+        listPeople({
+          type,
+          mentorOnly: isMentors,
+          limit: DEFAULT_PAGE_SIZE,
+          includeMembersOnly: isMember(viewer?.role),
+        }),
+        type === "teacher" || isMentors ? Promise.resolve([]) : listBatches(type),
         listResearchAreas(),
       ]);
   const copy = PEOPLE_COPY[segment];
@@ -66,12 +74,15 @@ export async function PeoplePage({
       {grouped ? (
         segment === "students" ? (
           <LabStudents batch={batch} gender={gender} />
+        ) : segment === "mentors" ? (
+          <LabMentors />
         ) : (
           <LabAlumni />
         )
       ) : (
         <PeopleDirectory
           type={type}
+          mentorOnly={isMentors}
           initialPage={initialPage}
           batches={batches}
           areas={type === "alumni" ? [] : areas}

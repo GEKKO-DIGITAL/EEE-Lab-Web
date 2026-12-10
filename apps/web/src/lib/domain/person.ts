@@ -86,6 +86,7 @@ export function buildPersonDoc(
     studentId,
     publicEmail: blank(input.publicEmail),
   });
+  const nextMentor = input.type === "alumni" ? Boolean(input.mentor) : false;
   const nextFeatured =
     input.type === "student" || input.type === "alumni" ? Boolean(input.featured) : false;
   const featuredAt = nextFeatured
@@ -154,6 +155,7 @@ export function buildPersonDoc(
     visibility: input.visibility,
     featured: nextFeatured,
     featuredAt,
+    mentor: nextMentor,
     userUid: ctx.existing?.userUid ?? null,
     rank: computePositionRank({
       type: input.type,

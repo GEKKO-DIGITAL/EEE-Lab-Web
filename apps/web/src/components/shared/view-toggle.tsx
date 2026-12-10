@@ -5,7 +5,7 @@ import { LayoutGrid, List, Table2 } from "lucide-react";
 import type { ViewMode } from "@/hooks/use-list-state";
 import { cn } from "@/lib/utils";
 
-/** Table (default) or grid. `gridLabel="List"` for sections whose alternative is a stacked list. */
+/** Grid (default) or table. `gridLabel="List"` for sections whose alternative is a stacked list. */
 export function ViewToggle({
   value,
   onChange,
@@ -17,10 +17,16 @@ export function ViewToggle({
   gridLabel?: "Grid" | "List";
   className?: string;
 }) {
-  const options: { id: ViewMode; label: string; Icon: typeof Table2 }[] = [
-    { id: "table", label: "Table", Icon: Table2 },
-    { id: "grid", label: gridLabel, Icon: gridLabel === "List" ? List : LayoutGrid },
-  ];
+  const options: { id: ViewMode; label: string; Icon: typeof Table2 }[] =
+    gridLabel === "Grid"
+      ? [
+          { id: "grid", label: "Grid", Icon: LayoutGrid },
+          { id: "table", label: "Table", Icon: Table2 },
+        ]
+      : [
+          { id: "table", label: "Table", Icon: Table2 },
+          { id: "grid", label: "List", Icon: List },
+        ];
   return (
     <div
       role="radiogroup"

@@ -29,16 +29,16 @@ type Props<T extends { id: string }> = {
   /** Wrapper classes for the grid / list view. */
   className?: string;
   as?: "div" | "ul";
-  /** When set, a table view becomes the default and a Table | Grid toggle appears. */
+  /** When set, a Table | Grid (or Table | List) toggle appears. */
   columns?: ColumnDef<T, unknown>[];
   rowHref?: (item: T) => string | null;
-  /** Name of the non-table view: "Grid" (cards) or "List" (stacked rows). */
+  /** Name of the non-table view: "Grid" (cards, default) or "List" (stacked rows). */
   gridLabel?: "Grid" | "List";
 };
 
 /**
  * Cursor-paginated list: server-rendered first page, then numbered pages with a
- * rows-per-page picker (10, 20, 30, 50). Table by default, grid on request.
+ * rows-per-page picker (10, 20, 30, 50). Grid by default for card grids; Table by default for List toggles.
  */
 export function PagedList<T extends { id: string }>({
   queryKey,
@@ -56,7 +56,7 @@ export function PagedList<T extends { id: string }>({
   gridLabel = "Grid",
 }: Props<T>) {
   const [pageSize, setPageSize] = usePageSize();
-  const [view, setView] = useViewMode();
+  const [view, setView] = useViewMode(gridLabel === "Grid" ? "grid" : "table");
   const pager = usePager<T>({
     queryKey,
     path,

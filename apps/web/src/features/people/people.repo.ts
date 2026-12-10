@@ -23,6 +23,8 @@ import { resolveUrl } from "@/lib/storage";
 
 export type PeopleListParams = {
   type: PersonType;
+  /** When true (with `type: "alumni"`), return only alumni assigned to the Mentor category. */
+  mentorOnly?: boolean;
   batch?: string | null;
   gender?: "male" | "female" | null;
   researchAreaId?: string | null;
@@ -127,6 +129,7 @@ function hydratePersonDefaults(p: Person): Person {
     gender: p.gender === "male" || p.gender === "female" ? p.gender : null,
     featured: Boolean(p.featured),
     featuredAt: p.featuredAt ?? null,
+    mentor: p.type === "alumni" && Boolean(p.mentor),
   };
 }
 
@@ -189,6 +192,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     rank: person.rank,
     featured: Boolean(person.featured),
     featuredAt: person.featuredAt ?? null,
+    mentor: person.type === "alumni" && Boolean(person.mentor),
     leadershipGroup: person.leadershipGroup,
     labRole: person.labRole,
     staffId: person.staffId ?? null,
@@ -213,6 +217,7 @@ const listPeopleCached = cachedRead(
   ["people-list"],
   async (
     type: PersonType,
+    mentorOnly: boolean,
     visibilityScope: "public" | "members",
     batch: string,
     gender: string,
@@ -222,6 +227,44 @@ const listPeopleCached = cachedRead(
     cursor: string,
   ): Promise<Page<PersonPublic>> => {
     const col = await peopleCol();
+    const genderFilter = gender === "male" || gender === "female" ? gender : null;
+
+    if (mentorOnly) {
+      const raw = await col.query({
+        where: [["mentor", "==", true]],
+        limit: 500,
+      });
+      let people = raw
+        .map(hydratePersonDefaults)
+        .filter(
+          (p) =>
+            p.type === "alumni" &&
+            p.mentor &&
+            (visibilityScope === "members"
+              ? p.visibility === "public" || p.visibility === "members"
+              : p.visibility === "public"),
+        );
+      if (batch) people = people.filter((p) => p.batch === batch);
+      if (genderFilter) people = people.filter((p) => p.gender === genderFilter);
+      if (q.length >= 1) {
+        const needle = q.toLowerCase();
+        people = people.filter(
+          (p) =>
+            p.fullName.toLowerCase().includes(needle) ||
+            (p.studentId?.toLowerCase().includes(needle) ?? false) ||
+            p.searchTokens.some((t) => t.startsWith(needle)),
+        );
+      }
+      people.sort((a, b) => a.sortName.localeCompare(b.sortName) || a.id.localeCompare(b.id));
+      const start = cursor ? Math.max(0, people.findIndex((p) => p.id === cursor) + 1) : 0;
+      const slice = people.slice(start, start + limit);
+      const last = slice[slice.length - 1];
+      return {
+        items: await Promise.all(slice.map(toPublic)),
+        nextCursor: start + slice.length < people.length && last ? last.id : null,
+      };
+    }
+
     const where: Where[] = [["type", "==", type]];
     if (visibilityScope === "members") where.push(["visibility", "in", ["public", "members"]]);
     else where.push(["visibility", "==", "public"]);
@@ -229,19 +272,18 @@ const listPeopleCached = cachedRead(
     if (gender === "male" || gender === "female") where.push(["gender", "==", gender]);
     if (researchAreaId) where.push(["researchAreaIds", "array-contains", researchAreaId]);
 
-    const genderFilter = gender === "male" || gender === "female" ? gender : null;
     const orderBy = type === "teacher" ? ORDER_TEACHERS : ORDER_BY_NAME;
     const cursorVal = cursor || null;
+    const excludeMentors = type === "alumni";
 
-    // Filter gender in memory via bounded over-fetch so gender composes with every
-    // directory view (teachers, students, alumni, batch, research area, search)
-    // without multiplying Firestore composite indexes.
-    async function queryWithGender(
+    // Filter gender and mentor exclusion in memory via bounded over-fetch so they compose
+    // with every directory view without multiplying Firestore composite indexes.
+    async function queryWithFilters(
       baseWhere: Where[],
       order: OrderBy[],
       initialCursor: string | null,
     ): Promise<Person[]> {
-      if (!genderFilter) {
+      if (!genderFilter && !excludeMentors) {
         return col.query(pageSpec({ where: baseWhere, orderBy: order }, limit, initialCursor));
       }
       const collected: Person[] = [];
@@ -250,7 +292,9 @@ const listPeopleCached = cachedRead(
       for (let round = 0; round < 6 && collected.length <= limit; round++) {
         const raw = await col.query(pageSpec({ where: baseWhere, orderBy: order }, batchSize, cur));
         for (const r of raw) {
-          if (r.gender === genderFilter) collected.push(r);
+          if (excludeMentors && r.mentor) continue;
+          if (genderFilter && r.gender !== genderFilter) continue;
+          collected.push(r);
           if (collected.length > limit) break;
         }
         if (raw.length <= batchSize) break;
@@ -265,13 +309,13 @@ const listPeopleCached = cachedRead(
       const { primary, fallback } = queryTokens(q);
       // array-contains can appear once per query; search replaces the research-area filter.
       const w = where.filter(([f]) => f !== "researchAreaIds");
-      let rows = await queryWithGender(
+      let rows = await queryWithFilters(
         [...w, ["searchTokens", "array-contains", primary]],
         ORDER_BY_NAME,
         cursorVal,
       );
       if (rows.length === 0 && fallback && !cursorVal) {
-        rows = await queryWithGender(
+        rows = await queryWithFilters(
           [...w, ["searchTokens", "array-contains", fallback]],
           ORDER_BY_NAME,
           null,
@@ -281,7 +325,7 @@ const listPeopleCached = cachedRead(
       return { ...page, items: await Promise.all(page.items.map(toPublic)) };
     }
 
-    const rows = await queryWithGender(where, orderBy, cursorVal);
+    const rows = await queryWithFilters(where, orderBy, cursorVal);
     const page = toPage(rows, limit, orderBy);
     return { ...page, items: await Promise.all(page.items.map(toPublic)) };
   },
@@ -295,6 +339,7 @@ const listPeopleCached = cachedRead(
 export async function listPeople(params: PeopleListParams): Promise<Page<PersonPublic>> {
   return listPeopleCached(
     params.type,
+    Boolean(params.mentorOnly),
     params.includeMembersOnly ? "members" : "public",
     params.batch ?? "",
     params.gender ?? "",
@@ -327,7 +372,7 @@ export async function listLabStudents(limit = 300): Promise<PersonPublic[]> {
   return listLabStudentsCached(limit);
 }
 
-const listAllAlumniCached = cachedRead(
+const listPublicAlumniAndMentorsCached = cachedRead(
   ["people-all-alumni"],
   async (limit: number): Promise<PersonPublic[]> => {
     const col = await peopleCol();
@@ -344,9 +389,16 @@ const listAllAlumniCached = cachedRead(
   { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleAlumni], revalidate: CACHE_TTL.catalog },
 );
 
-/** Every public alumnus, for the by-country outcomes view. */
+/** Every public alumnus (excluding alumni assigned to the Mentor category). */
 export async function listAllAlumni(limit = 500): Promise<PersonPublic[]> {
-  return listAllAlumniCached(limit);
+  const all = await listPublicAlumniAndMentorsCached(limit);
+  return all.filter((p) => !p.mentor);
+}
+
+/** Every public alumnus assigned to the Mentor category. */
+export async function listMentors(limit = 500): Promise<PersonPublic[]> {
+  const all = await listPublicAlumniAndMentorsCached(limit);
+  return all.filter((p) => Boolean(p.mentor));
 }
 
 const listLeadershipCached = cachedRead(
@@ -565,14 +617,20 @@ const listFeaturedTeachersCached = cachedRead(
   { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleTeachers], revalidate: CACHE_TTL.catalog },
 );
 
-/** Uncached list of currently highlighted students or alumni (used to enforce spotlight cap). */
-export async function listFeaturedPeopleByType(type: "student" | "alumni"): Promise<Person[]> {
+/** Uncached list of currently highlighted students, alumni, or mentors (used to enforce spotlight cap). */
+export async function listFeaturedPeopleByType(
+  bucket: "student" | "alumni" | "mentor",
+): Promise<Person[]> {
   const col = await peopleCol();
   const rows = await col.query({
     where: [["featured", "==", true]],
     limit: 100,
   });
-  return rows.map(hydratePersonDefaults).filter((p) => p.type === type);
+  return rows.map(hydratePersonDefaults).filter((p) => {
+    if (bucket === "student") return p.type === "student";
+    if (bucket === "mentor") return p.type === "alumni" && Boolean(p.mentor);
+    return p.type === "alumni" && !p.mentor;
+  });
 }
 
 /** Featured faculty for the landing page. */
@@ -581,18 +639,66 @@ export async function listFeaturedTeachers(limit = 6): Promise<PersonPublic[]> {
 }
 
 export async function listPeopleAdmin(params: {
-  type?: PersonType | null;
+  type?: PersonType | "mentor" | null;
   q?: string | null;
   limit: number;
   cursor?: string | null;
 }): Promise<Page<Person>> {
   const col = await peopleCol();
+
+  if (params.type === "mentor") {
+    const raw = await col.query({
+      where: [["mentor", "==", true]],
+      limit: 500,
+    });
+    let people = raw.map(hydratePersonDefaults).filter((p) => p.type === "alumni" && p.mentor);
+    if (params.q && params.q.trim()) {
+      const needle = params.q.trim().toLowerCase();
+      people = people.filter(
+        (p) =>
+          p.fullName.toLowerCase().includes(needle) ||
+          (p.studentId?.toLowerCase().includes(needle) ?? false) ||
+          p.searchTokens.some((t) => t.startsWith(needle)),
+      );
+    }
+    people.sort((a, b) => a.sortName.localeCompare(b.sortName) || a.id.localeCompare(b.id));
+    const start = params.cursor
+      ? Math.max(0, people.findIndex((p) => p.id === params.cursor) + 1)
+      : 0;
+    const slice = people.slice(start, start + params.limit);
+    const last = slice[slice.length - 1];
+    return {
+      items: slice,
+      nextCursor: start + slice.length < people.length && last ? last.id : null,
+    };
+  }
+
   const where: Where[] = [];
   if (params.type) where.push(["type", "==", params.type]);
   if (params.q && params.q.trim()) {
     const { primary } = queryTokens(params.q);
     where.push(["searchTokens", "array-contains", primary]);
   }
+
+  if (params.type === "alumni") {
+    const collected: Person[] = [];
+    let cur = params.cursor ?? null;
+    const batchSize = Math.min(Math.max(params.limit * 2, 24), 100);
+    for (let round = 0; round < 5 && collected.length <= params.limit; round++) {
+      const raw = await col.query(pageSpec({ where, orderBy: ORDER_BY_NAME }, batchSize, cur));
+      for (const r of raw) {
+        const hydrated = hydratePersonDefaults(r);
+        if (!hydrated.mentor) collected.push(hydrated);
+        if (collected.length > params.limit) break;
+      }
+      if (raw.length <= batchSize) break;
+      const lastRaw = raw[batchSize - 1];
+      if (!lastRaw) break;
+      cur = cursorFor(lastRaw, ORDER_BY_NAME);
+    }
+    return toPage(collected, params.limit, ORDER_BY_NAME);
+  }
+
   const rows = await col.query(
     pageSpec({ where, orderBy: ORDER_BY_NAME }, params.limit, params.cursor),
   );
