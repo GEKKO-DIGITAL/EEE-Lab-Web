@@ -81,6 +81,7 @@ export const linksSchema = z
     website: url.optional(),
     scholar: url.optional(),
     linkedin: url.optional(),
+    facebook: url.optional(),
     github: url.optional(),
     orcid: url.optional(),
     researchgate: url.optional(),
