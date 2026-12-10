@@ -161,6 +161,7 @@ export function PeopleAdminTable() {
             slug: row.original.slug,
             type: row.original.type,
             fullName: row.original.fullName,
+            featured: Boolean(row.original.featured),
             supervisorPersonId: row.original.supervisorPersonId,
             pendingSupervisorRequest: row.original.pendingSupervisorRequest,
             preferredSupervisorId: row.original.preferredSupervisorId,

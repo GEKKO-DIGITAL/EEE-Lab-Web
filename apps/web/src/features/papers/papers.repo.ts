@@ -11,7 +11,7 @@ import {
 } from "@eee/schemas";
 
 import { CACHE_TAGS, CACHE_TTL, cachedRead, entityTag } from "@/lib/cache";
-import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
+import { cursorFor, getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
 
 export type PapersListParams = {
   year?: number | null;
@@ -24,6 +24,8 @@ export type PapersListParams = {
   /** Staff listing: include non-published. */
   status?: PublishStatus | "all";
   createdBy?: string | null;
+  /** Public MRSL archive: exclude papers explicitly marked `mrslAffiliated === false`. */
+  mrslOnly?: boolean;
 };
 
 const ORDER: OrderBy[] = [
@@ -43,6 +45,10 @@ export function toPaperPublic(p: Paper): PaperPublic {
   return { ...rest, hasPdf: !!pdfPath };
 }
 
+function isMrslPaper(p: Pick<Paper, "mrslAffiliated">): boolean {
+  return p.mrslAffiliated !== false;
+}
+
 async function runListPapers(params: PapersListParams): Promise<Page<PaperPublic>> {
   const c = await col();
   const where: Where[] = [];
@@ -52,24 +58,47 @@ async function runListPapers(params: PapersListParams): Promise<Page<PaperPublic
   if (params.type) where.push(["type", "==", params.type]);
   if (params.createdBy) where.push(["createdBy", "==", params.createdBy]);
   const order = status === "all" && !params.createdBy ? ORDER_ALL : ORDER;
+  const mrslOnly =
+    params.mrslOnly ?? (status === "published" && !params.authorId && !params.createdBy);
+
+  async function queryFiltered(
+    baseWhere: Where[],
+    limit: number,
+    initialCursor?: string | null,
+  ): Promise<Paper[]> {
+    if (!mrslOnly) {
+      return c.query(pageSpec({ where: baseWhere, orderBy: order }, limit, initialCursor));
+    }
+    const collected: Paper[] = [];
+    let cur = initialCursor ?? null;
+    const batchSize = Math.min(Math.max(limit * 2, 24), 100);
+    for (let round = 0; round < 5 && collected.length <= limit; round++) {
+      const raw = await c.query(pageSpec({ where: baseWhere, orderBy: order }, batchSize, cur));
+      for (const r of raw) {
+        if (isMrslPaper(r)) collected.push(r);
+        if (collected.length > limit) break;
+      }
+      if (raw.length <= batchSize) break;
+      const lastRaw = raw[batchSize - 1];
+      if (!lastRaw) break;
+      cur = cursorFor(lastRaw, order);
+    }
+    return collected;
+  }
 
   // Only one array-contains per query: search > author > research area.
   if (params.q && params.q.trim()) {
     const { primary, fallback } = queryTokens(params.q);
-    let rows = await c.query(
-      pageSpec(
-        { where: [...where, ["searchTokens", "array-contains", primary]], orderBy: order },
-        params.limit,
-        params.cursor,
-      ),
+    let rows = await queryFiltered(
+      [...where, ["searchTokens", "array-contains", primary]],
+      params.limit,
+      params.cursor,
     );
     if (rows.length === 0 && fallback && !params.cursor) {
-      rows = await c.query(
-        pageSpec(
-          { where: [...where, ["searchTokens", "array-contains", fallback]], orderBy: order },
-          params.limit,
-          null,
-        ),
+      rows = await queryFiltered(
+        [...where, ["searchTokens", "array-contains", fallback]],
+        params.limit,
+        null,
       );
     }
     return toPage(rows, params.limit, order, toPaperPublic);
@@ -78,7 +107,7 @@ async function runListPapers(params: PapersListParams): Promise<Page<PaperPublic
   else if (params.researchAreaId)
     where.push(["researchAreaIds", "array-contains", params.researchAreaId]);
 
-  const rows = await c.query(pageSpec({ where, orderBy: order }, params.limit, params.cursor));
+  const rows = await queryFiltered(where, params.limit, params.cursor);
   return toPage(rows, params.limit, order, toPaperPublic);
 }
 
@@ -92,6 +121,7 @@ const listPublishedPapersCached = cachedRead(
     q: string,
     limit: number,
     cursor: string,
+    mrslOnly: boolean,
   ): Promise<Page<PaperPublic>> =>
     runListPapers({
       status: "published",
@@ -102,6 +132,7 @@ const listPublishedPapersCached = cachedRead(
       q: q || null,
       limit,
       cursor: cursor || null,
+      mrslOnly,
     }),
   { tags: [CACHE_TAGS.papers, CACHE_TAGS.papersList], revalidate: CACHE_TTL.catalog },
 );
@@ -109,6 +140,7 @@ const listPublishedPapersCached = cachedRead(
 export async function listPapers(params: PapersListParams): Promise<Page<PaperPublic>> {
   const status = params.status ?? "published";
   if (status === "published" && !params.createdBy) {
+    const mrslOnly = params.mrslOnly ?? !params.authorId;
     return listPublishedPapersCached(
       params.year ?? 0,
       params.type ?? "",
@@ -117,6 +149,7 @@ export async function listPapers(params: PapersListParams): Promise<Page<PaperPu
       params.q?.trim() ?? "",
       params.limit,
       params.cursor ?? "",
+      mrslOnly,
     );
   }
   return runListPapers(params);
@@ -147,9 +180,9 @@ const listFeaturedPapersCached = cachedRead(
         ["featured", "==", true],
       ],
       orderBy: ORDER,
-      limit,
+      limit: Math.max(limit * 3, 12),
     });
-    return rows.map(toPaperPublic);
+    return rows.filter(isMrslPaper).slice(0, limit).map(toPaperPublic);
   },
   { tags: [CACHE_TAGS.papers, CACHE_TAGS.papersFeatured], revalidate: CACHE_TTL.catalog },
 );
@@ -162,8 +195,12 @@ const listRecentPapersCached = cachedRead(
   ["papers-recent"],
   async (limit: number): Promise<PaperPublic[]> => {
     const c = await col();
-    const rows = await c.query({ where: [["status", "==", "published"]], orderBy: ORDER, limit });
-    return rows.map(toPaperPublic);
+    const rows = await c.query({
+      where: [["status", "==", "published"]],
+      orderBy: ORDER,
+      limit: Math.max(limit * 3, 18),
+    });
+    return rows.filter(isMrslPaper).slice(0, limit).map(toPaperPublic);
   },
   { tags: [CACHE_TAGS.papers, CACHE_TAGS.papersRecent], revalidate: CACHE_TTL.catalog },
 );
@@ -211,7 +248,7 @@ const listPaperYearsCached = cachedRead(
       orderBy: [["year", "desc"]],
       limit: 400,
     });
-    return [...new Set(rows.map((r) => r.year))];
+    return [...new Set(rows.filter(isMrslPaper).map((r) => r.year))];
   },
   { tags: [CACHE_TAGS.papers, CACHE_TAGS.papersYears], revalidate: CACHE_TTL.facets },
 );

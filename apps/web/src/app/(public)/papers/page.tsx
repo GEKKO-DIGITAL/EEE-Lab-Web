@@ -22,7 +22,7 @@ export default async function PapersPage({
   const { author } = await searchParams;
   const authorId = typeof author === "string" && author ? author : null;
   const [initialPage, years, areas, authorPerson] = await Promise.all([
-    listPapers({ limit: DEFAULT_PAGE_SIZE, authorId }),
+    listPapers({ limit: DEFAULT_PAGE_SIZE, authorId, mrslOnly: true }),
     listPaperYears(),
     listResearchAreas(),
     authorId ? getPersonById(authorId) : Promise.resolve(null),

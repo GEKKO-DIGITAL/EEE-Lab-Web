@@ -48,6 +48,7 @@ const schema = z.object({
   abstract: z.string().trim().max(20_000),
   tags: z.string().trim().max(600),
   featured: z.boolean(),
+  mrslAffiliated: z.boolean(),
 });
 type Values = z.infer<typeof schema>;
 
@@ -94,6 +95,7 @@ export function PaperForm({
       abstract: paper?.abstract ?? "",
       tags: paper?.tags.join(", ") ?? "",
       featured: paper?.featured ?? false,
+      mrslAffiliated: paper ? paper.mrslAffiliated !== false : true,
     },
   });
 
@@ -126,6 +128,7 @@ export function PaperForm({
               .filter(Boolean)
               .slice(0, 12),
             featured: canFeature ? v.featured : (paper?.featured ?? false),
+            mrslAffiliated: v.mrslAffiliated,
           },
         });
         if (res.ok) {
@@ -325,6 +328,28 @@ export function PaperForm({
                 </FormControl>
                 <FormDescription>Comma-separated, up to 12.</FormDescription>
                 <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="mrslAffiliated"
+            render={({ field }) => (
+              <FormItem className="flex flex-row items-start gap-2.5 space-y-0 rounded-lg border p-3.5">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value}
+                    disabled={pending}
+                    onCheckedChange={(v) => field.onChange(v === true)}
+                  />
+                </FormControl>
+                <div className="flex flex-col gap-0.5 leading-none">
+                  <FormLabel className="cursor-pointer font-medium">MRSL affiliated</FormLabel>
+                  <FormDescription className="text-xs">
+                    Include this paper in the public MRSL Publications section (/papers). Leave
+                    unchecked if it should only appear on author profiles.
+                  </FormDescription>
+                </div>
               </FormItem>
             )}
           />

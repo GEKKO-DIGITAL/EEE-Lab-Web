@@ -148,6 +148,6 @@ export const config = {
   matcher: [
     // Everything except static assets, Next internals, Socket.IO realtime path,
     // and multipart upload streams.
-    "/((?!_next/static|_next/image|api/realtime|api/uploads/image$|api/registration/proof$|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
+    "/((?!_next/static|_next/image|api/realtime|api/uploads/image$|api/uploads/cv$|api/registration/proof$|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
   ],
 };
