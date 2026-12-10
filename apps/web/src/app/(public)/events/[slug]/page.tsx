@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { isMember } from "@eee/rbac";
 
+import { JsonLd } from "@/components/shared/json-ld";
 import { Button } from "@/components/ui/button";
 import { audienceAllows } from "@/features/events/audience";
 import { EventDetail } from "@/features/events/components/event-detail";
@@ -11,6 +12,7 @@ import { RegisterButton } from "@/features/events/components/register-button";
 import { getEventBySlug, getRegistration, toEventPublic } from "@/features/events/events.repo";
 import { getPeopleByIds, toPublic } from "@/features/people/people.repo";
 import { getViewer } from "@/lib/auth/session";
+import { buildBreadcrumbJsonLd, buildEventJsonLd, seoImageUrl } from "@/lib/seo";
 
 export const revalidate = 300;
 
@@ -18,9 +20,30 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const e = await getEventBySlug(slug);
-  if (!e || e.status !== "published") notFound();
-  return { title: e.title, description: e.summary ?? undefined };
+  const raw = await getEventBySlug(slug);
+  if (!raw || raw.status !== "published") notFound();
+  if (raw.audience !== "public") return { title: "Event", robots: { index: false, follow: false } };
+  const e = await toEventPublic(raw);
+  const img = seoImageUrl(e.coverUrl);
+  const canonical = `/events/${e.slug}`;
+  return {
+    title: e.title,
+    description: e.summary ?? undefined,
+    alternates: { canonical },
+    openGraph: {
+      type: "website",
+      title: e.title,
+      description: e.summary ?? undefined,
+      url: canonical,
+      ...(img ? { images: [{ url: img, alt: e.title }] } : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: e.title,
+      description: e.summary ?? undefined,
+      ...(img ? { images: [img] } : {}),
+    },
+  };
 }
 
 export default async function EventPage({ params }: Props) {
@@ -75,12 +98,26 @@ export default async function EventPage({ params }: Props) {
     ) : null;
 
   return (
-    <EventDetail
-      event={event}
-      organizers={organizers}
-      backHref="/events"
-      backLabel="Events"
-      action={action}
-    />
+    <>
+      {raw.audience === "public" ? (
+        <>
+          <JsonLd data={buildEventJsonLd(event, organizers)} />
+          <JsonLd
+            data={buildBreadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: "Events", path: "/events" },
+              { name: event.title, path: `/events/${event.slug}` },
+            ])}
+          />
+        </>
+      ) : null}
+      <EventDetail
+        event={event}
+        organizers={organizers}
+        backHref="/events"
+        backLabel="Events"
+        action={action}
+      />
+    </>
   );
 }

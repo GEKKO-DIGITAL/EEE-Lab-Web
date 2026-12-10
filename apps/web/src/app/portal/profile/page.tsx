@@ -14,6 +14,7 @@ import {
   listGraduationRequestsPage,
 } from "@/features/graduation/graduation.repo";
 import { toGraduationRequestSummary } from "@/features/graduation/presenters";
+import { listPapersByAuthor } from "@/features/papers/papers.repo";
 import { ProfileAvatarEditor } from "@/features/people/components/profile-avatar-editor";
 import { ProfileForm } from "@/features/people/components/profile-form";
 import {
@@ -85,15 +86,26 @@ export default async function ProfilePage() {
   const showPendingApprovals = canEditFullProfile;
   const showSupervisor = user.role === "student" && person.type === "student";
 
-  const [me, contact, graduationRequest, supervisorRequest, allocatedSupervisor, pendingApprovals] =
-    await Promise.all([
-      toMember(person),
-      getPrivateContact(person.id),
-      showSupervisor ? getGraduationRequest(person.id) : Promise.resolve(null),
-      showSupervisor ? getSupervisorRequest(person.id) : Promise.resolve(null),
-      person.supervisorPersonId ? getPersonById(person.supervisorPersonId) : Promise.resolve(null),
-      showPendingApprovals ? loadPendingApprovals() : Promise.resolve([] as PendingApprovalRow[]),
-    ]);
+  const [
+    me,
+    contact,
+    graduationRequest,
+    supervisorRequest,
+    allocatedSupervisor,
+    pendingApprovals,
+    linkedPapers,
+  ] = await Promise.all([
+    toMember(person),
+    getPrivateContact(person.id),
+    showSupervisor ? getGraduationRequest(person.id) : Promise.resolve(null),
+    showSupervisor ? getSupervisorRequest(person.id) : Promise.resolve(null),
+    person.supervisorPersonId ? getPersonById(person.supervisorPersonId) : Promise.resolve(null),
+    showPendingApprovals ? loadPendingApprovals() : Promise.resolve([] as PendingApprovalRow[]),
+    listPapersByAuthor(person.id, 50).catch((err) => {
+      console.error("[portal/profile] failed to load linked papers", err);
+      return [];
+    }),
+  ]);
   const currentYear = getDhakaYear();
   const graduationSummary = toGraduationRequestSummary(graduationRequest);
   const inGraduationGrace = showSupervisor && isInGraduationGraceWindow(person);
@@ -189,6 +201,7 @@ export default async function ProfilePage() {
       <ProfileForm
         person={me}
         contact={contact}
+        linkedPapers={linkedPapers}
         pendingRequestCount={pendingRequestCount}
         requestsTabLabel={showPendingApprovals ? "Pending Approvals" : "Requests"}
         requests={

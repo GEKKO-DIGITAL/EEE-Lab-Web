@@ -3,6 +3,9 @@ import { PAPER_TYPE_LABEL } from "@eee/schemas";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronRight, Globe2, Landmark } from "lucide-react";
 
+import { JsonLd } from "@/components/shared/json-ld";
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
+
 import {
   advisorySeatOf,
   ALUMNI_SPOTLIGHT_LIMIT,
@@ -48,9 +51,12 @@ import { cn } from "@/lib/utils";
 
 export const revalidate = 600;
 
-export default function HomePage() {
+export default async function HomePage() {
+  const settings = await getSiteSettings().catch(() => null);
   return (
     <div className="stream-in">
+      <JsonLd data={buildOrganizationJsonLd(settings)} />
+      <JsonLd data={buildWebSiteJsonLd(settings)} />
       <Hero />
       <Suspense fallback={null}>
         <NewsTicker />

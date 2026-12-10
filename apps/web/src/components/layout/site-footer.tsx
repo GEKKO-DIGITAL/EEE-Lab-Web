@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { IiucCrest, Logo } from "@/components/eee/logo";
-import { EmailLink } from "@/components/shared/email-link";
 import { QbitKernelsMark } from "@/components/shared/qbitkernels-mark";
 import { SocialLinks } from "@/components/shared/social-links";
 import { FOOTER_NAV } from "@/config/nav";
@@ -41,12 +40,6 @@ export async function SiteFooter() {
           <p className="max-w-xs text-pretty text-sm text-sky-100/80">{siteConfig.description}</p>
           <address className="text-sm not-italic text-sky-100/80">
             {address}
-            {email ? (
-              <>
-                <br />
-                <EmailLink address={email} className="hover:text-white" />
-              </>
-            ) : null}
             {phone ? (
               <>
                 <br />
@@ -54,7 +47,7 @@ export async function SiteFooter() {
               </>
             ) : null}
           </address>
-          <SocialLinks social={s?.social} tone="inverse" />
+          <SocialLinks email={email} social={s?.social} tone="inverse" />
         </div>
         {FOOTER_NAV.map((group) => (
           <nav key={group.heading} aria-label={group.heading} className="flex flex-col gap-2.5">

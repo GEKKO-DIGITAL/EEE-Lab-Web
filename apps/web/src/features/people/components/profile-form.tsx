@@ -13,6 +13,7 @@ import {
   PERSON_GENDER_LABEL,
   personGender,
   isAcademicProfile,
+  type PaperPublic,
   type PersonPrivateContact,
   type PersonPublic,
 } from "@eee/schemas";
@@ -111,6 +112,7 @@ export function ProfileForm({
   requests,
   pendingRequestCount = 0,
   requestsTabLabel = "Requests",
+  linkedPapers = [],
 }: {
   person: PersonPublic;
   contact: PersonPrivateContact | null;
@@ -118,6 +120,8 @@ export function ProfileForm({
   requests?: ReactNode;
   pendingRequestCount?: number;
   requestsTabLabel?: string;
+  /** Published lab papers linked to this person via authorIds. */
+  linkedPapers?: PaperPublic[];
 }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -263,12 +267,11 @@ export function ProfileForm({
 
   const formId = "my-profile-form";
 
+  const publicationsBadge = pubCount + linkedPapers.length || undefined;
   const tabOptions: Array<{ value: string; label: string; badge?: number }> = [
     { value: "profile", label: "Profile" },
     ...(isAcademic ? [{ value: "academic", label: "Academic" }] : []),
-    ...(isAcademic
-      ? [{ value: "publications", label: "Publications", badge: pubCount || undefined }]
-      : []),
+    { value: "publications", label: "Publications", badge: publicationsBadge },
     { value: "links", label: "Links & CV" },
     {
       value: "requests",
@@ -328,16 +331,14 @@ export function ProfileForm({
                 Academic
               </TabsTrigger>
             ) : null}
-            {isAcademic ? (
-              <TabsTrigger value="publications" className={tabTriggerClass}>
-                <span>Publications</span>
-                {pubCount > 0 ? (
-                  <span className="num bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none">
-                    {pubCount}
-                  </span>
-                ) : null}
-              </TabsTrigger>
-            ) : null}
+            <TabsTrigger value="publications" className={tabTriggerClass}>
+              <span>Publications</span>
+              {publicationsBadge ? (
+                <span className="num bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none">
+                  {publicationsBadge}
+                </span>
+              ) : null}
+            </TabsTrigger>
             <TabsTrigger value="links" className={tabTriggerClass}>
               Links &amp; CV
             </TabsTrigger>
@@ -679,25 +680,29 @@ export function ProfileForm({
             </TabsContent>
           ) : null}
 
-          {isAcademic ? (
-            <TabsContent value="publications" className="mt-0 flex flex-col gap-6">
-              <Fieldset
-                title="Research publications"
-                description="Keep your journal articles, conference papers, and book chapters in one dedicated section. Click a row to edit full details."
-              >
-                <ProfilePublicationsEditor
-                  items={publications}
-                  onChange={(next) => {
-                    setPublications(next);
-                    setPubError(null);
-                    setExtraDirty(true);
-                  }}
-                  disabled={pending}
-                  error={pubError}
-                />
-              </Fieldset>
-            </TabsContent>
-          ) : null}
+          <TabsContent value="publications" className="mt-0 flex flex-col gap-6">
+            <Fieldset
+              title="Research publications"
+              description={
+                isAcademic
+                  ? "Lab papers linked to you appear first. You can also add CV entries below."
+                  : "Approved lab papers where you are a linked author appear here."
+              }
+            >
+              <ProfilePublicationsEditor
+                items={publications}
+                linkedPapers={linkedPapers}
+                showManualEditor={isAcademic}
+                onChange={(next) => {
+                  setPublications(next);
+                  setPubError(null);
+                  setExtraDirty(true);
+                }}
+                disabled={pending}
+                error={pubError}
+              />
+            </Fieldset>
+          </TabsContent>
 
           <TabsContent value="links" className="mt-0 flex flex-col gap-6">
             <Fieldset

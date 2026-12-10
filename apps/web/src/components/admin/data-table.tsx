@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { isClickThroughBlocked } from "@/lib/ui/block-click-through";
 import { cn } from "@/lib/utils";
 
 export type { ColumnDef };
@@ -131,9 +132,10 @@ export function DataTable<T>({
                   key={row.id}
                   className={cn(clickable && "cursor-pointer")}
                   onClick={(e) => {
+                    if (isClickThroughBlocked()) return;
                     if (
                       (e.target as HTMLElement).closest(
-                        "a,button,[role=menuitem],[role=option],[data-no-row],[data-radix-popper-content-wrapper],[data-slot=popover-content],[data-slot=dialog-content]",
+                        "a,button,[role=menuitem],[role=option],[data-no-row],[data-radix-popper-content-wrapper],[data-slot=popover-content],[data-slot=dialog-content],[data-slot=dialog-overlay]",
                       )
                     )
                       return;

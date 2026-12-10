@@ -68,14 +68,15 @@ export function NewsArticle({
         ) : null}
       </header>
       {item.coverUrl ? (
-        <div className="bg-surface-2 relative aspect-[16/9] w-full overflow-hidden rounded-2xl border">
+        <div className="bg-surface-2 w-full overflow-hidden rounded-2xl border">
           <Image
             src={item.coverUrl}
             alt=""
-            fill
+            width={1600}
+            height={900}
             priority
             sizes="(max-width: 768px) 100vw, 768px"
-            className="object-cover"
+            className="h-auto w-full object-contain"
           />
         </div>
       ) : null}

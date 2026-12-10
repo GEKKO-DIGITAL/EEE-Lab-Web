@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Search, X } from "lucide-react";
 
@@ -8,14 +8,15 @@ import type { SearchDocType } from "@eee/search";
 
 import { Button } from "@/components/ui/button";
 import {
-  CommandDialog,
+  Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { SEARCH_TYPE_LABEL } from "@/features/search/params";
 import { useDebounced } from "@/hooks/use-debounced";
 import { cn } from "@/lib/utils";
@@ -30,11 +31,14 @@ const QUICK_LINKS: { label: string; href: string; type: SearchDocType }[] = [
   { label: "Research areas", href: "/research", type: "research" },
 ];
 
-/** Header search button + ⌘K palette. Results come from `/api/search`. */
+/** Inline header search: type in the navbar field; suggestions open underneath. */
 export function CommandPalette({ className }: { className?: string }) {
   const router = useRouter();
-  const inputWrapRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const desktopInputRef = useRef<HTMLInputElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [q, setQ] = useState("");
   const debounced = useDebounced(q, 150);
   const { data, isFetching } = useSearch(debounced, null, 12);
@@ -43,16 +47,30 @@ export function CommandPalette({ className }: { className?: string }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((o) => !o);
+        const desktop = window.matchMedia("(min-width: 1024px)").matches;
+        if (desktop) {
+          setOpen(true);
+          desktopInputRef.current?.focus();
+          desktopInputRef.current?.select();
+        } else {
+          setMobileOpen(true);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const id = window.requestAnimationFrame(() => mobileInputRef.current?.focus());
+    return () => window.cancelAnimationFrame(id);
+  }, [mobileOpen]);
+
   const go = useCallback(
     (href: string) => {
       setOpen(false);
+      setMobileOpen(false);
       setQ("");
       router.push(href);
     },
@@ -67,71 +85,18 @@ export function CommandPalette({ className }: { className?: string }) {
 
   const hasQuery = debounced.trim().length >= 2;
 
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon"
-        className={cn("lg:hidden", className)}
-        aria-label="Search"
-        onClick={() => setOpen(true)}
-      >
-        <Search className="size-[18px]" />
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => setOpen(true)}
-        className={cn(
-          "text-muted-foreground hidden h-9 w-56 justify-start gap-2 lg:inline-flex",
-          className,
-        )}
-        title="Search (Ctrl+K)"
-      >
-        <Search className="size-4" />
-        <span className="flex-1 text-left text-[13px]">Search people, papers…</span>
-        <kbd
-          aria-hidden="true"
-          className="num bg-muted rounded border px-1.5 py-0.5 text-[10px] font-medium"
-        >
-          ⌘K
-        </kbd>
-      </Button>
-      <CommandDialog
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) setQ("");
-        }}
-        title="Search"
-        description="Search people, papers, events and more"
+  function onSubmitSearch() {
+    const term = q.trim();
+    if (term.length >= 2) go(`/search?q=${encodeURIComponent(term)}`);
+  }
+
+  function Suggestions({ listDomId }: { listDomId: string }) {
+    return (
+      <Command
         shouldFilter={false}
-        className="top-[15%] translate-y-0 sm:max-w-xl"
+        className="[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2"
       >
-        <div ref={inputWrapRef} className="relative">
-          <CommandInput
-            placeholder="Type a name, student ID, paper title…"
-            value={q}
-            onValueChange={setQ}
-            className="pr-16"
-          />
-          {q ? (
-            <button
-              type="button"
-              onClick={() => {
-                setQ("");
-                inputWrapRef.current
-                  ?.querySelector<HTMLInputElement>('[data-slot="command-input"]')
-                  ?.focus();
-              }}
-              className="text-muted-foreground hover:bg-accent hover:text-foreground absolute right-10 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full"
-              aria-label="Clear search"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
-        <CommandList className="max-h-[60vh]">
+        <CommandList id={listDomId} className="max-h-[min(60vh,22rem)]">
           {hasQuery && !isFetching && (data?.length ?? 0) === 0 ? (
             <CommandEmpty>Nothing found. Try a different spelling.</CommandEmpty>
           ) : null}
@@ -180,7 +145,151 @@ export function CommandPalette({ className }: { className?: string }) {
             </>
           ) : null}
         </CommandList>
-      </CommandDialog>
-    </>
+      </Command>
+    );
+  }
+
+  return (
+    <div className={cn("inline-flex items-center", className)}>
+      {/* Mobile: icon opens a compact suggestions panel with its own field */}
+      <Popover
+        open={mobileOpen}
+        onOpenChange={(next) => {
+          setMobileOpen(next);
+          if (!next) setQ("");
+        }}
+      >
+        <PopoverAnchor asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            aria-label="Search"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen(true)}
+          >
+            <Search className="size-[18px]" />
+          </Button>
+        </PopoverAnchor>
+        <PopoverContent
+          align="end"
+          sideOffset={8}
+          collisionPadding={12}
+          className="w-[min(calc(100vw-1.5rem),22rem)] p-0 shadow-lg lg:hidden"
+        >
+          <div className="relative border-b px-3 py-2">
+            <Search className="text-muted-foreground pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2" />
+            <Input
+              ref={mobileInputRef}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onSubmitSearch();
+                }
+              }}
+              placeholder="Search people, papers…"
+              className="h-9 border-0 bg-transparent pl-8 pr-8 shadow-none focus-visible:ring-0"
+              aria-autocomplete="list"
+              aria-controls={`${listId}-mobile`}
+            />
+            {q ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQ("");
+                  mobileInputRef.current?.focus();
+                }}
+                className="text-muted-foreground hover:bg-accent hover:text-foreground absolute right-4 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full"
+                aria-label="Clear search"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : null}
+          </div>
+          <Suggestions listDomId={`${listId}-mobile`} />
+        </PopoverContent>
+      </Popover>
+
+      {/* Desktop: type directly in the navbar; suggestions drop under the field */}
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next && document.activeElement !== desktopInputRef.current) setQ("");
+        }}
+      >
+        <PopoverAnchor asChild>
+          <div className="relative hidden lg:block">
+            <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
+            <Input
+              ref={desktopInputRef}
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setOpen(true);
+              }}
+              onFocus={() => setOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setOpen(false);
+                  desktopInputRef.current?.blur();
+                  return;
+                }
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onSubmitSearch();
+                }
+              }}
+              placeholder="Search people, papers…"
+              className="h-9 w-72 pl-9 pr-14 text-[13px] xl:w-80"
+              title="Search (Ctrl+K)"
+              aria-expanded={open}
+              aria-controls={`${listId}-desktop`}
+              aria-autocomplete="list"
+              role="combobox"
+            />
+            {q ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQ("");
+                  setOpen(true);
+                  desktopInputRef.current?.focus();
+                }}
+                className="text-muted-foreground hover:bg-accent hover:text-foreground absolute right-9 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full"
+                aria-label="Clear search"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : (
+              <kbd
+                aria-hidden="true"
+                className="num text-muted-foreground pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border px-1.5 py-0.5 text-[10px] font-medium"
+              >
+                ⌘K
+              </kbd>
+            )}
+          </div>
+        </PopoverAnchor>
+        <PopoverContent
+          align="end"
+          side="bottom"
+          sideOffset={8}
+          collisionPadding={12}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={(e) => {
+            const t = e.target as HTMLElement | null;
+            if (t && desktopInputRef.current?.contains(t)) e.preventDefault();
+          }}
+          className="hidden w-80 p-0 shadow-lg lg:block xl:w-[22rem]"
+        >
+          <Suggestions listDomId={`${listId}-desktop`} />
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }

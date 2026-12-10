@@ -73,7 +73,9 @@ export function PortalSidebar({
                     aria-label={
                       item.badgeKey === "pendingSupervisorRequests"
                         ? `${badge} pending supervisor ${badge === 1 ? "request" : "requests"}`
-                        : undefined
+                        : item.badgeKey === "pendingPaperReviews"
+                          ? `${badge} paper${badge === 1 ? "" : "s"} awaiting review`
+                          : undefined
                     }
                   >
                     {badge > 99 ? "99+" : badge}

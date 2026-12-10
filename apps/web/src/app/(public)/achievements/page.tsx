@@ -4,11 +4,14 @@ import type { Metadata } from "next";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { listAchievements } from "@/features/achievements/achievements.repo";
 import { AchievementsBrowser } from "@/features/achievements/components/achievements-browser";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Achievements",
-  description: "Awards, grants, competition wins and recognitions earned by our people.",
-};
+  description:
+    "Academic awards, Top 2% Scientist recognitions, grants, fellowships, and competition wins earned by faculty, students, and alumni of MRSL, IIUC.",
+  path: "/achievements",
+});
 export const revalidate = 1800;
 
 export default async function AchievementsPage() {

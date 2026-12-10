@@ -46,7 +46,7 @@ const optionalUrl = z
 const schema = z.object({
   title: z.string().trim().min(3, "Give the project a title").max(200),
   type: projectType,
-  year: z.coerce.number<number>().int().min(1950).max(2100),
+  year: z.number().int().min(1950).max(2100),
   summary: z.string().trim().max(600, "Keep the summary under 600 characters"),
   abstract: z.string().trim().max(20_000),
   tags: z.string().trim().max(600),
@@ -206,7 +206,16 @@ export function ProjectForm({
                 <FormItem>
                   <FormLabel>Year</FormLabel>
                   <FormControl>
-                    <Input type="number" inputMode="numeric" className="num" {...field} />
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      className="num"
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      value={Number.isFinite(field.value) ? field.value : ""}
+                      onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
