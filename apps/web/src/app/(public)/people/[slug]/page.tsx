@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Mail, Phone } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Download, Mail, Phone } from "lucide-react";
 
 import { isMember, isPublicRouteDisabled, isStaff } from "@eee/rbac";
 import {
@@ -398,11 +398,17 @@ export default async function PersonPage({ params }: Props) {
               ))}
             </div>
           ) : null}
-          {externalLinks.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
+          {externalLinks.length > 0 || person.cvPath ? (
+            <div className="flex flex-wrap items-center gap-2">
               {externalLinks.map(({ key, label, Icon }) => (
                 <LinkButton key={key} href={person.links[key]!} icon={Icon} label={label} />
               ))}
+              {person.cvPath ? (
+                <CvDownloadButton
+                  href={cvDownloadHref(person.cvPath, person.slug)}
+                  fileName={`${person.slug}-cv.pdf`}
+                />
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -600,6 +606,34 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <dt className="text-muted-foreground text-xs">{label}</dt>
       <dd className="font-medium">{children}</dd>
     </div>
+  );
+}
+
+function cvDownloadHref(url: string, slug: string): string {
+  const fileName = `${slug}-cv.pdf`;
+  if (url.startsWith("/api/media/") || url.includes("supabase.co/storage/")) {
+    const sep = url.includes("?") ? "&" : "?";
+    return `${url}${sep}download=${encodeURIComponent(fileName)}`;
+  }
+  return url;
+}
+
+function CvDownloadButton({ href, fileName }: { href: string; fileName: string }) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      asChild
+      className="group/cv press rounded-full border-emerald-200/90 bg-emerald-50 px-3.5 font-medium text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+    >
+      <a href={href} download={fileName} target="_blank" rel="noopener noreferrer">
+        CV
+        <Download
+          className="ease-out-quart size-4 transition-transform duration-200 group-hover/cv:translate-y-0.5"
+          aria-hidden="true"
+        />
+      </a>
+    </Button>
   );
 }
 

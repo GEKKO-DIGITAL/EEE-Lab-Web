@@ -125,6 +125,7 @@ export function buildPersonDoc(
     otherInfo:
       input.otherInfo !== undefined ? blank(input.otherInfo) : (ctx.existing?.otherInfo ?? null),
     photoPath: ctx.existing?.photoPath ?? null,
+    cvPath: ctx.existing?.cvPath ?? null,
     links: input.links
       ? (Object.fromEntries(
           Object.entries(input.links).filter(([, v]) => typeof v === "string" && v.trim()),

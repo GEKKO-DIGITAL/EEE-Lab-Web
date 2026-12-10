@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { updateMyProfileAction } from "@/features/people/actions";
 import { ContactListFields } from "@/features/people/components/contact-list-fields";
+import { CvUploadField, type CvUploadValue } from "@/features/people/components/cv-upload-field";
 import {
   ProfilePublicationsEditor,
   serializePublicationDrafts,
@@ -108,6 +109,10 @@ export function ProfileForm({
     toPublicationDrafts(person.researchPublications),
   );
   const [pubError, setPubError] = useState<string | null>(null);
+  const [cv, setCv] = useState<CvUploadValue>({
+    cvId: undefined,
+    previewUrl: person.cvPath ?? null,
+  });
   const [extraDirty, setExtraDirty] = useState(false);
 
   const form = useForm<Values>({
@@ -193,12 +198,18 @@ export function ProfileForm({
         },
         contactEmails: emails,
         contactPhones: phones,
+        cvMediaId: cv.cvId,
       });
       if (res.ok) {
         toast.success("Profile saved", { description: "Your public page has been updated." });
         form.reset(v);
         setContactEmails(emails);
         setContactPhones(phones);
+        setCv((prev) => ({
+          cvId: undefined,
+          previewUrl: prev.previewUrl,
+          fileName: prev.fileName,
+        }));
         if (isAcademic) {
           setAcademicInterests(nextInterests);
           setTeachingExpertise(nextTeaching);
@@ -439,6 +450,20 @@ export function ProfileForm({
             </div>
           </Fieldset>
         ) : null}
+
+        <Fieldset
+          title="Curriculum Vitae (CV)"
+          description="Optional PDF download button shown alongside your profile links."
+        >
+          <CvUploadField
+            value={cv}
+            onChange={(next) => {
+              setCv(next);
+              setExtraDirty(true);
+            }}
+            disabled={pending}
+          />
+        </Fieldset>
 
         <Fieldset title="Links" description="Public. Leave blank to hide.">
           <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">

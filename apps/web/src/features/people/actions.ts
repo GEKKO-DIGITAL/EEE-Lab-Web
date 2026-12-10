@@ -18,7 +18,7 @@ import { CACHE_TAGS, entityTag, personTypeTag } from "@/lib/cache";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
-import { withCoverUpdate } from "@/lib/media/commit";
+import { withCoverUpdate, withCvUpdate } from "@/lib/media/commit";
 
 const clean = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
@@ -123,7 +123,7 @@ export async function updateMyProfileAction(input: unknown) {
     const {
       coverPath: nextPhotoPath,
       change: photoChange,
-      result: now,
+      result: { cvPath: nextCvPath, change: cvChange, result: now },
     } = await withCoverUpdate(
       {
         kind: "person-photo",
@@ -132,26 +132,41 @@ export async function updateMyProfileAction(input: unknown) {
         actor: user,
       },
       async ({ coverPath }) =>
-        updatePersonWithPrivateContact(
-          person.id,
-          { ...patch, photoPath: coverPath },
+        withCvUpdate(
           {
-            ...existing,
-            // Keep private first entries in sync for office-only tools that still read them.
-            phone: contactPhones[0] ?? null,
-            personalEmail: contactEmails[0] ?? null,
+            cvId: data.cvMediaId,
+            previousPath: person.cvPath,
+            actor: user,
           },
+          async ({ cvPath }) =>
+            updatePersonWithPrivateContact(
+              person.id,
+              { ...patch, photoPath: coverPath, cvPath },
+              {
+                ...existing,
+                // Keep private first entries in sync for office-only tools that still read them.
+                phone: contactPhones[0] ?? null,
+                personalEmail: contactEmails[0] ?? null,
+              },
+            ),
         ),
     );
 
     try {
       await upsertSearchDoc(
-        personToSearchDoc({ ...person, ...patch, photoPath: nextPhotoPath, updatedAt: now }, now),
+        personToSearchDoc(
+          { ...person, ...patch, photoPath: nextPhotoPath, cvPath: nextCvPath, updatedAt: now },
+          now,
+        ),
         `person_${person.id}`,
       );
     } catch (err) {
       console.error("[profile.update] failed to refresh search doc", err);
     }
+
+    const mediaDiff: Record<string, string> = {};
+    if (photoChange !== "unchanged") mediaDiff.photo = photoChange;
+    if (cvChange !== "unchanged") mediaDiff.cv = cvChange;
 
     await writeAudit({
       actor: user,
@@ -159,7 +174,7 @@ export async function updateMyProfileAction(input: unknown) {
       targetType: "person",
       targetId: person.id,
       targetLabel: person.fullName,
-      ...(photoChange !== "unchanged" ? { diff: { photo: photoChange } } : {}),
+      ...(Object.keys(mediaDiff).length > 0 ? { diff: mediaDiff } : {}),
       ...(await requestMeta()),
     });
     revalidateTag(entityTag.person(person.slug));

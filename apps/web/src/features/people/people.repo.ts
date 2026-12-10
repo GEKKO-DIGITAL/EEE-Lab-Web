@@ -136,9 +136,21 @@ async function resolvePhotoUrl(id: string, photoPath: string | null): Promise<st
   });
 }
 
+async function resolveCvUrl(id: string, cvPath: string | null | undefined): Promise<string | null> {
+  if (!cvPath) return null;
+  if (cvPath.startsWith("/") || /^https?:\/\//i.test(cvPath)) return cvPath;
+  return resolveUrl(cvPath).catch((err) => {
+    console.error("[people] failed to resolve cv url", { id, err });
+    return null;
+  });
+}
+
 export async function toPublic(p: Person): Promise<PersonPublic> {
   const person = hydratePersonDefaults(p);
-  const photoPath = await resolvePhotoUrl(person.id, person.photoPath);
+  const [photoPath, cvPath] = await Promise.all([
+    resolvePhotoUrl(person.id, person.photoPath),
+    resolveCvUrl(person.id, person.cvPath),
+  ]);
   return {
     id: person.id,
     slug: person.slug,
@@ -175,6 +187,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     labRole: person.labRole,
     staffId: person.staffId ?? null,
     photoPath,
+    cvPath,
     supervisorKey: person.supervisorKey,
     supervisorPersonId: person.supervisorPersonId ?? null,
     thesisTeam: person.thesisTeam,

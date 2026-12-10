@@ -83,6 +83,20 @@ export function mediaPathOf(kind: MediaKind, id: string): string {
   return `media/${kind}/${id}.webp`;
 }
 
+/** Build a canonical server-only storage path for an uploaded profile CV PDF. */
+export function cvPathOf(id: string): string {
+  return `media/person-cv/${id}.pdf`;
+}
+
+/** Parse a `media/person-cv/<id>.pdf` storage path, or return null if it isn't one. */
+export function parseCvPath(path: string): { id: string } | null {
+  const m = /^media\/person-cv\/([A-Za-z0-9_-]+)\.pdf$/.exec(path);
+  if (!m) return null;
+  const [, rawId] = m;
+  if (!rawId || !mediaIdSchema.safeParse(rawId).success) return null;
+  return { id: rawId };
+}
+
 /** Parse a `media/<kind>/<id>.webp` storage path, or return null if it isn't one. */
 export function parseMediaPath(path: string): { kind: MediaKind; id: string } | null {
   const m = /^media\/([a-z-]+)\/([A-Za-z0-9_-]+)\.webp$/.exec(path);
@@ -161,7 +175,9 @@ export async function resolveUrl(
   if (/^https?:\/\//.test(path)) return path;
   if (env.DATA_SOURCE === "memory") {
     const parsed = parseMediaPath(path);
-    return parsed ? `/api/media/${parsed.kind}/${parsed.id}` : null;
+    if (parsed) return `/api/media/${parsed.kind}/${parsed.id}`;
+    const cv = parseCvPath(path);
+    return cv ? `/api/media/person-cv/${cv.id}` : null;
   }
 
   if (isProofPath(path) || opts.private) {

@@ -31,7 +31,7 @@ import { requirePermission, requestMeta } from "@/lib/auth/guards";
 import { buildPersonDoc } from "@/lib/domain/person";
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
-import { dropMediaObject, withCoverUpdate } from "@/lib/media/commit";
+import { dropMediaObject, withCoverUpdate, withCvUpdate } from "@/lib/media/commit";
 
 const saveInput = z.object({ id: z.string().min(1).optional(), data: personAdminInput });
 /** Auth gate first — full body validation runs only after peer-admin checks. */
@@ -166,7 +166,10 @@ export async function savePersonAction(raw: unknown) {
         });
     }
 
-    const { change: photoChange } = await withCoverUpdate(
+    const {
+      change: photoChange,
+      result: { change: cvChange },
+    } = await withCoverUpdate(
       {
         kind: "person-photo",
         mediaId: input.data.photoMediaId,
@@ -174,10 +177,20 @@ export async function savePersonAction(raw: unknown) {
         actor,
         canOverrideOwner: true,
       },
-      async ({ coverPath }) => {
-        person.photoPath = coverPath;
-        await savePerson(person);
-      },
+      async ({ coverPath }) =>
+        withCvUpdate(
+          {
+            cvId: input.data.cvMediaId,
+            previousPath: existing?.cvPath,
+            actor,
+            canOverrideOwner: true,
+          },
+          async ({ cvPath }) => {
+            person.photoPath = coverPath;
+            person.cvPath = cvPath;
+            await savePerson(person);
+          },
+        ),
     );
     await upsertSearchDoc(personToSearchDoc(person, now));
     if (existing && existing.fullName !== person.fullName) await fanOutPersonRename(person);
@@ -197,8 +210,10 @@ export async function savePersonAction(raw: unknown) {
     }
 
     const fieldDiff = existing ? diffOf(existing, person) : null;
-    const diff =
-      photoChange !== "unchanged" ? { ...(fieldDiff ?? {}), photo: photoChange } : fieldDiff;
+    const diffExtra: Record<string, unknown> = { ...(fieldDiff ?? {}) };
+    if (photoChange !== "unchanged") diffExtra.photo = photoChange;
+    if (cvChange !== "unchanged") diffExtra.cv = cvChange;
+    const diff = Object.keys(diffExtra).length > 0 ? diffExtra : null;
     await writeAudit({
       actor,
       action: existing ? "person.update" : "person.create",
@@ -263,7 +278,7 @@ export async function deletePersonAction(raw: unknown) {
       if (user) await updateUser(user.uid, { personId: null });
     }
     await deletePerson(id);
-    await dropMediaObject(person.photoPath);
+    await Promise.all([dropMediaObject(person.photoPath), dropMediaObject(person.cvPath)]);
     await upsertSearchDoc(null, `person_${id}`);
     await writeAudit({
       actor,

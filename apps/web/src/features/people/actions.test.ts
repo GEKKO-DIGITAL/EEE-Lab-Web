@@ -43,7 +43,7 @@ import {
 } from "@/features/people/components/profile-publications-editor";
 import { canManageLinkedPerson } from "@/lib/auth/admin-profile-guard";
 import { buildPersonDoc } from "@/lib/domain/person";
-import { mediaPathOf, putObject } from "@/lib/storage";
+import { cvPathOf, mediaPathOf, putObject } from "@/lib/storage";
 
 const NOW = "2026-12-09T00:00:00.000Z";
 
@@ -306,6 +306,57 @@ describe("updateMyProfileAction", () => {
     const removed = await updateMyProfileAction({ photoMediaId: null });
     expect(removed.ok).toBe(true);
     expect((await getPersonById("person-alumni-1"))?.photoPath).toBeNull();
+  });
+
+  it("commits an uploaded CV PDF, blocks another user's cvId, resolves URL, and removes CV", async () => {
+    await savePerson(mkAlumniPerson());
+    sessionState.user = mkAlumniUser();
+
+    // Initially no CV is shown on public profile
+    expect((await toPublic((await getPersonById("person-alumni-1"))!)).cvPath).toBeNull();
+
+    const ownCvId = "OwnCvPdfId1234567890";
+    await putObject(
+      cvPathOf(ownCvId),
+      new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]),
+      "application/pdf",
+      {
+        uploadedBy: "alumni-uid-1",
+        kind: "person-cv",
+        committed: "false",
+        fileName: "nadia-cv.pdf",
+      },
+    );
+
+    const saved = await updateMyProfileAction({ cvMediaId: ownCvId });
+    expect(saved.ok).toBe(true);
+    const updated = await getPersonById("person-alumni-1");
+    expect(updated?.cvPath).toBe(cvPathOf(ownCvId));
+    expect((await toPublic(updated!)).cvPath).toBe(`/api/media/person-cv/${ownCvId}`);
+
+    // Another user's uncommitted CV cannot be claimed (IDOR)
+    const otherCvId = "OtherCvPdf1234567890";
+    await putObject(
+      cvPathOf(otherCvId),
+      new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+      "application/pdf",
+      {
+        uploadedBy: "someone-else",
+        kind: "person-cv",
+        committed: "false",
+        fileName: "other.pdf",
+      },
+    );
+    const idorCv = await updateMyProfileAction({ cvMediaId: otherCvId });
+    expect(idorCv.ok).toBe(false);
+    if (!idorCv.ok) expect(idorCv.error.code).toBe("forbidden");
+
+    // Removing the CV clears cvPath so download button is hidden again
+    const removed = await updateMyProfileAction({ cvMediaId: null });
+    expect(removed.ok).toBe(true);
+    const afterRemove = await getPersonById("person-alumni-1");
+    expect(afterRemove?.cvPath).toBeNull();
+    expect((await toPublic(afterRemove!)).cvPath).toBeNull();
   });
 });
 

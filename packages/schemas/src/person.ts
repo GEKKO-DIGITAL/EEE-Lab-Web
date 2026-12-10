@@ -303,6 +303,8 @@ export const personSchema = baseDoc.extend({
   books: z.array(profileListItem).max(50).optional(),
   otherInfo: profileBioText.nullable().optional(),
   photoPath: storagePath.nullable().default(null),
+  /** Uploaded CV PDF storage path (`media/person-cv/<id>.pdf`); null/omitted hides the download button. */
+  cvPath: storagePath.nullable().optional(),
   links: linksSchema.default({}),
   /** Institutional email shown publicly for teachers only. */
   publicEmail: email.nullable().default(null),
@@ -400,6 +402,8 @@ export const personSelfUpdateInput = z.object({
   contactPhones: contactPhonesInput.optional(),
   /** Undefined keeps the current photo; null removes it; string commits a new upload. */
   photoMediaId: mediaIdSchema.nullable().optional(),
+  /** Undefined keeps the current CV; null removes it; string commits a new uploaded PDF. */
+  cvMediaId: mediaIdSchema.nullable().optional(),
 });
 export type PersonSelfUpdateInput = z.infer<typeof personSelfUpdateInput>;
 
@@ -438,6 +442,8 @@ export const personAdminInput = z.object({
   links: linksSchema.optional(),
   /** Undefined keeps the current photo; null removes it; string commits a new upload. */
   photoMediaId: mediaIdSchema.nullable().optional(),
+  /** Undefined keeps the current CV; null removes it; string commits a new uploaded PDF. */
+  cvMediaId: mediaIdSchema.nullable().optional(),
 });
 export type PersonAdminInput = z.infer<typeof personAdminInput>;
 
@@ -482,6 +488,7 @@ export const personPublicSchema = personSchema.pick({
   labRole: true,
   staffId: true,
   photoPath: true,
+  cvPath: true,
 });
 export type PersonPublic = z.infer<typeof personPublicSchema>;
 

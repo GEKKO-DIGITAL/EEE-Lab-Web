@@ -55,6 +55,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { savePersonAction } from "@/features/people/admin-actions";
 import { ContactListFields } from "@/features/people/components/contact-list-fields";
+import { CvUploadField, type CvUploadValue } from "@/features/people/components/cv-upload-field";
 import {
   ProfilePublicationsEditor,
   serializePublicationDrafts,
@@ -109,6 +110,7 @@ export function PersonForm({
   defaultType = "student",
   backHref,
   photoPreviewUrl = null,
+  cvPreviewUrl = null,
 }: {
   person: Person | null;
   areas: ResearchAreaPublic[];
@@ -116,6 +118,8 @@ export function PersonForm({
   backHref: string;
   /** Resolved browser URL for the current photo (storage paths stay server-only). */
   photoPreviewUrl?: string | null;
+  /** Resolved browser URL for the current CV PDF, if uploaded. */
+  cvPreviewUrl?: string | null;
 }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -124,6 +128,10 @@ export function PersonForm({
   const [photo, setPhoto] = useState<CoverMediaValue>({
     mediaId: undefined,
     previewUrl: photoPreviewUrl,
+  });
+  const [cv, setCv] = useState<CvUploadValue>({
+    cvId: undefined,
+    previewUrl: cvPreviewUrl,
   });
   const [contactEmails, setContactEmails] = useState<string[]>(person?.contactEmails ?? []);
   const [contactPhones, setContactPhones] = useState<string[]>(person?.contactPhones ?? []);
@@ -236,11 +244,17 @@ export function PersonForm({
           contactEmails: cleanItems(contactEmails, 3),
           contactPhones: cleanItems(contactPhones, 3),
           photoMediaId: photo.mediaId,
+          cvMediaId: cv.cvId,
         },
       });
       if (res.ok) {
         toast.success(person ? "Profile updated" : "Profile created");
         setPhoto({ mediaId: undefined, previewUrl: photo.previewUrl });
+        setCv((prev) => ({
+          cvId: undefined,
+          previewUrl: prev.previewUrl,
+          fileName: prev.fileName,
+        }));
         await Promise.all([
           qc.invalidateQueries({ queryKey: ["admin", "table", "people"] }),
           qc.invalidateQueries({ queryKey: keys.people.all }),
@@ -834,6 +848,13 @@ export function PersonForm({
             </FormSection>
           </>
         ) : null}
+
+        <FormSection
+          title="Curriculum Vitae (CV)"
+          description="Optional PDF shown as a CV download button next to the profile links."
+        >
+          <CvUploadField value={cv} onChange={setCv} disabled={pending} />
+        </FormSection>
 
         <FormSection title="Links">
           <div className="grid items-start gap-4 sm:grid-cols-2 sm:gap-5">
