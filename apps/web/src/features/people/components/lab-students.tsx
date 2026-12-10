@@ -1,6 +1,11 @@
 import Link from "next/link";
 
-import type { PersonPublic } from "@eee/schemas";
+import {
+  PERSON_GENDER_LABEL,
+  personGender,
+  type PersonGender,
+  type PersonPublic,
+} from "@eee/schemas";
 
 import { MemberTile } from "@/components/cards/member-tile";
 import { PersonPhoto } from "@/components/shared/person-photo";
@@ -25,14 +30,25 @@ function meta(p: PersonPublic) {
     .join(" · ");
 }
 
+function studentsHref(batch: string | null, gender: PersonGender | null) {
+  const params = new URLSearchParams();
+  if (batch) params.set("batch", batch);
+  if (gender) params.set("gender", gender);
+  const qs = params.toString();
+  return qs ? `/people/students?${qs}` : "/people/students";
+}
+
 /** Running students, grouped under their supervisor: the way a lab actually describes its people. */
-export async function LabStudents({ batch }: { batch?: string }) {
+export async function LabStudents({ batch, gender }: { batch?: string; gender?: string }) {
   const [all, directors] = await Promise.all([listLabStudents(), listLeadership("joint-director")]);
   const batches = [...new Set(all.map((s) => s.batch).filter(Boolean) as string[])].sort(
     (a, b) => Number(b) - Number(a),
   );
   const active = batch && batches.includes(batch) ? batch : null;
-  const students = active ? all.filter((s) => s.batch === active) : all;
+  const activeGender = gender === "male" || gender === "female" ? (gender as PersonGender) : null;
+  const students = all.filter(
+    (s) => (!active || s.batch === active) && (!activeGender || s.gender === activeGender),
+  );
   const keyedGroups = Object.entries(SUPERVISORS).map(([key, s]) => {
     const supervisor = directors.find((d) => d.supervisorKey === key) ?? null;
     return {
@@ -66,31 +82,55 @@ export async function LabStudents({ batch }: { batch?: string }) {
 
   return (
     <div className="flex flex-col gap-12">
-      {batches.length > 1 ? (
-        <nav aria-label="Filter by batch" className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3">
+        <nav aria-label="Filter by gender" className="flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground mr-1 text-xs font-semibold uppercase tracking-wider">
-            Batch
+            Gender
           </span>
-          {[null, ...batches].map((b) => (
+          {[null, ...personGender.options].map((g) => (
             <Link
-              key={b ?? "all"}
-              href={b ? `/people/students?batch=${b}` : "/people/students"}
+              key={g ?? "all"}
+              href={studentsHref(active, g)}
               scroll={false}
-              aria-current={active === b ? "page" : undefined}
+              aria-current={activeGender === g ? "page" : undefined}
               className={
-                active === b
-                  ? "bg-primary text-primary-foreground num rounded-full px-3 py-1 text-sm font-medium"
-                  : "num hover:bg-accent rounded-full border px-3 py-1 text-sm font-medium transition-colors"
+                activeGender === g
+                  ? "bg-primary text-primary-foreground rounded-full px-3 py-1 text-sm font-medium"
+                  : "hover:bg-accent rounded-full border px-3 py-1 text-sm font-medium transition-colors"
               }
             >
-              {b ?? "All"}
+              {g ? PERSON_GENDER_LABEL[g] : "All"}
             </Link>
           ))}
         </nav>
-      ) : null}
+        {batches.length > 1 ? (
+          <nav aria-label="Filter by batch" className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground mr-1 text-xs font-semibold uppercase tracking-wider">
+              Batch
+            </span>
+            {[null, ...batches].map((b) => (
+              <Link
+                key={b ?? "all"}
+                href={studentsHref(b, activeGender)}
+                scroll={false}
+                aria-current={active === b ? "page" : undefined}
+                className={
+                  active === b
+                    ? "bg-primary text-primary-foreground num rounded-full px-3 py-1 text-sm font-medium"
+                    : "num hover:bg-accent rounded-full border px-3 py-1 text-sm font-medium transition-colors"
+                }
+              >
+                {b ?? "All"}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+      </div>
       <p className="text-muted-foreground text-sm">
-        {active
-          ? `${students.length} students in batch ${active}.`
+        {active || activeGender
+          ? `${students.length} students${active ? ` in batch ${active}` : ""}${
+              activeGender ? ` · ${PERSON_GENDER_LABEL[activeGender]}` : ""
+            }.`
           : `${students.length} running students.`}{" "}
         Want to search by name or ID instead?{" "}
         <Link href="/people/students?view=search" className="text-primary font-medium underline">

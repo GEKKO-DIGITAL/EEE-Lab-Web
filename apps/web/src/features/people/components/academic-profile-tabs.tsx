@@ -29,7 +29,7 @@ export function AcademicProfileTabs({ tabs }: { tabs: AcademicProfileTab[] }) {
             <TabsTrigger
               key={tab.id}
               value={tab.id}
-              className="data-[state=active]:text-primary after:bg-primary flex-none rounded-none px-1.5 pb-3 pt-1 text-sm font-medium after:bottom-0 after:h-[2px]"
+              className="data-[state=active]:text-primary after:bg-primary flex-none rounded-none border-0 px-1.5 pb-3 pt-1 text-sm font-medium shadow-none after:bottom-0 after:h-[2px] focus-visible:border-transparent focus-visible:ring-0 data-[state=active]:border-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
             >
               <span>{tab.label}</span>
               {typeof tab.count === "number" && tab.count > 0 ? (

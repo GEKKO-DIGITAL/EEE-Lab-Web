@@ -108,9 +108,7 @@ export const graduationUpgradeInput = z
     currentPosition: z.string().trim().max(160).optional().or(z.literal("")),
     currentOrganization: z.string().trim().max(160).optional().or(z.literal("")),
     declarationConfirmed: z.literal(true, {
-      errorMap: () => ({
-        message: "Confirm you have completed your degree requirements",
-      }),
+      message: "Confirm you have completed your degree requirements",
     }),
   })
   .strict();

@@ -30,6 +30,13 @@ const photoOnlyInput = z
   })
   .strict();
 
+const cvOnlyInput = z
+  .object({
+    /** String commits a new upload; null removes the current CV. */
+    cvMediaId: mediaIdSchema.nullable(),
+  })
+  .strict();
+
 export async function updateMyProfileAction(input: unknown) {
   return safeAction("profile.update", async () => {
     const user = await requirePermission("profile:edit-own");
@@ -65,6 +72,7 @@ export async function updateMyProfileAction(input: unknown) {
       contactEmails,
       contactPhones,
     };
+    if (data.gender !== undefined) patch.gender = data.gender;
     if (person.type === "alumni") {
       patch.currentPosition = clean(data.currentPosition);
       patch.currentOrganization = clean(data.currentOrganization);
@@ -270,5 +278,53 @@ export async function updateMyProfilePhotoAction(input: unknown) {
       revalidatePath("/leadership");
     }
     return { slug: person.slug, photoPath: nextPhotoPath };
+  });
+}
+
+/** Replace or remove only the directory CV PDF (used by My Profile CV upload). */
+export async function updateMyProfileCvAction(input: unknown) {
+  return safeAction("profile.updateCv", async () => {
+    const user = await requirePermission("profile:edit-own");
+    if (!user.personId)
+      throw new AppError("conflict", "Your account isn't linked to a directory profile yet");
+    const person = await getPersonById(user.personId);
+    if (!person || person.userUid !== user.uid) throw new AppError("forbidden");
+    const data = cvOnlyInput.parse(input);
+
+    const { cvPath: nextCvPath, change: cvChange } = await withCvUpdate(
+      {
+        cvId: data.cvMediaId,
+        previousPath: person.cvPath,
+        actor: user,
+      },
+      async ({ cvPath }) => {
+        await updatePerson(person.id, { cvPath });
+      },
+    );
+
+    try {
+      const now = new Date().toISOString();
+      await upsertSearchDoc(
+        personToSearchDoc({ ...person, cvPath: nextCvPath, updatedAt: now }, now),
+        `person_${person.id}`,
+      );
+    } catch (err) {
+      console.error("[profile.updateCv] failed to refresh search doc", err);
+    }
+
+    await writeAudit({
+      actor: user,
+      action: "profile.update",
+      targetType: "person",
+      targetId: person.id,
+      targetLabel: person.fullName,
+      diff: { cv: cvChange },
+      ...(await requestMeta()),
+    });
+    revalidateTag(entityTag.person(person.slug));
+    revalidatePath(`/people/${person.slug}`);
+    revalidatePath("/portal/profile");
+    revalidatePath("/portal");
+    return { slug: person.slug, cvPath: nextCvPath };
   });
 }

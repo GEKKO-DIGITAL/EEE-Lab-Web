@@ -90,6 +90,7 @@ function mkPerson(id: string, slug: string, fullName: string): Person {
     studentIdNorm: null,
     batch: null,
     session: null,
+    gender: null,
     graduationYear: null,
     designation: "Professor",
     currentPosition: null,

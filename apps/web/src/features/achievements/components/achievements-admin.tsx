@@ -52,7 +52,7 @@ import type { AchievementAdminRow } from "@/app/api/admin/achievements/route";
 const schema = z.object({
   title: z.string().trim().min(3, "Add a title").max(200),
   kind: achievementKind,
-  year: z.coerce.number().int().min(1950).max(2100),
+  year: z.coerce.number<number>().int().min(1950).max(2100),
   awardedBy: z.string().trim().max(160),
   description: z.string().trim().max(600),
   amount: z

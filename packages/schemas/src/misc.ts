@@ -70,7 +70,7 @@ export const auditLogSchema = z.object({
   targetType: z.string().max(40),
   targetId: z.string().max(128).nullable(),
   targetLabel: z.string().max(200).nullable(),
-  diff: z.record(z.unknown()).nullable(),
+  diff: z.record(z.string(), z.unknown()).nullable(),
   ip: z.string().nullable(),
   userAgent: z.string().max(300).nullable(),
   at: isoDate,
@@ -121,7 +121,7 @@ export const siteSettingsSchema = z.object({
       established: z.string().trim().max(20).default(""),
       tools: z.array(z.string().trim().min(1).max(40)).max(24).default([]),
     })
-    .default({}),
+    .default({ title: "", body: "", established: "", tools: [] }),
   /**
    * Collaborating universities, institutes, laboratories and researchers, split into national
    * and international on the home page. Entries saved before the split have no `scope` and
@@ -144,7 +144,12 @@ export const siteSettingsSchema = z.object({
       gallery: z.boolean().default(true),
       projectsShowcase: z.boolean().default(true),
     })
-    .default({}),
+    .default({
+      publicSignUp: true,
+      opportunities: true,
+      gallery: true,
+      projectsShowcase: true,
+    }),
   updatedAt: isoDate.optional(),
   updatedBy: z.string().nullable().optional(),
 });

@@ -72,6 +72,7 @@ export function PaginationBar({
         </p>
         <div className="flex gap-1.5">
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={onPrev}
@@ -81,6 +82,7 @@ export function PaginationBar({
             <ChevronLeft className="size-4" /> <span className="hidden sm:inline">Previous</span>
           </Button>
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={onNext}

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Gallery",
   description: "Life in the department: labs, events, field trips and celebrations.",
 };
-export const revalidate = 600;
+export const revalidate = 1800;
 
 export default async function GalleryPage() {
   const { items } = await listAlbums({ limit: 48 });

@@ -18,6 +18,13 @@ import { mediaIdSchema } from "./media";
 export const personType = z.enum(["student", "alumni", "teacher", "staff"]);
 export type PersonType = z.infer<typeof personType>;
 
+export const personGender = z.enum(["male", "female"]);
+export type PersonGender = z.infer<typeof personGender>;
+export const PERSON_GENDER_LABEL: Record<PersonGender, string> = {
+  male: "Male",
+  female: "Female",
+};
+
 export const personVisibility = z.enum(["public", "members", "hidden"]);
 export type PersonVisibility = z.infer<typeof personVisibility>;
 
@@ -287,6 +294,7 @@ export const personSchema = baseDoc.extend({
   studentIdNorm: z.string().nullable().default(null),
   batch: z.string().trim().max(20).nullable().default(null),
   session: z.string().trim().max(20).nullable().default(null),
+  gender: personGender.nullable().default(null),
   graduationYear: yearSchema.nullable().default(null),
   designation: z.string().trim().max(80).nullable().default(null),
   /** Alumni: where they are now. */
@@ -382,8 +390,8 @@ export const phoneEntrySchema = z
     return digits >= 7 && digits <= 15;
   }, "Enter a valid phone number (7–15 digits, e.g. +880 1712-345678)");
 
-const contactEmailsInput = z.array(email).max(3).default([]);
-const contactPhonesInput = z.array(phoneEntrySchema).max(3).default([]);
+const contactEmailsList = z.array(email).max(3);
+const contactPhonesList = z.array(phoneEntrySchema).max(3);
 
 /** Fields editable by the person themself. */
 export const personSelfUpdateInput = z.object({
@@ -399,12 +407,13 @@ export const personSelfUpdateInput = z.object({
   links: linksSchema.optional(),
   currentPosition: z.string().trim().max(160).optional(),
   currentOrganization: z.string().trim().max(160).optional(),
+  gender: personGender.nullable().optional(),
   /** @deprecated Prefer contactPhones; kept for one release of form compat. */
   phone: optionalPhoneSchema.optional(),
   /** @deprecated Prefer contactEmails; kept for one release of form compat. */
   personalEmail: email.optional().or(z.literal("")),
-  contactEmails: contactEmailsInput.optional(),
-  contactPhones: contactPhonesInput.optional(),
+  contactEmails: contactEmailsList.optional(),
+  contactPhones: contactPhonesList.optional(),
   /** Undefined keeps the current photo; null removes it; string commits a new upload. */
   photoMediaId: mediaIdSchema.nullable().optional(),
   /** Undefined keeps the current CV; null removes it; string commits a new uploaded PDF. */
@@ -421,6 +430,7 @@ export const personAdminInput = z.object({
   studentId: optionalStudentIdInput.default(""),
   batch: z.string().trim().max(20).optional().or(z.literal("")),
   session: z.string().trim().max(20).optional().or(z.literal("")),
+  gender: personGender.nullable().optional(),
   graduationYear: yearSchema.optional().nullable(),
   designation: z.string().trim().max(80).optional().or(z.literal("")),
   currentPosition: z.string().trim().max(160).optional().or(z.literal("")),
@@ -436,8 +446,8 @@ export const personAdminInput = z.object({
   books: z.array(profileListItem).max(50).optional(),
   otherInfo: profileBioText.optional().or(z.literal("")),
   publicEmail: email.optional().or(z.literal("")),
-  contactEmails: contactEmailsInput,
-  contactPhones: contactPhonesInput,
+  contactEmails: contactEmailsList.default([]),
+  contactPhones: contactPhonesList.default([]),
   visibility: personVisibility.default("public"),
   featured: z.boolean().optional(),
   rank: z.coerce.number().int().min(0).max(999).default(100),
@@ -462,6 +472,7 @@ export const personPublicSchema = personSchema.pick({
   fullName: true,
   batch: true,
   session: true,
+  gender: true,
   graduationYear: true,
   designation: true,
   currentPosition: true,

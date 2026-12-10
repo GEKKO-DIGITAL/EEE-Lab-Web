@@ -46,7 +46,7 @@ import { getSiteSettings } from "@/features/site/site.repo";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export const revalidate = 300;
+export const revalidate = 600;
 
 export default function HomePage() {
   return (

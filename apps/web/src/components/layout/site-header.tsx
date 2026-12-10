@@ -1,18 +1,13 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-
 import type { ViewerChip } from "@eee/schemas";
 
 import { Logo } from "@/components/eee/logo";
-import { MobileNav } from "@/components/layout/mobile-nav";
 import { DesktopNav } from "@/components/layout/desktop-nav";
+import { HeaderAuthControls } from "@/components/layout/header-auth-controls";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { UserMenu } from "@/components/layout/user-menu";
-import { Button } from "@/components/ui/button";
 import { PUBLIC_NAV } from "@/config/nav";
 import { CommandPalette } from "@/features/search/components/command-palette";
 
-export function SiteHeader({ viewer }: { viewer: ViewerChip | null }) {
+export function SiteHeader({ viewer = null }: { viewer?: ViewerChip | null }) {
   return (
     <header className="glass border-border/60 bg-background/65 sticky top-0 z-40 border-b backdrop-blur-lg">
       <div className="mx-auto flex h-16 max-w-[1800px] items-center gap-3 px-4 sm:px-6 lg:px-10 2xl:px-16">
@@ -21,21 +16,7 @@ export function SiteHeader({ viewer }: { viewer: ViewerChip | null }) {
         <div className="ml-auto flex items-center gap-1.5">
           <CommandPalette />
           <ThemeToggle />
-          {viewer ? (
-            <UserMenu viewer={viewer} />
-          ) : (
-            <>
-              <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
-                <Link href="/sign-in">Sign in</Link>
-              </Button>
-              <Button size="sm" asChild className="press hidden sm:inline-flex">
-                <Link href="/sign-up">
-                  Join <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-            </>
-          )}
-          <MobileNav items={PUBLIC_NAV} viewer={viewer} />
+          <HeaderAuthControls items={PUBLIC_NAV} initialViewer={viewer} />
         </div>
       </div>
     </header>

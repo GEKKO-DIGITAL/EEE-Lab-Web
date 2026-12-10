@@ -38,6 +38,20 @@ export async function countPendingSupervisorRequests(): Promise<number> {
   return (await listPendingSupervisorRequestPersonIds()).size;
 }
 
+/** Recent pending supervisor requests for staff review surfaces. */
+export async function listPendingSupervisorRequests(limit = 50): Promise<SupervisorRequest[]> {
+  const { requests } = await col();
+  // Equality-only query (no composite index). Sort newest-last in memory.
+  const rows = await requests.query({
+    where: [["status", "==", "pending"]],
+    limit: Math.max(limit, 100),
+  });
+  return rows
+    .slice()
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .slice(0, limit);
+}
+
 export async function saveSupervisorRequest(req: SupervisorRequest): Promise<void> {
   const { requests } = await col();
   await requests.set(req.personId, req);
