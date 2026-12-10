@@ -7,10 +7,13 @@ import { can } from "@eee/rbac";
 import { buildTextTokens, eventToSearchDoc } from "@eee/search";
 import {
   audienceToRoleRooms,
+  EVENT_MAX_GALLERY_IMAGES,
   eventInput,
   eventRoom,
+  formatEventWhere,
   isNotificationRole,
   publishStatus,
+  resolveEventFormat,
   type Event,
   type EventRegistration,
   type User,
@@ -42,7 +45,7 @@ import { requireMember, requirePermission, requestMeta } from "@/lib/auth/guards
 import { AppError, blocked } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { newId, slugWithSuffix } from "@/lib/ids";
-import { dropMediaObject, withCoverUpdate } from "@/lib/media/commit";
+import { dropMediaObject, withCoverUpdate, withMediaGalleryUpdate } from "@/lib/media/commit";
 import { getRealtimeBus } from "@/lib/realtime/hub";
 
 const id = z.string().min(1).max(64);
@@ -102,6 +105,7 @@ export async function saveEventAction(raw: unknown) {
     }
 
     const organizers = await getPeopleByIds(d.organizerIds);
+    const resolvedFormat = d.format ?? (d.isOnline ? "online" : "onsite");
     const fields = {
       title: d.title,
       summary: d.summary?.trim() || null,
@@ -110,7 +114,8 @@ export async function saveEventAction(raw: unknown) {
       startAt: d.startAt,
       endAt: d.endAt ?? null,
       location: d.location?.trim() || null,
-      isOnline: d.isOnline,
+      format: resolvedFormat,
+      isOnline: resolvedFormat !== "onsite",
       registrationOpen: d.registrationOpen,
       registrationDeadline: d.registrationDeadline ?? null,
       capacity: d.capacity ?? null,
@@ -131,7 +136,11 @@ export async function saveEventAction(raw: unknown) {
       const existing = await getEvent(input.id);
       if (!existing) throw new AppError("not-found", "Event");
       if (!canEditEvent(user, existing)) throw new AppError("forbidden");
-      const { coverPath, change: coverChange } = await withCoverUpdate(
+      const {
+        coverPath,
+        change: coverChange,
+        result: galleryPaths,
+      } = await withCoverUpdate(
         {
           kind: "event-cover",
           mediaId: d.coverMediaId,
@@ -140,10 +149,27 @@ export async function saveEventAction(raw: unknown) {
           canOverrideOwner: can(user.role, "events:edit-any"),
         },
         async ({ coverPath: nextCoverPath }) => {
-          await updateEvent(existing.id, { ...fields, coverPath: nextCoverPath });
+          const { galleryPaths: nextGalleryPaths } = await withMediaGalleryUpdate(
+            {
+              kind: "event-photo",
+              items: d.galleryItems,
+              previousPaths: existing.galleryPaths ?? [],
+              maxItems: EVENT_MAX_GALLERY_IMAGES,
+              actor: user,
+              canOverrideOwner: can(user.role, "events:edit-any"),
+            },
+            async ({ galleryPaths: resolvedGallery }) => {
+              await updateEvent(existing.id, {
+                ...fields,
+                coverPath: nextCoverPath,
+                galleryPaths: resolvedGallery,
+              });
+            },
+          );
+          return nextGalleryPaths;
         },
       );
-      const merged: Event = { ...existing, ...fields, coverPath, updatedAt: now };
+      const merged: Event = { ...existing, ...fields, coverPath, galleryPaths, updatedAt: now };
       await upsertSearchDoc(eventToSearchDoc(merged, now), `event_${existing.id}`);
       await writeAudit({
         actor: user,
@@ -180,9 +206,7 @@ export async function saveEventAction(raw: unknown) {
           type: "event.published",
           category: "event",
           title: `New event: ${merged.title}`,
-          body:
-            merged.summary ||
-            `Scheduled for ${merged.location ?? (merged.isOnline ? "Online" : "EEE Department")}.`,
+          body: merged.summary || `Scheduled for ${formatEventWhere(merged, "EEE Department")}.`,
           href: `/events/${existing.slug}`,
           actorName: user.displayName,
           dedupeKey: `event:publish:${existing.id}`,
@@ -191,7 +215,7 @@ export async function saveEventAction(raw: unknown) {
         const scheduleChanged =
           existing.startAt !== merged.startAt ||
           existing.location !== merged.location ||
-          existing.isOnline !== merged.isOnline;
+          resolveEventFormat(existing) !== resolveEventFormat(merged);
         if (input.status !== "published") {
           await emitBroadcastNotification({
             targetRooms: [eventRoom(existing.id)],
@@ -238,18 +262,32 @@ export async function saveEventAction(raw: unknown) {
         canOverrideOwner: can(user.role, "events:edit-any"),
       },
       async ({ coverPath: nextCoverPath }) => {
-        const created: Event = {
-          id: newId(),
-          tenantId: "eee",
-          createdAt: now,
-          updatedAt: now,
-          createdBy: user.uid,
-          slug: slugWithSuffix(d.title),
-          coverPath: nextCoverPath,
-          registeredCount: 0,
-          ...fields,
-        };
-        await saveEvent(created);
+        const { result: created } = await withMediaGalleryUpdate(
+          {
+            kind: "event-photo",
+            items: d.galleryItems ?? [],
+            previousPaths: [],
+            maxItems: EVENT_MAX_GALLERY_IMAGES,
+            actor: user,
+            canOverrideOwner: can(user.role, "events:edit-any"),
+          },
+          async ({ galleryPaths: nextGalleryPaths }) => {
+            const doc: Event = {
+              id: newId(),
+              tenantId: "eee",
+              createdAt: now,
+              updatedAt: now,
+              createdBy: user.uid,
+              slug: slugWithSuffix(d.title),
+              coverPath: nextCoverPath,
+              galleryPaths: nextGalleryPaths,
+              registeredCount: 0,
+              ...fields,
+            };
+            await saveEvent(doc);
+            return doc;
+          },
+        );
         return created;
       },
     );
@@ -283,9 +321,7 @@ export async function saveEventAction(raw: unknown) {
         type: "event.published",
         category: "event",
         title: `New event: ${ev.title}`,
-        body:
-          ev.summary ||
-          `Scheduled for ${ev.location ?? (ev.isOnline ? "Online" : "EEE Department")}.`,
+        body: ev.summary || `Scheduled for ${formatEventWhere(ev, "EEE Department")}.`,
         href: `/events/${ev.slug}`,
         actorName: user.displayName,
         dedupeKey: `event:publish:${ev.id}`,
@@ -312,7 +348,10 @@ export async function deleteEventAction(eventId: string) {
     if (ev.registeredCount > 0 && !can(user.role, "events:delete"))
       throw blocked("People have registered for this event; ask the office to remove it.");
     await deleteEvent(ev.id);
-    await dropMediaObject(ev.coverPath);
+    await Promise.all([
+      dropMediaObject(ev.coverPath),
+      ...(ev.galleryPaths ?? []).map((p) => dropMediaObject(p)),
+    ]);
     await upsertSearchDoc(null, `event_${ev.id}`);
     await writeAudit({
       actor: user,

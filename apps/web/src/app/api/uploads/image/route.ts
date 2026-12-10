@@ -24,6 +24,7 @@ export const dynamic = "force-dynamic";
 
 const KIND_PERMISSION: Record<MediaKind, Permission> = {
   "event-cover": "events:create",
+  "event-photo": "events:create",
   "news-cover": "news:draft",
   "project-cover": "projects:submit",
   "research-cover": "research:manage",
@@ -56,8 +57,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(fail("forbidden"), { status: 403 });
     }
 
-    // Only gallery multi-upload (admin) needs the higher 60/10m burst; single covers use 20/10m.
-    const bucket = kind === "gallery-photo" ? "media" : "upload";
+    // Gallery and event multi-photo uploads use the higher 60/10m burst; single covers use 20/10m.
+    const bucket = kind === "gallery-photo" || kind === "event-photo" ? "media" : "upload";
     const limited = await enforceRateLimit(req, bucket, `${bucket}:${user.uid}`);
     if (limited) return limited;
 

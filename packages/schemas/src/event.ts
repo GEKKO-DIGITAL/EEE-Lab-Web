@@ -31,8 +31,45 @@ export const EVENT_TYPE_LABEL: Record<EventType, string> = {
   conference: "Conference",
   reunion: "Reunion",
   webinar: "Webinar",
-  other: "Event",
+  other: "Other",
 };
+
+export const eventFormat = z.enum(["onsite", "online", "hybrid"]);
+export type EventFormat = z.infer<typeof eventFormat>;
+
+export const EVENT_FORMAT_LABEL: Record<EventFormat, string> = {
+  onsite: "Onsite",
+  online: "Online",
+  hybrid: "Hybrid",
+};
+
+export function resolveEventFormat(e: {
+  format?: EventFormat | null;
+  isOnline?: boolean;
+}): EventFormat {
+  if (e.format) return e.format;
+  return e.isOnline ? "online" : "onsite";
+}
+
+export function formatEventWhere(
+  e: { format?: EventFormat | null; isOnline?: boolean; location?: string | null },
+  fallback = "Venue to be announced",
+): string {
+  const fmt = resolveEventFormat(e);
+  const loc = e.location?.trim() || null;
+  if (fmt === "online") return loc ? `Online · ${loc}` : "Online";
+  if (fmt === "hybrid") return loc ? `Hybrid · ${loc}` : "Hybrid";
+  return loc ?? fallback;
+}
+
+/** Maximum additional gallery images attached to a single event (alongside 1 cover). */
+export const EVENT_MAX_GALLERY_IMAGES = 5;
+
+export const eventGalleryItemInput = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("existing"), id: z.string().min(1).max(200) }),
+  z.object({ kind: z.literal("new"), mediaId: mediaIdSchema }),
+]);
+export type EventGalleryItemInput = z.infer<typeof eventGalleryItemInput>;
 
 /** `events/{id}` */
 export const eventSchema = baseDoc.extend({
@@ -44,8 +81,10 @@ export const eventSchema = baseDoc.extend({
   startAt: isoDate,
   endAt: isoDate.nullable().default(null),
   location: z.string().trim().max(200).nullable().default(null),
+  format: eventFormat.optional(),
   isOnline: z.boolean().default(false),
   coverPath: storagePath.nullable().default(null),
+  galleryPaths: z.array(storagePath).max(EVENT_MAX_GALLERY_IMAGES).default([]),
   status: publishStatus.default("draft"),
   registrationOpen: z.boolean().default(false),
   registrationDeadline: isoDate.nullable().default(null),
@@ -78,6 +117,7 @@ export const eventInput = z.object({
   startAt: isoDate,
   endAt: isoDate.optional().nullable(),
   location: z.string().trim().max(200).optional().or(z.literal("")),
+  format: eventFormat.optional(),
   isOnline: z.boolean().default(false),
   registrationOpen: z.boolean().default(false),
   registrationDeadline: isoDate.optional().nullable(),
@@ -86,6 +126,7 @@ export const eventInput = z.object({
   audience: z.enum(["public", "members", "students", "alumni"]).default("public"),
   featured: z.boolean().default(false),
   coverMediaId: mediaIdSchema.nullable().optional(),
+  galleryItems: z.array(eventGalleryItemInput).max(EVENT_MAX_GALLERY_IMAGES).optional(),
 });
 export type EventInput = z.infer<typeof eventInput>;
 
@@ -94,5 +135,9 @@ export const eventPublicSchema = eventSchema.omit({
   tenantId: true,
   createdBy: true,
   coverPath: true,
+  galleryPaths: true,
 });
-export type EventPublic = z.infer<typeof eventPublicSchema> & { coverUrl: string | null };
+export type EventPublic = z.infer<typeof eventPublicSchema> & {
+  coverUrl: string | null;
+  galleryUrls: string[];
+};

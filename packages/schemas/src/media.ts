@@ -18,6 +18,7 @@ export const MEDIA_INTAKE_MAX_BYTES = 15 * 1024 * 1024;
 
 export const MEDIA_KINDS = [
   "event-cover",
+  "event-photo",
   "news-cover",
   "project-cover",
   "research-cover",
@@ -31,6 +32,7 @@ export const mediaKindSchema = z.enum(MEDIA_KINDS);
 /** Per-kind resize bounds and stored-byte ceilings (never upscaled). */
 export const MEDIA_LIMITS: Record<MediaKind, { maxEdge: number; maxBytes: number }> = {
   "event-cover": { maxEdge: 1920, maxBytes: MEDIA_MAX_BYTES },
+  "event-photo": { maxEdge: 1920, maxBytes: MEDIA_MAX_BYTES },
   "news-cover": { maxEdge: 1920, maxBytes: MEDIA_MAX_BYTES },
   "project-cover": { maxEdge: 1920, maxBytes: MEDIA_MAX_BYTES },
   "research-cover": { maxEdge: 1920, maxBytes: MEDIA_MAX_BYTES },

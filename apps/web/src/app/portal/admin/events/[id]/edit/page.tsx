@@ -10,6 +10,7 @@ import { EventForm } from "@/features/events/components/event-form";
 import { getEvent, listRegistrations } from "@/features/events/events.repo";
 import { requirePermission } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/format";
+import { mediaRefIdOf } from "@/lib/media/commit";
 import { resolveUrl } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Edit event" };
@@ -19,10 +20,19 @@ export default async function AdminEditEventPage({ params }: { params: Promise<{
   const { id } = await params;
   const ev = await getEvent(id);
   if (!ev) notFound();
-  const [regs, coverUrl] = await Promise.all([
+  const [regs, coverUrl, galleryEntries] = await Promise.all([
     ev.registrationOpen || ev.registeredCount > 0 ? listRegistrations(ev.id) : Promise.resolve([]),
     resolveUrl(ev.coverPath),
+    Promise.all(
+      (ev.galleryPaths ?? []).map(async (p) => {
+        const url = await resolveUrl(p);
+        return url ? { id: mediaRefIdOf(p), previewUrl: url } : null;
+      }),
+    ),
   ]);
+  const initialGallery = galleryEntries.filter((x): x is { id: string; previewUrl: string } =>
+    Boolean(x),
+  );
   const active = regs.filter((r) => r.status !== "cancelled");
 
   return (
@@ -38,6 +48,7 @@ export default async function AdminEditEventPage({ params }: { params: Promise<{
         <EventForm
           event={ev}
           initialCoverUrl={coverUrl}
+          initialGallery={initialGallery}
           initialOrganizers={ev.organizers.map((o) => ({ id: o.personId, name: o.name }))}
           canPublish
           canFeature

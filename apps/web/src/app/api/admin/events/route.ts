@@ -14,6 +14,7 @@ export type EventAdminRow = Pick<
   | "startAt"
   | "endAt"
   | "location"
+  | "format"
   | "isOnline"
   | "status"
   | "audience"
@@ -38,6 +39,7 @@ export const GET = createAdminListHandler("events:edit-any", query, async (p) =>
     startAt: e.startAt,
     endAt: e.endAt,
     location: e.location,
+    format: e.format,
     isOnline: e.isOnline,
     status: e.status,
     audience: e.audience,
