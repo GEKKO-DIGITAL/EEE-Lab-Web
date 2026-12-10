@@ -12,9 +12,9 @@ import { LeaderCard } from "@/components/cards/leader-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
+import { HeroStatsDeck, type HeroStatItem } from "@/components/eee/hero-stats-deck";
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { MoleculeField } from "@/components/eee/molecule-field";
-import { CountUp } from "@/components/shared/count-up";
 import { MediaCarousel } from "@/components/shared/media-carousel";
 import { NewsTicker } from "@/components/shared/news-ticker";
 import { PersonPhoto } from "@/components/shared/person-photo";
@@ -95,10 +95,10 @@ async function Hero() {
     listAllAlumni(),
   ]);
   const countries = new Set(alumni.map((a) => a.country).filter(Boolean)).size;
-  const stats: Array<[string, number]> = [
-    ["Running students", students.length],
-    ["Alumni", alumni.length],
-    ["Countries reached", countries],
+  const stats: HeroStatItem[] = [
+    { id: "students", label: "Running students", value: students.length, href: "/people/students" },
+    { id: "alumni", label: "Alumni", value: alumni.length, href: "/people/alumni" },
+    { id: "countries", label: "Countries reached", value: countries, href: "/people/alumni" },
   ];
   return (
     <section
@@ -134,16 +134,7 @@ async function Hero() {
             </Button>
           </div>
         </div>
-        <dl className="animate-rise grid grid-cols-3 gap-px self-end overflow-hidden rounded-xl border border-white/20 bg-white/20 [animation-delay:340ms]">
-          {stats.map(([label, n]) => (
-            <div key={label} className="bg-[#0a1f6b]/70 p-4 backdrop-blur sm:p-5">
-              <dd className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-                <CountUp value={n} />
-              </dd>
-              <dt className="mt-2 text-[11px] uppercase tracking-wider text-sky-200">{label}</dt>
-            </div>
-          ))}
-        </dl>
+        <HeroStatsDeck items={stats} />
       </Container>
     </section>
   );
@@ -490,11 +481,11 @@ async function LeadershipSection() {
           <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             Advisory Board
           </h3>
-          <ul className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <RevealGroup className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {board.map((member, i) => {
               const seat = advisorySeatOf(member.designation, i);
               return (
-                <li key={member.id} className="min-w-0">
+                <RevealItem key={member.id} className="h-full min-w-0">
                   <LeaderCard
                     person={member}
                     size="md"
@@ -502,10 +493,10 @@ async function LeadershipSection() {
                     clampMessage
                     className={seat === "Chairman" ? "border-primary/35 shadow-sm" : undefined}
                   />
-                </li>
+                </RevealItem>
               );
             })}
-          </ul>
+          </RevealGroup>
         </div>
       ) : null}
       {directors.length > 0 ? (
@@ -513,13 +504,13 @@ async function LeadershipSection() {
           <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             Executive Leadership · Joint Directors
           </h3>
-          <ul className="grid w-full gap-4 md:grid-cols-2">
+          <RevealGroup className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((d) => (
-              <li key={d.id} className="min-w-0">
+              <RevealItem key={d.id} className="h-full min-w-0">
                 <LeaderCard person={d} size="lg" clampMessage />
-              </li>
+              </RevealItem>
             ))}
-          </ul>
+          </RevealGroup>
         </div>
       ) : null}
     </section>

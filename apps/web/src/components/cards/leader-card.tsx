@@ -3,6 +3,7 @@ import { Quote } from "lucide-react";
 
 import { advisorySeatOf, type PersonPublic } from "@eee/schemas";
 
+import { BorderBeam, Spotlight } from "@/components/astryx";
 import { LeaderMessagePreview } from "@/components/cards/leader-message-preview";
 import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { PersonPhoto } from "@/components/shared/person-photo";
@@ -32,107 +33,130 @@ export function LeaderCard({
 }) {
   const vertical = size === "xl";
   const featured = vertical || seat === "Chairman";
+  const showBeam = featured || size === "lg";
   return (
-    <article
-      className={cn(
-        "reveal glow-card bg-card hover:border-foreground/20 has-[a:focus-visible]:ring-ring ease-out-quart group relative isolate flex h-full gap-4 overflow-hidden rounded-xl border transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md has-[a:focus-visible]:ring-2",
-        vertical
-          ? "border-primary/25 flex-col items-center p-6 text-center shadow-sm sm:flex-row sm:items-start sm:text-left"
-          : "items-start p-3.5 sm:p-4",
-        className,
-      )}
-    >
-      <span
-        aria-hidden="true"
+    <Spotlight variant="card" className="h-full rounded-xl">
+      <article
         className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px]",
-          featured
-            ? "from-primary/80 via-trace/70 bg-gradient-to-r to-transparent"
-            : "from-primary/40 via-trace/35 bg-gradient-to-r to-transparent",
-        )}
-      />
-      <span
-        aria-hidden="true"
-        className="bg-primary/[0.04] pointer-events-none absolute -right-10 -top-10 z-0 size-40 rounded-full blur-2xl dark:bg-sky-400/[0.06]"
-      />
-      <MaterialsWatermark
-        className={cn(
-          "text-primary/[0.065] pointer-events-none -bottom-5 -right-6 z-0 w-auto transition-transform duration-500 group-hover:scale-[1.03] dark:text-sky-200/[0.055]",
-          { xl: "h-44", lg: "h-36", md: "h-28" }[size],
-        )}
-      />
-      <div
-        className={cn(
-          "relative z-10 aspect-[4/5] shrink-0",
-          { xl: "w-32 sm:w-36", lg: "w-24 sm:w-28", md: "w-20 sm:w-[88px]" }[size],
+          "reveal glow-card leader-card bg-card hover:border-primary/35 has-[a:focus-visible]:ring-ring ease-out-quart group relative isolate flex h-full gap-4 overflow-hidden rounded-xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_38px_-18px_color-mix(in_oklab,var(--primary)_32%,transparent)] has-[a:focus-visible]:ring-2",
+          vertical
+            ? "border-primary/30 flex-col items-center p-6 text-center shadow-sm sm:flex-row sm:items-start sm:text-left"
+            : "items-start p-3.5 sm:p-4",
+          className,
         )}
       >
-        <PersonPhoto
-          person={person}
-          fill
-          rounded="rounded-lg"
-          sizes={size === "md" ? "88px" : "144px"}
-          className="ring-border ring-1"
-        />
-      </div>
-      <div
-        className={cn(
-          "z-10 flex min-w-0 flex-1 flex-col gap-1.5",
-          vertical ? "items-center sm:items-start" : "items-start",
-        )}
-      >
-        {seat ? (
-          <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
-            {seat}
-          </span>
-        ) : null}
-        {person.designation ? (
-          <span
+        {showBeam ? (
+          <BorderBeam
             className={cn(
-              "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-              vertical || seat === "Chairman"
-                ? "bg-primary text-primary-foreground"
-                : "bg-accent text-accent-foreground",
+              "transition-opacity duration-500",
+              featured ? "opacity-55 group-hover:opacity-95" : "opacity-0 group-hover:opacity-75",
             )}
-          >
-            {person.designation}
-          </span>
+          />
         ) : null}
-        <Link
-          href={`/people/${person.slug}`}
+        {/* Top accent energy line */}
+        <span
+          aria-hidden="true"
           className={cn(
-            "font-display group-hover:text-primary font-semibold leading-snug transition-colors after:absolute after:inset-0 focus-visible:outline-none",
-            { xl: "text-2xl", lg: "text-lg", md: "text-base" }[size],
+            "pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] transition-opacity duration-300",
+            featured
+              ? "from-primary/90 via-trace/80 bg-gradient-to-r to-transparent opacity-100"
+              : "from-primary/45 via-trace/40 bg-gradient-to-r to-transparent opacity-70 group-hover:opacity-100",
+          )}
+        />
+        {/* Ambient radial corner glow */}
+        <span
+          aria-hidden="true"
+          className="bg-primary/[0.05] group-hover:bg-trace/[0.09] pointer-events-none absolute -right-10 -top-10 z-0 size-44 rounded-full blur-2xl transition-all duration-500 group-hover:scale-125 dark:bg-sky-400/[0.07] dark:group-hover:bg-sky-300/[0.12]"
+        />
+        {/* Animated graphene lattice watermark */}
+        <MaterialsWatermark
+          className={cn(
+            "leader-card-watermark text-primary/[0.075] group-hover:text-primary/[0.13] pointer-events-none -bottom-5 -right-6 z-0 w-auto transition-all duration-500 ease-out group-hover:-translate-y-1 group-hover:translate-x-0.5 group-hover:scale-[1.06] dark:text-sky-200/[0.065] dark:group-hover:text-sky-200/[0.12]",
+            { xl: "h-44", lg: "h-36", md: "h-28" }[size],
+          )}
+        />
+        {/* Portrait frame with subtle hover halo and micro-zoom */}
+        <div
+          className={cn(
+            "ring-border/90 group-hover:ring-primary/45 relative z-10 aspect-[4/5] shrink-0 overflow-hidden rounded-lg ring-1 transition-all duration-300 group-hover:shadow-md",
+            { xl: "w-32 sm:w-36", lg: "w-24 sm:w-28", md: "w-20 sm:w-[88px]" }[size],
           )}
         >
-          {person.fullName}
-        </Link>
-        {person.headline && size !== "md" ? (
-          <span className="text-muted-foreground text-[13px] leading-snug">{person.headline}</span>
-        ) : null}
-        {person.staffId && size !== "md" ? (
-          <span className="num text-muted-foreground text-xs">ID-{person.staffId}</span>
-        ) : null}
-        {person.message?.trim() ? (
-          clampMessage ? (
-            <LeaderMessagePreview person={person} seat={seat} size={size} />
-          ) : (
-            <blockquote
+          <PersonPhoto
+            person={person}
+            fill
+            rounded="rounded-lg"
+            sizes={size === "md" ? "88px" : "144px"}
+            className="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          />
+        </div>
+        <div
+          className={cn(
+            "z-10 flex min-w-0 flex-1 flex-col gap-1.5",
+            vertical ? "items-center sm:items-start" : "items-start",
+          )}
+        >
+          {seat ? (
+            <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
+              {seat === "Chairman" ? (
+                <span
+                  className="bg-primary inline-block size-1.5 rounded-full"
+                  aria-hidden="true"
+                />
+              ) : null}
+              {seat}
+            </span>
+          ) : null}
+          {person.designation ? (
+            <span
               className={cn(
-                "text-foreground/85 border-primary/30 relative mt-1.5 w-full border-l-2 pl-3 text-left text-[13.5px] italic leading-relaxed",
-                size === "xl" && "sm:text-[14.5px]",
+                "rounded-full px-2.5 py-0.5 text-xs font-semibold transition-transform duration-300 group-hover:translate-x-0.5",
+                vertical || seat === "Chairman"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-accent text-accent-foreground",
               )}
             >
-              <Quote
-                className="text-primary/35 absolute -left-2 -top-2 size-3.5 bg-[var(--card)] not-italic"
-                aria-hidden="true"
-              />
-              <p className="whitespace-pre-line break-words">{person.message}</p>
-            </blockquote>
-          )
-        ) : null}
-      </div>
-    </article>
+              {person.designation}
+            </span>
+          ) : null}
+          <Link
+            href={`/people/${person.slug}`}
+            className={cn(
+              "font-display group-hover:text-primary font-semibold leading-snug transition-colors after:absolute after:inset-0 focus-visible:outline-none",
+              { xl: "text-2xl", lg: "text-lg", md: "text-base" }[size],
+            )}
+          >
+            {person.fullName}
+          </Link>
+          {person.headline && size !== "md" ? (
+            <span className="text-muted-foreground text-[13px] leading-snug">
+              {person.headline}
+            </span>
+          ) : null}
+          {person.staffId && size !== "md" ? (
+            <span className="num text-muted-foreground text-xs">ID-{person.staffId}</span>
+          ) : null}
+          {person.message?.trim() ? (
+            clampMessage ? (
+              <LeaderMessagePreview person={person} seat={seat} size={size} />
+            ) : (
+              <blockquote
+                className={cn(
+                  "text-foreground/85 border-primary/30 relative mt-1.5 w-full border-l-2 pl-3 text-left text-[13.5px] italic leading-relaxed",
+                  size === "xl" && "sm:text-[14.5px]",
+                )}
+              >
+                <Quote
+                  className="text-primary/35 absolute -left-2 -top-2 size-3.5 bg-[var(--card)] not-italic"
+                  aria-hidden="true"
+                />
+                <p className="whitespace-pre-line break-words">{person.message}</p>
+              </blockquote>
+            )
+          ) : null}
+        </div>
+      </article>
+    </Spotlight>
   );
 }
 
