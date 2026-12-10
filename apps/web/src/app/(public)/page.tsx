@@ -395,7 +395,9 @@ async function UpdatesSection() {
               />
               <MediaCarousel
                 label="Featured events"
-                mediaClassName="aspect-[16/9] max-h-64 sm:max-h-72"
+                mediaClassName="aspect-[16/9]"
+                intervalMs={6000}
+                phaseMs={0}
                 items={events.map((e) => ({
                   id: e.id,
                   href: `/events/${e.slug}`,
@@ -419,7 +421,9 @@ async function UpdatesSection() {
               <MediaCarousel
                 label="Gallery photos"
                 variant="photo"
-                mediaClassName="aspect-[16/10] max-h-72 sm:max-h-80"
+                mediaClassName="aspect-[16/9]"
+                intervalMs={6000}
+                phaseMs={3000}
                 items={slides.map((s) => ({
                   id: s.id,
                   href: `/gallery/${s.albumSlug}`,
@@ -731,7 +735,8 @@ async function CommunitySection() {
           description="Lab members work in thesis teams under our supervisors, publish in peer-reviewed venues, and continue to graduate programmes and industry worldwide."
         />
       </Reveal>
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Students | Alumni | Mentors in one row on desktop (stacked below), compact cards. */}
+      <div className={cn("grid gap-4", mentors.length > 0 ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
         <Spotlight variant="card" className="h-full rounded-xl">
           <Reveal className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-5 sm:p-6">
             <span
@@ -742,7 +747,7 @@ async function CommunitySection() {
             <div className="relative z-10 flex min-w-0 items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1">
                 <h3 className="font-display text-xl font-semibold">Running students</h3>
-                <p className="text-muted-foreground text-pretty text-sm">
+                <p className="text-muted-foreground text-pretty text-sm lg:line-clamp-2 lg:min-h-[2lh]">
                   Active researchers across thesis teams, newest batches first.
                 </p>
               </div>
@@ -752,7 +757,11 @@ async function CommunitySection() {
             </div>
 
             <div className="relative z-10">
-              <PeopleSpotlightCarousel people={highlightedStudents} kind="student" />
+              <PeopleSpotlightCarousel
+                people={highlightedStudents}
+                kind="student"
+                intervalMs={3200}
+              />
             </div>
 
             <div className="relative z-10 mt-auto pt-1">
@@ -774,7 +783,7 @@ async function CommunitySection() {
             <div className="relative z-10 flex items-start justify-between gap-4">
               <div className="flex flex-col gap-1">
                 <h3 className="font-display text-xl font-semibold">Alumni network</h3>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-muted-foreground text-sm lg:line-clamp-2 lg:min-h-[2lh]">
                   {countryCount > 0
                     ? `Graduates continuing across ${countryCount} ${countryCount === 1 ? "country" : "countries"} in research and industry.`
                     : "Graduates continuing in graduate programmes and industry."}
@@ -786,7 +795,7 @@ async function CommunitySection() {
             </div>
 
             <div className="relative z-10">
-              <PeopleSpotlightCarousel people={highlightedAlumni} kind="alumni" />
+              <PeopleSpotlightCarousel people={highlightedAlumni} kind="alumni" intervalMs={4000} />
             </div>
 
             <div className="relative z-10 mt-auto pt-1">
@@ -809,7 +818,7 @@ async function CommunitySection() {
               <div className="relative z-10 flex items-start justify-between gap-4">
                 <div className="flex flex-col gap-1">
                   <h3 className="font-display text-xl font-semibold">Mentors</h3>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-muted-foreground text-sm lg:line-clamp-2 lg:min-h-[2lh]">
                     Senior alumni guiding MRSL researchers in thesis work, publications and graduate
                     study.
                   </p>
@@ -820,7 +829,11 @@ async function CommunitySection() {
               </div>
 
               <div className="relative z-10">
-                <PeopleSpotlightCarousel people={highlightedMentors} kind="mentor" />
+                <PeopleSpotlightCarousel
+                  people={highlightedMentors}
+                  kind="mentor"
+                  intervalMs={4800}
+                />
               </div>
 
               <div className="relative z-10 mt-auto pt-1">

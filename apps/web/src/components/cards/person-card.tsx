@@ -49,9 +49,81 @@ export function personSubtitle(p: PersonPublic) {
   );
 }
 
-export function PersonCard({ person, className }: { person: PersonPublic; className?: string }) {
+export function PersonCard({
+  person,
+  className,
+  variant = "portrait",
+}: {
+  person: PersonPublic;
+  className?: string;
+  /**
+   * `portrait` = tall 4:5 photo card (directory grids).
+   * `compact` = horizontal card sized like the `md` LeaderCard (home-page spotlights), so
+   * Students / Alumni / Mentors line up with the Advisory Board and Joint Director cards.
+   */
+  variant?: "portrait" | "compact";
+}) {
   const country = person.type === "alumni" ? person.country?.trim() || null : null;
   const flag = country ? flagOf(country) : "";
+  const extra = country ? (
+    <span
+      className="bg-muted text-muted-foreground mt-1 inline-flex w-fit max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+      title={country}
+    >
+      {flag ? <span aria-hidden="true">{flag}</span> : null}
+      <span className="truncate">{country}</span>
+    </span>
+  ) : person.researchAreaNames[0] ? (
+    <span className="text-muted-foreground/80 mt-1 truncate text-xs">
+      {person.researchAreaNames[0]}
+    </span>
+  ) : null;
+
+  if (variant === "compact") {
+    // Vertical mini card for the home-page spotlights: three slots side by side in a
+    // half-width panel, photo filling the card width.
+    return (
+      <Link
+        href={`/people/${person.slug}`}
+        className={cn(
+          "glow-card bg-card ease-out-quart hover:border-primary/35 focus-visible:ring-ring group relative isolate flex h-full min-w-0 flex-col items-center gap-2 overflow-hidden rounded-xl border p-2 pb-3 text-center transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2",
+          className,
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className="from-primary/45 via-trace/40 pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r to-transparent opacity-70 transition-opacity group-hover:opacity-100"
+        />
+        {/* Photo fills the card width (no side gaps); square crop keeps faces in frame. */}
+        <div className="ring-border/90 group-hover:ring-primary/45 bg-surface-2 relative aspect-square w-full shrink-0 overflow-hidden rounded-lg ring-1 transition-shadow">
+          <PersonPhoto
+            person={person}
+            fill
+            rounded="rounded-lg"
+            sizes="(max-width: 640px) 45vw, 200px"
+          />
+        </div>
+        {/* Fixed text block height so student, alumni and mentor cards (and panels) align. */}
+        <div className="flex min-h-[5.5rem] w-full min-w-0 flex-col items-center gap-0.5">
+          <span className="font-display group-hover:text-primary w-full truncate text-sm font-semibold leading-snug transition-colors">
+            {person.fullName}
+          </span>
+          <span className="text-muted-foreground line-clamp-2 text-xs leading-snug">
+            {personSubtitle(person)}
+          </span>
+          {country ? (
+            <span
+              className="bg-muted text-muted-foreground mt-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
+              title={country}
+            >
+              {flag ? <span aria-hidden="true">{flag}</span> : null}
+              <span className="truncate">{country}</span>
+            </span>
+          ) : null}
+        </div>
+      </Link>
+    );
+  }
 
   return (
     <Link
@@ -72,19 +144,7 @@ export function PersonCard({ person, className }: { person: PersonPublic; classN
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-[15px] font-semibold leading-tight">{person.fullName}</span>
         <span className="text-muted-foreground truncate text-[13px]">{personSubtitle(person)}</span>
-        {country ? (
-          <span
-            className="bg-muted text-muted-foreground mt-1 inline-flex w-fit max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
-            title={country}
-          >
-            {flag ? <span aria-hidden="true">{flag}</span> : null}
-            <span className="truncate">{country}</span>
-          </span>
-        ) : person.researchAreaNames[0] ? (
-          <span className="text-muted-foreground/80 mt-1 truncate text-xs">
-            {person.researchAreaNames[0]}
-          </span>
-        ) : null}
+        {extra}
       </div>
     </Link>
   );
