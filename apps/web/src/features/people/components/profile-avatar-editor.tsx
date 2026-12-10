@@ -1,7 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,12 +25,15 @@ import { cn } from "@/lib/utils";
  * (replacing and deleting the previous Supabase object). Remove clears the photo.
  */
 export function ProfileAvatarEditor({ person }: { person: PersonPublic }) {
-  const router = useRouter();
   const qc = useQueryClient();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(person.photoPath ?? null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setPreviewUrl(person.photoPath ?? null);
+  }, [person.photoPath]);
 
   async function commitPhoto(photoMediaId: string | null, localPreview: string | null) {
     const previousPreview = previewUrl;
@@ -51,7 +53,6 @@ export function ProfileAvatarEditor({ person }: { person: PersonPublic }) {
       qc.invalidateQueries({ queryKey: keys.people.all }),
       qc.invalidateQueries({ queryKey: ["search"] }),
     ]);
-    router.refresh();
     return true;
   }
 

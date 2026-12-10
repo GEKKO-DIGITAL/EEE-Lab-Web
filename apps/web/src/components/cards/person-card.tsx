@@ -4,6 +4,7 @@ import { LAB_ROLE_LABEL, type PersonPublic } from "@eee/schemas";
 
 import { PersonPhoto } from "@/components/shared/person-photo";
 import type { ProfileKind } from "@/components/eee/profile-icon";
+import { flagOf } from "@/lib/country";
 import { cn } from "@/lib/utils";
 
 /**
@@ -49,6 +50,9 @@ export function personSubtitle(p: PersonPublic) {
 }
 
 export function PersonCard({ person, className }: { person: PersonPublic; className?: string }) {
+  const country = person.type === "alumni" ? person.country?.trim() || null : null;
+  const flag = country ? flagOf(country) : "";
+
   return (
     <Link
       href={`/people/${person.slug}`}
@@ -68,7 +72,15 @@ export function PersonCard({ person, className }: { person: PersonPublic; classN
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-[15px] font-semibold leading-tight">{person.fullName}</span>
         <span className="text-muted-foreground truncate text-[13px]">{personSubtitle(person)}</span>
-        {person.researchAreaNames[0] ? (
+        {country ? (
+          <span
+            className="bg-muted text-muted-foreground mt-1 inline-flex w-fit max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+            title={country}
+          >
+            {flag ? <span aria-hidden="true">{flag}</span> : null}
+            <span className="truncate">{country}</span>
+          </span>
+        ) : person.researchAreaNames[0] ? (
           <span className="text-muted-foreground/80 mt-1 truncate text-xs">
             {person.researchAreaNames[0]}
           </span>

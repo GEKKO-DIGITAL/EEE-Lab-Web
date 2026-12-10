@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { ChangePasswordSection } from "@/features/auth/components/change-password-section";
 import { updateMyProfileAction } from "@/features/people/actions";
 import { ContactListFields } from "@/features/people/components/contact-list-fields";
 import { ProfileCvEditor } from "@/features/people/components/profile-cv-editor";
@@ -133,6 +134,7 @@ export function ProfileForm({
   pendingRequestCount = 0,
   requestsTabLabel = "Requests",
   linkedPapers = [],
+  hasPasswordProvider = true,
 }: {
   person: PersonPublic;
   contact: PersonPrivateContact | null;
@@ -142,6 +144,7 @@ export function ProfileForm({
   requestsTabLabel?: string;
   /** Published lab papers linked to this person via authorIds. */
   linkedPapers?: PaperPublic[];
+  hasPasswordProvider?: boolean;
 }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -788,6 +791,10 @@ export function ProfileForm({
           </TabsContent>
         </form>
       </Form>
+
+      {activeTab === "profile" ? (
+        <ChangePasswordSection hasPasswordProvider={hasPasswordProvider} />
+      ) : null}
 
       <TabsContent value="requests" className="mt-0 flex flex-col gap-6">
         {requests ?? (

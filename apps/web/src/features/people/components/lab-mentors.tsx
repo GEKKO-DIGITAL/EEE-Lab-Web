@@ -1,13 +1,23 @@
 import Link from "next/link";
 
-import type { PersonPublic } from "@eee/schemas";
+import { PERSON_GENDER_LABEL, type PersonGender, type PersonPublic } from "@eee/schemas";
 
 import { MemberTile } from "@/components/cards/member-tile";
+import { PeopleUrlFilterControl } from "@/features/people/components/people-filter-control";
 import { listMentors } from "@/features/people/people.repo";
 
 /** Senior alumni assigned as MRSL mentors, grouped by destination country like Alumni. */
-export async function LabMentors() {
-  const mentors = await listMentors();
+export async function LabMentors({ batch, gender }: { batch?: string; gender?: string }) {
+  const all = await listMentors();
+  const batches = [...new Set(all.map((m) => m.batch).filter(Boolean) as string[])].sort((a, b) =>
+    b.localeCompare(a, undefined, { numeric: true }),
+  );
+  const activeBatch = batch && batches.includes(batch) ? batch : null;
+  const activeGender = gender === "male" || gender === "female" ? (gender as PersonGender) : null;
+  const mentors = all.filter(
+    (m) =>
+      (!activeBatch || m.batch === activeBatch) && (!activeGender || m.gender === activeGender),
+  );
   const byCountry = new Map<string, PersonPublic[]>();
   for (const m of mentors) {
     const key = m.country?.trim() || "Elsewhere";
@@ -22,7 +32,7 @@ export async function LabMentors() {
   const institutions = new Set(mentors.map((m) => m.currentOrganization?.trim()).filter(Boolean))
     .size;
 
-  if (mentors.length === 0) {
+  if (all.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
         No mentors listed yet. Admins can assign alumni as mentors from the People directory.
@@ -46,13 +56,32 @@ export async function LabMentors() {
           </div>
         ))}
       </dl>
-      <p className="text-muted-foreground text-sm">
-        Prefer a searchable list?{" "}
-        <Link href="/people/mentors?view=search" className="text-primary font-medium underline">
-          Open it here
-        </Link>
-        .
-      </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <p className="text-muted-foreground text-sm">
+          {activeBatch || activeGender
+            ? `${mentors.length} ${mentors.length === 1 ? "mentor" : "mentors"}${activeBatch ? ` in batch ${activeBatch}` : ""}${
+                activeGender ? ` · ${PERSON_GENDER_LABEL[activeGender]}` : ""
+              }. `
+            : null}
+          Prefer a searchable list?{" "}
+          <Link href="/people/mentors?view=search" className="text-primary font-medium underline">
+            Open it here
+          </Link>
+          .
+        </p>
+        <PeopleUrlFilterControl
+          basePath="/people/mentors"
+          gender={activeGender ?? ""}
+          batch={activeBatch ?? ""}
+          batches={batches}
+          align="end"
+        />
+      </div>
+      {groups.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          No mentors match the selected filters. Try clearing or changing your filter.
+        </p>
+      ) : null}
       {groups.map(([country, people]) => (
         <section key={country} aria-labelledby={`m-${country}`} className="flex flex-col gap-4">
           <h2
