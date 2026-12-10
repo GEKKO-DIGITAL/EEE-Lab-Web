@@ -258,6 +258,12 @@ export async function listPaperYears(): Promise<number[]> {
   return listPaperYearsCached();
 }
 
+/** Cheap aggregate for the Papers sidebar badge (submitted for admin review). */
+export async function countPapersInReview(): Promise<number> {
+  const c = await col();
+  return c.count({ where: [["status", "==", "review"]] });
+}
+
 export async function savePaper(p: Paper) {
   await (await col()).set(p.id, p);
 }

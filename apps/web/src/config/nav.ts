@@ -84,6 +84,7 @@ export type PortalNavItem = {
     | "pendingRegistrations"
     | "pendingGraduations"
     | "pendingSupervisorRequests"
+    | "pendingPaperReviews"
     | "unreadMessages"
     | "reviewQueue";
 };
@@ -213,6 +214,7 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         href: "/portal/admin/papers",
         icon: "book-open",
         permission: "papers:edit-any",
+        badgeKey: "pendingPaperReviews",
       },
       {
         label: "Events",

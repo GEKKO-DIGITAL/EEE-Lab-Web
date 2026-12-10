@@ -42,6 +42,7 @@ import {
   clearSupervisorAllocationAction,
   reviewSupervisorRequestAction,
 } from "@/features/supervisor-requests/actions";
+import { blockClickThrough } from "@/lib/ui/block-click-through";
 
 export type PeopleSupervisorActionRow = {
   id: string;
@@ -120,11 +121,14 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56" data-no-row>
-          <DropdownMenuItem asChild>
-            <a href={`/people/${row.slug}`} target="_blank" rel="noreferrer">
-              <ExternalLink className="size-4" />
-              View public profile
-            </a>
+          <DropdownMenuItem
+            onSelect={(e) => {
+              e.preventDefault();
+              window.open(`/people/${row.slug}`, "_blank", "noopener,noreferrer");
+            }}
+          >
+            <ExternalLink className="size-4" />
+            View public profile
           </DropdownMenuItem>
           {canHighlight ? (
             <DropdownMenuItem
@@ -190,15 +194,26 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog open={mode !== null} onOpenChange={(o) => !o && close()}>
+      <Dialog
+        open={mode !== null}
+        onOpenChange={(o) => {
+          if (!o) {
+            blockClickThrough();
+            close();
+          }
+        }}
+      >
         <DialogContent
           className="gap-4 sm:max-w-md"
           data-no-row
+          onCloseAutoFocus={(e) => e.preventDefault()}
           onPointerDownOutside={(e) => {
             const t = e.target as HTMLElement | null;
             if (t?.closest?.("[data-radix-popper-content-wrapper],[data-slot=popover-content]")) {
               e.preventDefault();
+              return;
             }
+            blockClickThrough();
           }}
           onInteractOutside={(e) => {
             const t = e.target as HTMLElement | null;

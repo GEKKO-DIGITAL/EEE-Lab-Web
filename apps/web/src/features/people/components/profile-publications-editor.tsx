@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 
 import {
+  PAPER_TYPE_LABEL,
   PROFILE_PUBLICATION_TYPE_LABEL,
   profilePublicationType,
+  type PaperPublic,
   type ProfilePublication,
   type ProfilePublicationType,
 } from "@eee/schemas";
@@ -178,11 +181,17 @@ export function ProfilePublicationsEditor({
   onChange,
   disabled,
   error,
+  linkedPapers = [],
+  showManualEditor = true,
 }: {
   items: PublicationDraft[];
   onChange: (next: PublicationDraft[]) => void;
   disabled?: boolean;
   error?: string | null;
+  /** Published lab papers where this person is a linked author (`authorIds`). */
+  linkedPapers?: PaperPublic[];
+  /** When false, only the read-only lab papers list is shown. */
+  showManualEditor?: boolean;
 }) {
   const [editor, setEditor] = useState<EditorState>(null);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -261,15 +270,21 @@ export function ProfilePublicationsEditor({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      {items.length === 0 ? (
-        <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-3 text-xs">
-          No manually added publications yet. Click &ldquo;Add publication&rdquo; to list journal
-          articles, conference papers, book chapters, theses, or patents. Lab publications linked to
-          this profile also appear automatically.
-        </p>
-      ) : (
-        <>
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex flex-col gap-0.5">
+          <p className="text-sm font-medium">Lab papers</p>
+          <p className="text-muted-foreground text-xs">
+            Approved papers from Papers where this person is a linked author. Edit those from Papers
+            admin — they also show on the public profile.
+          </p>
+        </div>
+        {linkedPapers.length === 0 ? (
+          <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-3 text-xs">
+            No approved lab papers linked yet. After a paper is approved, it appears here when this
+            person is selected as an author (not only typed as a name).
+          </p>
+        ) : (
           <div className="overflow-x-auto rounded-lg border">
             <Table>
               <TableHeader>
@@ -278,116 +293,184 @@ export function ProfilePublicationsEditor({
                   <TableHead className="w-20">Year</TableHead>
                   <TableHead className="w-28">Type</TableHead>
                   <TableHead className="min-w-[10rem]">Venue</TableHead>
-                  <TableHead className="w-20">
-                    <span className="sr-only">Actions</span>
+                  <TableHead className="w-16">
+                    <span className="sr-only">Open</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {page.pageItems.map((pub, localIndex) => {
-                  const i = page.start + localIndex;
-                  return (
-                    <TableRow
-                      key={pub.id}
-                      className={disabled ? undefined : "hover:bg-muted/50 cursor-pointer"}
-                      tabIndex={disabled ? undefined : 0}
-                      aria-label={`Edit publication ${i + 1}`}
-                      onClick={() => openEdit(i)}
-                      onKeyDown={(e) => {
-                        if (disabled) return;
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          openEdit(i);
-                        }
-                      }}
+                {linkedPapers.map((paper) => (
+                  <TableRow key={paper.id}>
+                    <TableCell className="max-w-[18rem] truncate font-medium" title={paper.title}>
+                      {paper.title}
+                    </TableCell>
+                    <TableCell className="num text-muted-foreground">{paper.year}</TableCell>
+                    <TableCell className="text-muted-foreground text-xs">
+                      {PAPER_TYPE_LABEL[paper.type]}
+                    </TableCell>
+                    <TableCell
+                      className="text-muted-foreground max-w-[14rem] truncate"
+                      title={paper.venue ?? undefined}
                     >
-                      <TableCell
-                        className="max-w-[18rem] truncate font-medium"
-                        title={pub.title || undefined}
-                      >
-                        {pub.title.trim() || (
-                          <span className="text-muted-foreground font-normal">
-                            Untitled publication
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="num text-muted-foreground">{pub.year || "—"}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs">
-                        {PROFILE_PUBLICATION_TYPE_LABEL[pub.type]}
-                      </TableCell>
-                      <TableCell
-                        className="text-muted-foreground max-w-[14rem] truncate"
-                        title={pub.venue || undefined}
-                      >
-                        {pub.venue.trim() || "—"}
-                      </TableCell>
-                      <TableCell className="p-1.5">
-                        <div className="flex items-center justify-end gap-0.5">
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            disabled={disabled}
-                            aria-label={`Edit publication ${i + 1}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEdit(i);
-                            }}
-                          >
-                            <Pencil className="size-3.5" />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            className="text-muted-foreground hover:text-destructive"
-                            disabled={disabled}
-                            aria-label={`Remove publication ${i + 1}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              requestRemove(i);
-                            }}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
+                      {paper.venue?.trim() || "—"}
+                    </TableCell>
+                    <TableCell className="p-1.5 text-right">
+                      <Button type="button" size="icon-sm" variant="ghost" asChild>
+                        <Link
+                          href={`/papers/${paper.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Open ${paper.title}`}
+                        >
+                          <ExternalLink className="size-3.5" />
+                        </Link>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           </div>
-          {items.length > page.pageSize || page.pageIndex > 0 ? (
-            <PaginationBar
-              pageIndex={page.pageIndex}
-              pageSize={page.pageSize}
-              range={page.range}
-              hasPrev={page.hasPrev}
-              hasNext={page.hasNext}
-              onPrev={page.goPrev}
-              onNext={page.goNext}
-              onPageSize={page.setPageSize}
-            />
+        )}
+      </div>
+
+      {showManualEditor ? (
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-col gap-0.5">
+            <p className="text-sm font-medium">Manual publications</p>
+            <p className="text-muted-foreground text-xs">
+              Extra CV entries kept on this profile (not the same as lab Papers records).
+            </p>
+          </div>
+          {items.length === 0 ? (
+            <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-3 text-xs">
+              No manually added publications yet. Click &ldquo;Add publication&rdquo; to list
+              journal articles, conference papers, book chapters, theses, or patents.
+            </p>
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="min-w-[12rem]">Title</TableHead>
+                      <TableHead className="w-20">Year</TableHead>
+                      <TableHead className="w-28">Type</TableHead>
+                      <TableHead className="min-w-[10rem]">Venue</TableHead>
+                      <TableHead className="w-20">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {page.pageItems.map((pub, localIndex) => {
+                      const i = page.start + localIndex;
+                      return (
+                        <TableRow
+                          key={pub.id}
+                          className={disabled ? undefined : "hover:bg-muted/50 cursor-pointer"}
+                          tabIndex={disabled ? undefined : 0}
+                          aria-label={`Edit publication ${i + 1}`}
+                          onClick={() => openEdit(i)}
+                          onKeyDown={(e) => {
+                            if (disabled) return;
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              openEdit(i);
+                            }
+                          }}
+                        >
+                          <TableCell
+                            className="max-w-[18rem] truncate font-medium"
+                            title={pub.title || undefined}
+                          >
+                            {pub.title.trim() || (
+                              <span className="text-muted-foreground font-normal">
+                                Untitled publication
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="num text-muted-foreground">
+                            {pub.year || "—"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground text-xs">
+                            {PROFILE_PUBLICATION_TYPE_LABEL[pub.type]}
+                          </TableCell>
+                          <TableCell
+                            className="text-muted-foreground max-w-[14rem] truncate"
+                            title={pub.venue || undefined}
+                          >
+                            {pub.venue.trim() || "—"}
+                          </TableCell>
+                          <TableCell className="p-1.5">
+                            <div className="flex items-center justify-end gap-0.5">
+                              <Button
+                                type="button"
+                                size="icon-sm"
+                                variant="ghost"
+                                disabled={disabled}
+                                aria-label={`Edit publication ${i + 1}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openEdit(i);
+                                }}
+                              >
+                                <Pencil className="size-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="icon-sm"
+                                variant="ghost"
+                                className="text-muted-foreground hover:text-destructive"
+                                disabled={disabled}
+                                aria-label={`Remove publication ${i + 1}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  requestRemove(i);
+                                }}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              {items.length > page.pageSize || page.pageIndex > 0 ? (
+                <PaginationBar
+                  pageIndex={page.pageIndex}
+                  pageSize={page.pageSize}
+                  range={page.range}
+                  hasPrev={page.hasPrev}
+                  hasNext={page.hasNext}
+                  onPrev={page.goPrev}
+                  onNext={page.goNext}
+                  onPageSize={page.setPageSize}
+                />
+              ) : null}
+            </>
+          )}
+          {error ? (
+            <p role="alert" className="text-destructive text-xs font-medium">
+              {error}
+            </p>
           ) : null}
-        </>
-      )}
-      {error ? (
-        <p role="alert" className="text-destructive text-xs font-medium">
-          {error}
-        </p>
-      ) : null}
-      {items.length < MAX_PUBLICATIONS ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="w-full sm:w-fit"
-          disabled={disabled}
-          onClick={openCreate}
-        >
-          <Plus className="size-4" /> Add publication
-        </Button>
+          {items.length < MAX_PUBLICATIONS ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full sm:w-fit"
+              disabled={disabled}
+              onClick={openCreate}
+            >
+              <Plus className="size-4" /> Add publication
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       <Dialog
