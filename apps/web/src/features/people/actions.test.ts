@@ -25,7 +25,7 @@ vi.mock("@/lib/auth/guards", async (importOriginal) => {
 });
 
 import { upsertUser } from "@/features/auth/users.repo";
-import { updateMyProfileAction } from "@/features/people/actions";
+import { updateMyProfileAction, updateMyProfileCvAction } from "@/features/people/actions";
 import {
   deletePersonAction,
   savePersonAction,
@@ -98,6 +98,7 @@ function mkAlumniPerson(overrides: Partial<Person> = {}): Person {
     studentIdNorm: "e181022",
     batch: "2018",
     session: null,
+    gender: null,
     graduationYear: 2022,
     designation: null,
     currentPosition: null,
@@ -174,6 +175,7 @@ describe("updateMyProfileAction", () => {
       interests: ["Power electronics", "Microgrids"],
       currentPosition: "Senior Engineer",
       currentOrganization: "DESCO",
+      gender: "female",
       links: { github: "https://github.com/nadia-eee" },
       phone: "+8801712345678",
       personalEmail: "nadia.personal@example.com",
@@ -183,6 +185,7 @@ describe("updateMyProfileAction", () => {
     const saved = await getPersonById("person-alumni-1");
     expect(saved?.currentPosition).toBe("Senior Engineer");
     expect(saved?.currentOrganization).toBe("DESCO");
+    expect(saved?.gender).toBe("female");
     expect(saved?.links.github).toBe("https://github.com/nadia-eee");
     expect(saved?.contactEmails).toEqual(["nadia.personal@example.com"]);
     expect(saved?.contactPhones).toEqual(["+8801712345678"]);
@@ -358,6 +361,59 @@ describe("updateMyProfileAction", () => {
     const afterRemove = await getPersonById("person-alumni-1");
     expect(afterRemove?.cvPath).toBeNull();
     expect((await toPublic(afterRemove!)).cvPath).toBeNull();
+  });
+
+  it("commits CV via updateMyProfileCvAction, blocks IDOR, and removes CV", async () => {
+    await savePerson(mkAlumniPerson());
+    sessionState.user = mkAlumniUser();
+
+    const ownCvId = "OwnCvOnlyId123456789";
+    await putObject(
+      cvPathOf(ownCvId),
+      new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]),
+      "application/pdf",
+      {
+        uploadedBy: "alumni-uid-1",
+        kind: "person-cv",
+        committed: "false",
+        fileName: "nadia-cv.pdf",
+      },
+    );
+
+    const saved = await updateMyProfileCvAction({ cvMediaId: ownCvId });
+    expect(saved.ok).toBe(true);
+    if (saved.ok) expect(saved.data.cvPath).toBe(cvPathOf(ownCvId));
+    expect((await getPersonById("person-alumni-1"))?.cvPath).toBe(cvPathOf(ownCvId));
+
+    const otherCvId = "OtherCvOnly123456789";
+    await putObject(
+      cvPathOf(otherCvId),
+      new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+      "application/pdf",
+      {
+        uploadedBy: "someone-else",
+        kind: "person-cv",
+        committed: "false",
+        fileName: "other.pdf",
+      },
+    );
+    const idorCv = await updateMyProfileCvAction({ cvMediaId: otherCvId });
+    expect(idorCv.ok).toBe(false);
+    if (!idorCv.ok) expect(idorCv.error.code).toBe("forbidden");
+
+    const removed = await updateMyProfileCvAction({ cvMediaId: null });
+    expect(removed.ok).toBe(true);
+    expect((await getPersonById("person-alumni-1"))?.cvPath).toBeNull();
+  });
+
+  it("rejects updateMyProfileCvAction when the account has no linked profile", async () => {
+    sessionState.user = {
+      ...mkAlumniUser(),
+      personId: null,
+    };
+    const res = await updateMyProfileCvAction({ cvMediaId: null });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.code).toBe("conflict");
   });
 });
 

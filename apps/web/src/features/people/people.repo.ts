@@ -18,12 +18,13 @@ import {
 } from "@eee/schemas";
 
 import { CACHE_TAGS, CACHE_TTL, cachedRead, entityTag, personTypeTag } from "@/lib/cache";
-import { getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
+import { cursorFor, getDb, pageSpec, toPage, type OrderBy, type Where } from "@/lib/db";
 import { resolveUrl } from "@/lib/storage";
 
 export type PeopleListParams = {
   type: PersonType;
   batch?: string | null;
+  gender?: "male" | "female" | null;
   researchAreaId?: string | null;
   q?: string | null;
   limit: number;
@@ -123,6 +124,7 @@ function hydratePersonDefaults(p: Person): Person {
     claimEmails: p.claimEmails ?? [],
     searchTokens: p.searchTokens ?? [],
     labRole: knownLabRole,
+    gender: p.gender === "male" || p.gender === "female" ? p.gender : null,
     featured: Boolean(p.featured),
     featuredAt: p.featuredAt ?? null,
   };
@@ -162,6 +164,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     fullName: person.fullName,
     batch: person.batch,
     session: person.session,
+    gender: person.gender ?? null,
     graduationYear: person.graduationYear,
     designation: person.designation,
     currentPosition: person.currentPosition,
@@ -212,6 +215,7 @@ const listPeopleCached = cachedRead(
     type: PersonType,
     visibilityScope: "public" | "members",
     batch: string,
+    gender: string,
     researchAreaId: string,
     q: string,
     limit: number,
@@ -224,34 +228,59 @@ const listPeopleCached = cachedRead(
     if (batch) where.push(["batch", "==", batch]);
     if (researchAreaId) where.push(["researchAreaIds", "array-contains", researchAreaId]);
 
+    const genderFilter = gender === "male" || gender === "female" ? gender : null;
     const orderBy = type === "teacher" ? ORDER_TEACHERS : ORDER_BY_NAME;
     const cursorVal = cursor || null;
+
+    // Filter gender in memory via bounded over-fetch so gender composes with every
+    // directory view (teachers, students, alumni, batch, research area, search)
+    // without multiplying Firestore composite indexes.
+    async function queryWithGender(
+      baseWhere: Where[],
+      order: OrderBy[],
+      initialCursor: string | null,
+    ): Promise<Person[]> {
+      if (!genderFilter) {
+        return col.query(pageSpec({ where: baseWhere, orderBy: order }, limit, initialCursor));
+      }
+      const collected: Person[] = [];
+      let cur = initialCursor;
+      const batchSize = Math.min(Math.max(limit * 2, 40), 100);
+      for (let round = 0; round < 6 && collected.length <= limit; round++) {
+        const raw = await col.query(pageSpec({ where: baseWhere, orderBy: order }, batchSize, cur));
+        for (const r of raw) {
+          if (r.gender === genderFilter) collected.push(r);
+          if (collected.length > limit) break;
+        }
+        if (raw.length <= batchSize) break;
+        const lastRaw = raw[batchSize - 1];
+        if (!lastRaw) break;
+        cur = cursorFor(lastRaw, order);
+      }
+      return collected;
+    }
 
     if (q.length >= 1) {
       const { primary, fallback } = queryTokens(q);
       // array-contains can appear once per query; search replaces the research-area filter.
       const w = where.filter(([f]) => f !== "researchAreaIds");
-      let rows = await col.query(
-        pageSpec(
-          { where: [...w, ["searchTokens", "array-contains", primary]], orderBy: ORDER_BY_NAME },
-          limit,
-          cursorVal,
-        ),
+      let rows = await queryWithGender(
+        [...w, ["searchTokens", "array-contains", primary]],
+        ORDER_BY_NAME,
+        cursorVal,
       );
       if (rows.length === 0 && fallback && !cursorVal) {
-        rows = await col.query(
-          pageSpec(
-            { where: [...w, ["searchTokens", "array-contains", fallback]], orderBy: ORDER_BY_NAME },
-            limit,
-            null,
-          ),
+        rows = await queryWithGender(
+          [...w, ["searchTokens", "array-contains", fallback]],
+          ORDER_BY_NAME,
+          null,
         );
       }
       const page = toPage(rows, limit, ORDER_BY_NAME);
       return { ...page, items: await Promise.all(page.items.map(toPublic)) };
     }
 
-    const rows = await col.query(pageSpec({ where, orderBy }, limit, cursorVal));
+    const rows = await queryWithGender(where, orderBy, cursorVal);
     const page = toPage(rows, limit, orderBy);
     return { ...page, items: await Promise.all(page.items.map(toPublic)) };
   },
@@ -267,6 +296,7 @@ export async function listPeople(params: PeopleListParams): Promise<Page<PersonP
     params.type,
     params.includeMembersOnly ? "members" : "public",
     params.batch ?? "",
+    params.gender ?? "",
     params.researchAreaId ?? "",
     params.q?.trim() ?? "",
     params.limit,

@@ -8,6 +8,7 @@ export const GET = createListHandler(peopleListQuery, (p, viewer) =>
   listPeople({
     type: p.type,
     batch: p.batch ?? null,
+    gender: p.gender ?? null,
     researchAreaId: p.area ?? null,
     q: p.q ?? null,
     limit: p.limit,

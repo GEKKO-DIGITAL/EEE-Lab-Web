@@ -133,6 +133,9 @@ function invalidatePapers(opts: {
   revalidatePath("/portal/papers");
   revalidatePath("/portal/teach/papers");
   revalidatePath("/portal/admin/papers");
+  if (opts.statusChanged) {
+    revalidateTag(CACHE_TAGS.badges);
+  }
   if (!opts.affectsPublic) return;
 
   revalidateTag(entityTag.paper(opts.id));
@@ -274,7 +277,7 @@ export async function savePaperAction(raw: unknown) {
           wasPublished !== wantsPublish ||
           existing.year !== d.year ||
           (existing.mrslAffiliated !== false) !== updateFields.mrslAffiliated,
-        statusChanged: wasPublished !== wantsPublish,
+        statusChanged: existing.status !== input.status,
       });
       return { id: existing.id };
     }
@@ -322,7 +325,7 @@ export async function savePaperAction(raw: unknown) {
       affectsPublic: wantsPublish,
       affectsFeatured: wantsPublish && paper.featured,
       affectsYears: wantsPublish,
-      statusChanged: wantsPublish,
+      statusChanged: input.status === "review" || wantsPublish,
     });
     return { id: paper.id };
   });
@@ -444,7 +447,7 @@ export async function deletePaperAction(id: string) {
       affectsPublic: paper.status === "published",
       affectsFeatured: paper.status === "published" && paper.featured,
       affectsYears: paper.status === "published",
-      statusChanged: paper.status === "published",
+      statusChanged: paper.status === "published" || paper.status === "review",
     });
   });
 }

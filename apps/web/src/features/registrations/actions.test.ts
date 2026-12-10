@@ -80,6 +80,7 @@ function mkPerson(overrides: Partial<Person> = {}): Person {
     studentIdNorm: "E221099",
     batch: "2022",
     session: "2022-23",
+    gender: null,
     graduationYear: null,
     designation: null,
     currentPosition: null,

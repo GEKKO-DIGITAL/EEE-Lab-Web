@@ -134,6 +134,7 @@ const EMPTY = {
   country: null,
   studentId: null,
   batch: null,
+  gender: null,
 };
 
 /**

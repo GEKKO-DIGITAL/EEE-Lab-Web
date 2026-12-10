@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { blockClickThrough } from "@/lib/ui/block-click-through";
 import { cn } from "@/lib/utils";
 
 function looksTruncated(message: string, maxLines: number): boolean {
@@ -87,9 +88,20 @@ export function LeaderMessagePreview({
         </button>
       ) : null}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] gap-5 sm:max-w-xl">
-          <DialogHeader className="text-left">
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) blockClickThrough();
+          setOpen(next);
+        }}
+      >
+        <DialogContent
+          className="flex max-h-[min(85vh,40rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          onPointerDownOutside={() => blockClickThrough()}
+          onWheel={(e) => e.stopPropagation()}
+        >
+          <DialogHeader className="shrink-0 space-y-0 border-b px-6 py-4 text-left">
             <div className="flex items-start gap-3.5 pr-6">
               <div className="relative aspect-[4/5] w-14 shrink-0">
                 <PersonPhoto
@@ -118,19 +130,25 @@ export function LeaderMessagePreview({
               </div>
             </div>
           </DialogHeader>
-          <div className="max-h-[55vh] overflow-y-auto pr-2">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
             <blockquote className="text-foreground/90 border-primary/35 whitespace-pre-line break-words border-l-2 pl-4 text-sm italic leading-relaxed">
               {message}
             </blockquote>
           </div>
-          <DialogFooter className="gap-2 sm:justify-between">
+          <DialogFooter className="shrink-0 gap-2 border-t px-6 py-4 sm:justify-between">
             <DialogClose asChild>
               <Button variant="outline" size="sm">
                 Close
               </Button>
             </DialogClose>
             <Button size="sm" asChild>
-              <Link href={`/people/${person.slug}`} onClick={() => setOpen(false)}>
+              <Link
+                href={`/people/${person.slug}`}
+                onClick={() => {
+                  blockClickThrough();
+                  setOpen(false);
+                }}
+              >
                 View full profile
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>

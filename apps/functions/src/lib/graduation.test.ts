@@ -22,6 +22,7 @@ function mkPerson(id: string, overrides: Partial<Person> = {}): Person {
     studentIdNorm: `e220${id}`,
     batch: "2022",
     session: "2022-23",
+    gender: null,
     graduationYear: 2026,
     designation: null,
     currentPosition: null,

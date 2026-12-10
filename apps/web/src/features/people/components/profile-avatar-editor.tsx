@@ -154,8 +154,8 @@ export function ProfileAvatarEditor({ person }: { person: PersonPublic }) {
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{person.fullName}</p>
         <p className="text-muted-foreground text-xs">
-          JPG, PNG or WebP under 1 MB preferred. Larger photos are compressed automatically.
-          Replacing removes the previous file.
+          JPG, PNG or WebP under 1 MB preferred. Saves immediately — no need to click Save changes.
+          Larger photos are compressed automatically.
         </p>
       </div>
     </div>

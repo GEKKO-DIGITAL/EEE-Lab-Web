@@ -9,6 +9,7 @@ import { ConfirmAction } from "@/components/admin/confirm-action";
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { Button } from "@/components/ui/button";
 import { getUserByUid } from "@/features/auth/users.repo";
+import { listPapersByAuthor } from "@/features/papers/papers.repo";
 import { deletePersonAction } from "@/features/people/admin-actions";
 import { PersonForm } from "@/features/people/components/person-form";
 import { PrivateContactForm } from "@/features/people/components/private-contact-form";
@@ -28,7 +29,7 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
   const canPrivate = can(viewer.role, "directory:view-private-contact");
   const account = person.userUid ? await getUserByUid(person.userUid) : null;
   const editable = canManageLinkedPerson(viewer, account);
-  const [areas, contact, photoPreviewUrl, cvPreviewUrl] = await Promise.all([
+  const [areas, contact, photoPreviewUrl, cvPreviewUrl, linkedPapers] = await Promise.all([
     editable ? listResearchAreas() : Promise.resolve([]),
     canPrivate && editable ? getPrivateContact(id) : Promise.resolve(null),
     person.photoPath?.startsWith("/") || /^https?:\/\//i.test(person.photoPath ?? "")
@@ -37,10 +38,16 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
     person.cvPath?.startsWith("/") || /^https?:\/\//i.test(person.cvPath ?? "")
       ? Promise.resolve(person.cvPath)
       : resolveUrl(person.cvPath),
+    editable
+      ? listPapersByAuthor(person.id, 50).catch((err) => {
+          console.error("[admin/people] failed to load linked papers", err);
+          return [];
+        })
+      : Promise.resolve([]),
   ]);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <PortalPageHeader
         title={person.fullName}
         backHref="/portal/admin/people"
@@ -84,6 +91,7 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
             backHref="/portal/admin/people"
             photoPreviewUrl={photoPreviewUrl}
             cvPreviewUrl={cvPreviewUrl}
+            linkedPapers={linkedPapers}
           />
           {canPrivate ? <PrivateContactForm personId={person.id} contact={contact} /> : null}
         </>

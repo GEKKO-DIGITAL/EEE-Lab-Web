@@ -18,12 +18,15 @@ export async function PeoplePage({
   segment,
   view,
   batch,
+  gender,
 }: {
   segment: PeopleSegment;
   /** `search` switches the lab's grouped view (students, alumni) to the searchable directory. */
   view?: string;
   /** Students' grouped view: show one batch only. */
   batch?: string;
+  /** Students' grouped view: Male / Female filter. */
+  gender?: string;
 }) {
   const type = PEOPLE_SEGMENTS[segment];
   const grouped = (segment === "students" || segment === "alumni") && view !== "search";
@@ -59,7 +62,7 @@ export async function PeoplePage({
       </nav>
       {grouped ? (
         segment === "students" ? (
-          <LabStudents batch={batch} />
+          <LabStudents batch={batch} gender={gender} />
         ) : (
           <LabAlumni />
         )

@@ -84,6 +84,7 @@ function mkPerson(overrides: Partial<Person> & { id: string; slug: string }): Pe
     studentIdNorm: null,
     batch: null,
     session: null,
+    gender: null,
     graduationYear: null,
     designation: "Joint Director, MRSL",
     currentPosition: null,
