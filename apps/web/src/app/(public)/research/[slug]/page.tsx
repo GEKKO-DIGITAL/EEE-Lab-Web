@@ -12,6 +12,7 @@ import { MultimeterStat } from "@/components/eee/multimeter-stat";
 import { Icon } from "@/components/icons";
 import { JsonLd } from "@/components/shared/json-ld";
 import { Container, SectionHeader } from "@/components/shared/page-header";
+import { RichText } from "@/components/shared/rich-text";
 import { listPapers } from "@/features/papers/papers.repo";
 import { getPersonById, listPeople, toPublic } from "@/features/people/people.repo";
 import { listProjects } from "@/features/projects/projects.repo";
@@ -84,11 +85,7 @@ export default async function ResearchAreaPage({ params }: Props) {
             <p className="text-muted-foreground max-w-2xl text-pretty text-lg">{area.summary}</p>
           ) : null}
           {area.description ? (
-            <div className="max-w-3xl space-y-4 text-pretty text-[15px] leading-relaxed">
-              {area.description.split(/\n{2,}/).map((p, i) => (
-                <p key={i}>{p}</p>
-              ))}
-            </div>
+            <RichText text={area.description} className="max-w-3xl text-[15px] leading-relaxed" />
           ) : null}
           {head ? (
             <div className="flex flex-col gap-1.5">
