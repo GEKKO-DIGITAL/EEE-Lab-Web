@@ -20,7 +20,7 @@ export function AcademicProfileTabs({ tabs }: { tabs: AcademicProfileTab[] }) {
 
   return (
     <Tabs defaultValue={tabs[0]!.id} className="flex flex-col gap-8">
-      <div className="border-border -mx-1 overflow-x-auto border-b px-1">
+      <div className="border-border -mx-1 overflow-x-auto overflow-y-hidden border-b px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <TabsList
           variant="line"
           className="h-auto w-max min-w-full justify-start gap-2 rounded-none p-0 sm:gap-5"
