@@ -31,10 +31,14 @@ import {
   savePersonAction,
   savePrivateContactAction,
   setPersonFeaturedAction,
+  setPersonMentorAction,
 } from "@/features/people/admin-actions";
 import {
   getPersonById,
   getPrivateContact,
+  listAllAlumni,
+  listMentors,
+  listPeopleAdmin,
   savePerson,
   toPublic,
 } from "@/features/people/people.repo";
@@ -825,6 +829,129 @@ describe("setPersonFeaturedAction (homepage spotlight toggle)", () => {
     expect((await getPersonById("alumni-1"))?.featuredAt).toBeNull();
     for (let i = 2; i <= 6; i++) {
       expect((await getPersonById(`alumni-${i}`))?.featured).toBe(true);
+    }
+  });
+});
+
+describe("setPersonMentorAction (Mentor category assignment)", () => {
+  beforeEach(() => {
+    resetMemoryDb();
+    sessionState.user = null;
+  });
+
+  afterEach(() => {
+    resetMemoryDb();
+  });
+
+  it("moves an alumnus between Alumni and Mentors, clears alumni spotlight highlight, and blocks non-alumni", async () => {
+    const admin = mkAlumniUser({
+      uid: "admin-mentor",
+      email: "admin-mentor@eee.edu",
+      displayName: "Admin",
+      role: "admin",
+      personId: null,
+    });
+    await upsertUser(admin);
+    await savePerson(
+      mkAlumniPerson({
+        id: "alumni-m1",
+        slug: "alumni-m1",
+        fullName: "Raihan Chowdhury",
+        featured: true,
+        featuredAt: NOW,
+      }),
+    );
+    await savePerson(
+      mkAlumniPerson({
+        id: "student-m1",
+        slug: "student-m1",
+        type: "student",
+      }),
+    );
+
+    sessionState.user = admin;
+
+    // Assign as Mentor -> leaves Alumni list, enters Mentors list, clears Alumni highlight
+    const assigned = await setPersonMentorAction({ id: "alumni-m1", mentor: true });
+    expect(assigned.ok).toBe(true);
+    const afterAssign = await getPersonById("alumni-m1");
+    expect(afterAssign?.mentor).toBe(true);
+    expect(afterAssign?.featured).toBe(false);
+    expect((await listMentors()).map((m) => m.id)).toContain("alumni-m1");
+    expect((await listAllAlumni()).map((a) => a.id)).not.toContain("alumni-m1");
+    expect((await listPeopleAdmin({ type: "mentor", limit: 20 })).items.map((p) => p.id)).toContain(
+      "alumni-m1",
+    );
+    expect(
+      (await listPeopleAdmin({ type: "alumni", limit: 20 })).items.map((p) => p.id),
+    ).not.toContain("alumni-m1");
+
+    // Non-alumni cannot be assigned as Mentor
+    const blockedStudent = await setPersonMentorAction({ id: "student-m1", mentor: true });
+    expect(blockedStudent.ok).toBe(false);
+    if (!blockedStudent.ok) expect(blockedStudent.error.code).toBe("conflict");
+
+    // Removing Mentor status returns them to Alumni
+    const removed = await setPersonMentorAction({ id: "alumni-m1", mentor: false });
+    expect(removed.ok).toBe(true);
+    expect((await listMentors()).map((m) => m.id)).not.toContain("alumni-m1");
+    expect((await listAllAlumni()).map((a) => a.id)).toContain("alumni-m1");
+    expect(
+      (await listPeopleAdmin({ type: "mentor", limit: 20 })).items.map((p) => p.id),
+    ).not.toContain("alumni-m1");
+    expect((await listPeopleAdmin({ type: "alumni", limit: 20 })).items.map((p) => p.id)).toContain(
+      "alumni-m1",
+    );
+  });
+
+  it("caps highlighted mentors at 5 with FIFO rotation independent of alumni highlights", async () => {
+    const admin = mkAlumniUser({
+      uid: "admin-mcap",
+      email: "admin-mcap@eee.edu",
+      displayName: "Admin",
+      role: "admin",
+      personId: null,
+    });
+    await upsertUser(admin);
+    // Keep 1 highlighted non-mentor alumnus to verify mentor cap never touches alumni highlights
+    await savePerson(
+      mkAlumniPerson({
+        id: "regular-alumni-1",
+        slug: "regular-alumni-1",
+        fullName: "Regular Alumnus",
+        featured: true,
+        featuredAt: "2026-12-10T08:00:00.000Z",
+        mentor: false,
+      }),
+    );
+    for (let i = 1; i <= 6; i++) {
+      await savePerson(
+        mkAlumniPerson({
+          id: `mentor-${i}`,
+          slug: `mentor-${i}`,
+          firstName: "Mentor",
+          lastName: `${i}`,
+          fullName: `Mentor ${i}`,
+          mentor: true,
+          featured: i <= 5,
+          featuredAt: i <= 5 ? `2026-12-10T10:0${i}:00.000Z` : null,
+        }),
+      );
+    }
+
+    sessionState.user = admin;
+
+    const res = await setPersonFeaturedAction({ id: "mentor-6", featured: true });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.featured).toBe(true);
+      expect(res.data.unhighlighted).toEqual(["Mentor 1"]);
+    }
+
+    expect((await getPersonById("mentor-1"))?.featured).toBe(false);
+    expect((await getPersonById("regular-alumni-1"))?.featured).toBe(true);
+    for (let i = 2; i <= 6; i++) {
+      expect((await getPersonById(`mentor-${i}`))?.featured).toBe(true);
     }
   });
 });

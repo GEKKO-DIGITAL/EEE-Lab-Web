@@ -22,9 +22,11 @@ export function personToSearchDoc(p: Person, now: string): SearchDoc | null {
     p.type === "teacher"
       ? (p.designation ?? "Faculty")
       : p.type === "alumni"
-        ? [p.batch ? `Batch ${p.batch}` : null, p.currentOrganization]
-            .filter(Boolean)
-            .join(" · ") || "Alumni"
+        ? p.mentor
+          ? ["Mentor", p.currentOrganization].filter(Boolean).join(" · ")
+          : [p.batch ? `Batch ${p.batch}` : null, p.currentOrganization]
+              .filter(Boolean)
+              .join(" · ") || "Alumni"
         : [p.batch ? `Batch ${p.batch}` : null, "Student"].filter(Boolean).join(" · ");
   return {
     id: `person_${p.id}`,

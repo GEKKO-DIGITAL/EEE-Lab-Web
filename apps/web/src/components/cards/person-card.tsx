@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * How a person is labelled and where "back" goes, the same on every page. Leadership (Advisory
  * Board, Joint Directors) is labelled by its group, never by the record type.
  */
-export function personRole(p: Pick<PersonPublic, "type" | "leadershipGroup">): {
+export function personRole(p: Pick<PersonPublic, "type" | "leadershipGroup" | "mentor">): {
   label: string;
   backHref: string;
   backLabel: string;
@@ -22,6 +22,8 @@ export function personRole(p: Pick<PersonPublic, "type" | "leadershipGroup">): {
   if (p.type === "teacher")
     return { label: "Supervisor", backHref: "/people/teachers", backLabel: "Supervisors" };
   if (p.type === "staff") return { label: "Advisor", backHref: "/people", backLabel: "People" };
+  if (p.type === "alumni" && p.mentor)
+    return { label: "Mentor", backHref: "/people/mentors", backLabel: "Mentors" };
   if (p.type === "alumni")
     return { label: "Alumni", backHref: "/people/alumni", backLabel: "Alumni" };
   return { label: "Student", backHref: "/people/students", backLabel: "Students" };
@@ -33,7 +35,7 @@ export function personSubtitle(p: PersonPublic) {
   if (p.type === "alumni")
     return (
       [p.currentPosition, p.currentOrganization].filter(Boolean).join(" · ") ||
-      (p.batch ? `Batch ${p.batch}` : "Alumni")
+      (p.mentor ? "Mentor" : p.batch ? `Batch ${p.batch}` : "Alumni")
     );
   return (
     [
