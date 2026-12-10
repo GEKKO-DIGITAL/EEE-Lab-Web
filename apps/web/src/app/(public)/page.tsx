@@ -322,16 +322,21 @@ async function AchievementsSection() {
   if (items.length === 0) return null;
   return (
     <section className="flex flex-col gap-8">
-      <SectionHeader
-        eyebrow="Recognition"
-        title="Recent achievements"
-        action={<MoreLink href="/achievements">All achievements</MoreLink>}
-      />
-      <ul className="divide-y rounded-xl border px-4 sm:px-5">
+      <Reveal>
+        <SectionHeader
+          eyebrow="Recognition"
+          title="Recent achievements"
+          description="Global rankings, conference acceptances, scholarships, and milestones earned by MRSL faculty, students, and alumni."
+          action={<MoreLink href="/achievements">All achievements</MoreLink>}
+        />
+      </Reveal>
+      <RevealGroup className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
-          <AchievementItem key={item.id} item={item} />
+          <RevealItem key={item.id} className="h-full min-w-0">
+            <AchievementItem item={item} variant="card" />
+          </RevealItem>
         ))}
-      </ul>
+      </RevealGroup>
     </section>
   );
 }

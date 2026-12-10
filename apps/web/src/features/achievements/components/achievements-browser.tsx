@@ -13,13 +13,14 @@ import {
 } from "@eee/schemas";
 
 import type { ColumnDef } from "@/components/admin/data-table";
-import { AchievementItem } from "@/components/cards/achievement-item";
+import { ACHIEVEMENT_KIND_STYLE, AchievementItem } from "@/components/cards/achievement-item";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterChips } from "@/components/shared/filter-chips";
 import { PagedList } from "@/components/shared/paged-list";
 import { RowListSkeleton } from "@/components/shared/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrencyBDT } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const columns: ColumnDef<AchievementPublic, unknown>[] = [
   {
@@ -45,7 +46,10 @@ const columns: ColumnDef<AchievementPublic, unknown>[] = [
     cell: ({ row }) => (
       <Badge
         variant="outline"
-        className="num h-5 rounded px-1.5 text-[10px] uppercase tracking-wider"
+        className={cn(
+          "num h-5 rounded px-1.5 text-[10px] font-semibold uppercase tracking-wider",
+          ACHIEVEMENT_KIND_STYLE[row.original.kind].badge,
+        )}
       >
         {ACHIEVEMENT_KIND_LABEL[row.original.kind]}
       </Badge>
