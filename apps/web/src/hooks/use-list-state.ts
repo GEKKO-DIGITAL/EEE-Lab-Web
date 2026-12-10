@@ -22,15 +22,18 @@ export function usePageSize(): [PageSize, (size: PageSize) => void] {
 
 export type ViewMode = "table" | "grid";
 
-/** Table is the default everywhere; grid is opt-in and lives in the URL (`?view=grid`). */
-export function useViewMode(): [ViewMode, (view: ViewMode) => void] {
+/**
+ * List display mode kept in the URL (`?view=table` or `?view=grid`).
+ * Defaults to `"grid"` for card-grid pages; Table/List pages pass `"table"`.
+ */
+export function useViewMode(defaultView: ViewMode = "grid"): [ViewMode, (view: ViewMode) => void] {
   const [raw, setRaw] = useQueryState(
     "view",
     parseAsStringEnum<ViewMode>(["table", "grid"]).withOptions(SIZE_OPTIONS),
   );
   const set = useCallback(
-    (next: ViewMode) => void setRaw(next === "table" ? null : next),
-    [setRaw],
+    (next: ViewMode) => void setRaw(next === defaultView ? null : next),
+    [defaultView, setRaw],
   );
-  return [raw ?? "table", set];
+  return [raw ?? defaultView, set];
 }

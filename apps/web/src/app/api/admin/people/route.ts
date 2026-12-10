@@ -9,8 +9,10 @@ import {
 } from "@/features/supervisor-requests/supervisor-requests.repo";
 import { createAdminListHandler } from "@/lib/api/admin-list-handler";
 
+const adminPeopleTypeFilter = z.enum([...personType.options, "mentor"]);
+
 const query = pageParams.extend({
-  type: personType.optional().nullable(),
+  type: adminPeopleTypeFilter.optional().nullable(),
   q: z.string().trim().max(120).optional().nullable(),
   /** When true, only students with an open supervisor request. */
   supervisorPending: z.coerce.boolean().optional().nullable(),
@@ -29,6 +31,7 @@ export type PersonAdminRow = Pick<
   | "labRole"
   | "visibility"
   | "featured"
+  | "mentor"
   | "paperCount"
   | "projectCount"
   | "rank"
@@ -57,6 +60,7 @@ function toAdminRow(
     labRole: x.labRole ?? null,
     visibility: x.visibility,
     featured: Boolean(x.featured),
+    mentor: x.type === "alumni" && Boolean(x.mentor),
     paperCount: x.paperCount,
     projectCount: x.projectCount,
     rank: x.rank,
@@ -75,7 +79,10 @@ export const GET = createAdminListHandler("people:edit", query, async (p) => {
   if (p.supervisorPending) {
     const ids = [...pendingIds];
     let people = await getPeopleByIds(ids);
-    if (p.type) people = people.filter((x) => x.type === p.type);
+    if (p.type === "mentor")
+      people = people.filter((x) => x.type === "alumni" && Boolean(x.mentor));
+    else if (p.type === "alumni") people = people.filter((x) => x.type === "alumni" && !x.mentor);
+    else if (p.type) people = people.filter((x) => x.type === p.type);
     if (p.q?.trim()) {
       const needle = p.q.trim().toLowerCase();
       people = people.filter(

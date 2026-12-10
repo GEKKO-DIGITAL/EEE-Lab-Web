@@ -58,7 +58,7 @@ export function GraduationQueue() {
     "status",
     parseAsStringEnum<GraduationListStatus>([...GRADUATION_LIST_STATUSES]).withDefault("pending"),
   );
-  const [view, setView] = useViewMode();
+  const [view, setView] = useViewMode("table");
   const [active, setActive] = useState<{
     row: AdminGraduationRow;
     mode: "approve" | "reject";
