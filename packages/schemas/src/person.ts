@@ -133,7 +133,6 @@ export const labRole = z.enum([
   "computational-research-coordinator",
   "training-coordinator",
   "research-group-leader",
-  "supervisor",
   // D. Research Personnel
   "faculty-research-member",
   "senior-research-associate",
@@ -153,7 +152,6 @@ export const LAB_ROLE_LABEL: Record<LabRole, string> = {
   "computational-research-coordinator": "Computational Research Coordinator",
   "training-coordinator": "Training and Student Development Coordinator",
   "research-group-leader": "Research Group Leader",
-  supervisor: "Supervisor",
   "faculty-research-member": "Faculty Research Member",
   "senior-research-associate": "Senior Research Associate",
   "research-associate": "Research Associate",
@@ -172,7 +170,6 @@ export const LAB_ROLE_PLURAL: Record<LabRole, string> = {
   "computational-research-coordinator": "Computational Research Coordinator",
   "training-coordinator": "Training and Student Development Coordinator",
   "research-group-leader": "Research Group Leaders",
-  supervisor: "Supervisors",
   "faculty-research-member": "Faculty Research Members",
   "senior-research-associate": "Senior Research Associates",
   "research-associate": "Research Associates",
@@ -190,7 +187,6 @@ const COORDINATION_ROLES = [
   "computational-research-coordinator",
   "training-coordinator",
   "research-group-leader",
-  "supervisor",
 ] as const satisfies readonly LabRole[];
 
 const PERSONNEL_ROLES = [

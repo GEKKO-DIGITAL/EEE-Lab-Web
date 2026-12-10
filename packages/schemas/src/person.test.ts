@@ -14,11 +14,11 @@ import {
 } from "./person";
 
 describe("labRole", () => {
-  it("includes supervisor under Research Management and Coordination", () => {
-    expect(labRole.safeParse("supervisor").success).toBe(true);
-    expect(LAB_ROLE_LABEL.supervisor).toBe("Supervisor");
+  it("matches the 7 official Research Management and Coordination roles (without supervisor)", () => {
+    expect(labRole.safeParse("supervisor").success).toBe(false);
     const coordination = LAB_ROLE_TIERS.find((t) => t.key === "coordination");
-    expect(coordination?.roles).toContain("supervisor");
+    expect(coordination?.roles).toHaveLength(7);
+    expect(LAB_ROLE_LABEL["chief-research-coordinator"]).toBe("Chief Research Coordinator");
   });
 });
 
@@ -53,7 +53,7 @@ describe("person contact fields", () => {
         studentId: "",
         contactEmails: emails,
         contactPhones: phones,
-        labRole: "supervisor",
+        labRole: "faculty-research-member",
       }).success,
     ).toBe(true);
     expect(
