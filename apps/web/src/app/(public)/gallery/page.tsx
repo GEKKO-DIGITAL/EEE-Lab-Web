@@ -7,11 +7,14 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { listAlbums } from "@/features/gallery/gallery.repo";
 import { formatDate } from "@/lib/format";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Gallery",
-  description: "Life in the department: labs, events, field trips and celebrations.",
-};
+  description:
+    "Photo albums capturing conferences, seminars, research milestones, and life in the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC.",
+  path: "/gallery",
+});
 export const revalidate = 1800;
 
 export default async function GalleryPage() {

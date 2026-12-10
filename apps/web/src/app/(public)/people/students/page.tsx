@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 
 import { PeoplePage } from "@/features/people/components/people-page";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Students",
-  description: "Current students of the department by batch.",
-};
+export const metadata: Metadata = buildPageMetadata({
+  title: "Running Students",
+  description:
+    "Current thesis students and student researchers at the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC, organized by supervisor and batch.",
+  path: "/people/students",
+});
 
 export default async function StudentsPage({
   searchParams,
