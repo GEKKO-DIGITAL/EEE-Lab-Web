@@ -12,6 +12,13 @@ import { signSession, verifySession, type SessionClaims } from "./token";
 
 const MAX_AGE = env.SESSION_MAX_AGE_DAYS * 24 * 60 * 60;
 
+/**
+ * Non-HttpOnly presence hint so public ISR-cached pages know whether to hydrate
+ * the header user menu client-side without forcing SSR or making anonymous API calls.
+ * Contains no secrets or user identifiers.
+ */
+export const SIGNED_IN_HINT_COOKIE = "eee_signed_in";
+
 export function claimsFromUser(user: User): SessionClaims {
   return {
     uid: user.uid,
@@ -29,9 +36,17 @@ export function claimsFromUser(user: User): SessionClaims {
 export async function issueSessionCookie(user: User) {
   const token = await signSession(claimsFromUser(user), env.SESSION_SECRET, MAX_AGE);
   const jar = await cookies();
+  const secure = env.NODE_ENV === "production" && env.NEXT_PUBLIC_SITE_URL.startsWith("https://");
   jar.set(env.SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: env.NODE_ENV === "production" && env.NEXT_PUBLIC_SITE_URL.startsWith("https://"),
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: MAX_AGE,
+  });
+  jar.set(SIGNED_IN_HINT_COOKIE, "1", {
+    httpOnly: false,
+    secure,
     sameSite: "lax",
     path: "/",
     maxAge: MAX_AGE,
@@ -41,6 +56,7 @@ export async function issueSessionCookie(user: User) {
 export async function clearSessionCookie() {
   const jar = await cookies();
   jar.set(env.SESSION_COOKIE_NAME, "", { httpOnly: true, path: "/", maxAge: 0 });
+  jar.set(SIGNED_IN_HINT_COOKIE, "", { httpOnly: false, path: "/", maxAge: 0 });
 }
 
 /** Raw claims from the cookie (no DB). Cached per request. */

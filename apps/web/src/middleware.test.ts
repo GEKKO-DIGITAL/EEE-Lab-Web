@@ -107,6 +107,20 @@ describe("middleware security & RBAC enforcement", () => {
     expect(rSystem.headers.get("content-security-policy")).toMatch(/nonce-/);
   });
 
+  it("uses cache-compatible static CSP on public content pages and strict nonce CSP on auth pages", async () => {
+    for (const path of ["/", "/leadership", "/papers", "/news"]) {
+      const res = await middleware(makeReq(path));
+      expect(res.status, path).toBe(200);
+      const csp = res.headers.get("content-security-policy") ?? "";
+      expect(csp, path).toMatch(/default-src 'self'/);
+      expect(csp, path).not.toMatch(/nonce-/);
+    }
+
+    const rSignIn = await middleware(makeReq("/sign-in"));
+    expect(rSignIn.status).toBe(200);
+    expect(rSignIn.headers.get("content-security-policy") ?? "").toMatch(/nonce-/);
+  });
+
   it("returns structured JSON 401/403 envelopes on protected /api/* routes (never HTML)", async () => {
     const rAnon = await middleware(makeReq("/api/admin/registrations"));
     expect(rAnon.status).toBe(401);

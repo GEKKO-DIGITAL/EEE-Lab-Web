@@ -8,7 +8,7 @@ import { PhotoGrid } from "@/features/gallery/components/photo-grid";
 import { getAlbumBySlug, listPhotos } from "@/features/gallery/gallery.repo";
 import { formatDate } from "@/lib/format";
 
-export const revalidate = 600;
+export const revalidate = 1800;
 
 type Props = { params: Promise<{ slug: string }> };
 

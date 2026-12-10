@@ -70,16 +70,16 @@ export function personTypeTag(type: "student" | "alumni" | "teacher" | "staff"):
 }
 
 export const CACHE_TTL = {
-  /** Slow-changing catalog data (people, papers, research, gallery, achievements, settings). */
-  catalog: 600,
+  /** Slow-changing catalog data (people, papers, research, gallery, achievements, settings). Tag-invalidated immediately on write. */
+  catalog: 3600,
   /** Rarely changing aggregate filter metadata (paper years, student/alumni batch chips). */
-  facets: 1800,
-  /** Frequently updated feeds (news, events, public stats). */
-  feed: 300,
+  facets: 3600,
+  /** Frequently updated feeds (news, events, public stats). Tag-invalidated immediately on write. */
+  feed: 600,
   /** Public search queries (prefix lookups shared across users). */
-  search: 60,
+  search: 300,
   /** Admin sidebar badge counts (aggregate counts, tag-invalidated on queue changes). */
-  badges: 30,
+  badges: 60,
 } as const;
 
 /**

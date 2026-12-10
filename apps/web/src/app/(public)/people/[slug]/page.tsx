@@ -37,6 +37,8 @@ import { getViewer } from "@/lib/auth/session";
 const showProjects = !isPublicRouteDisabled("/projects");
 const showAchievements = !isPublicRouteDisabled("/achievements");
 
+export const revalidate = 1800;
+
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -60,7 +62,11 @@ export default async function PersonPage({ params }: Props) {
   const { slug } = await params;
   const raw = await getPersonBySlug(slug);
   if (!raw) notFound();
-  const viewer = await getViewer();
+  // Public faculty/advisor profiles never expose private student IDs or member-only gates,
+  // so skip reading cookies to allow full-route ISR/CDN caching on leadership & supervisor pages.
+  const needsViewer =
+    raw.visibility !== "public" || raw.type === "student" || raw.type === "alumni";
+  const viewer = needsViewer ? await getViewer() : null;
   const isOwnerOrStaff = Boolean(viewer && (viewer.uid === raw.userUid || isStaff(viewer.role)));
   if (raw.visibility === "hidden" && !isOwnerOrStaff) notFound();
   const member = isMember(viewer?.role);

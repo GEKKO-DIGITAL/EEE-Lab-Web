@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description:
     "How the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC is organised: Advisory Board, Executive Leadership, Research Management and Coordination, and Research Personnel.",
 };
-export const revalidate = 600;
+export const revalidate = 1800;
 
 function GroupHeader({
   id,

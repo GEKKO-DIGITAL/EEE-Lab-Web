@@ -30,7 +30,7 @@ export async function PeoplePage({
 }) {
   const type = PEOPLE_SEGMENTS[segment];
   const grouped = (segment === "students" || segment === "alumni") && view !== "search";
-  const viewer = await getViewer();
+  const viewer = grouped || type === "teacher" ? null : await getViewer();
   const [initialPage, batches, areas] = grouped
     ? [{ items: [], nextCursor: null, hasMore: false } as never, [], []]
     : await Promise.all([

@@ -28,7 +28,7 @@ export function createListHandler<S extends z.ZodTypeAny, T>(
       if (cache === "public") {
         res.headers.set(
           "cache-control",
-          `public, s-maxage=${opts.maxAge ?? 60}, stale-while-revalidate=300`,
+          `public, s-maxage=${opts.maxAge ?? 300}, stale-while-revalidate=600`,
         );
       } else if (cache === "private") {
         res.headers.set("cache-control", "private, no-store");
