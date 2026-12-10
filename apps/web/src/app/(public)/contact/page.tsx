@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin } from "lucide-react";
 
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { ContactForm } from "@/features/contact/components/contact-form";

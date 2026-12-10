@@ -136,8 +136,10 @@ function buildCsp(nonce: string) {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    // Dev serves http://localhost; upgrading refresh redirects to https://localhost breaks framing.
-    ...(IS_DEV ? [] : ["upgrade-insecure-requests"]),
+    // Local HTTP (dev or E2E prod build on http://localhost) must not upgrade requests to https://.
+    ...(!IS_DEV && !(process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("http://")
+      ? ["upgrade-insecure-requests"]
+      : []),
   ];
   return directives.join("; ");
 }

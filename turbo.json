@@ -4,6 +4,7 @@
   "globalEnv": ["NODE_ENV", "CI", "VERCEL_ENV"],
   "globalPassThroughEnv": [
     "FIREBASE_*",
+    "SUPABASE_*",
     "NEXT_PUBLIC_*",
     "GOOGLE_APPLICATION_CREDENTIALS",
     "UPSTASH_*",
@@ -15,7 +16,11 @@
     "APP_CHECK_ENFORCE",
     "OTP_*",
     "SMTP_*",
-    "NEXT_DIST_DIR"
+    "NEXT_DIST_DIR",
+    "E2E_DEMO_AUTH",
+    "E2E_RELAX_RATE_LIMITS",
+    "VERCEL",
+    "VERCEL_ENV"
   ],
   "tasks": {
     "build": {
