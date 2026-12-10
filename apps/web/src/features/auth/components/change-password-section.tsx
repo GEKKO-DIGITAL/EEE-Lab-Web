@@ -125,20 +125,24 @@ export function ChangePasswordSection({
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
-        {!open ? (
+        {!hasPasswordProvider ? (
           <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <div className="text-muted-foreground text-xs">
-              <p>Keep your account secure with a strong password. No email code is needed.</p>
-              {!hasPasswordProvider ? (
-                <p className="mt-1">
-                  Signed in with Google only?{" "}
-                  <Link href="/reset-password" className="text-primary font-medium hover:underline">
-                    Set a password via Forgot password
-                  </Link>
-                  .
-                </p>
-              ) : null}
-            </div>
+            <p className="text-muted-foreground text-xs">
+              Your account signs in with Google and doesn&apos;t have a password yet. Use Forgot
+              password to set one.
+            </p>
+            <Button type="button" variant="outline" size="sm" className="shrink-0" asChild>
+              <Link href="/forgot-password">
+                <KeyRound className="size-4" />
+                Set a password
+              </Link>
+            </Button>
+          </div>
+        ) : !open ? (
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <p className="text-muted-foreground text-xs">
+              Keep your account secure with a strong password. No email code is needed.
+            </p>
             <Button
               type="button"
               variant="outline"

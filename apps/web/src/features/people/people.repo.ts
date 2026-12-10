@@ -616,22 +616,6 @@ const listFeaturedTeachersCached = cachedRead(
   { tags: [CACHE_TAGS.people, CACHE_TAGS.peopleTeachers], revalidate: CACHE_TTL.catalog },
 );
 
-/** Uncached list of currently highlighted students, alumni, or mentors (used to enforce spotlight cap). */
-export async function listFeaturedPeopleByType(
-  bucket: "student" | "alumni" | "mentor",
-): Promise<Person[]> {
-  const col = await peopleCol();
-  const rows = await col.query({
-    where: [["featured", "==", true]],
-    limit: 100,
-  });
-  return rows.map(hydratePersonDefaults).filter((p) => {
-    if (bucket === "student") return p.type === "student";
-    if (bucket === "mentor") return p.type === "alumni" && Boolean(p.mentor);
-    return p.type === "alumni" && !p.mentor;
-  });
-}
-
 /** Featured faculty for the landing page. */
 export async function listFeaturedTeachers(limit = 6): Promise<PersonPublic[]> {
   return listFeaturedTeachersCached(limit);

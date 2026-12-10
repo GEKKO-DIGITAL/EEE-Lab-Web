@@ -5,7 +5,7 @@ import { isMember } from "@eee/rbac";
 
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { getViewer } from "@/lib/auth/session";
-import { listBatches, listPeople } from "@/features/people/people.repo";
+import { listBatches, listMentors, listPeople } from "@/features/people/people.repo";
 import { cn } from "@/lib/utils";
 
 import { PEOPLE_COPY, PEOPLE_SEGMENTS, type PeopleSegment } from "../params";
@@ -42,7 +42,15 @@ export async function PeoplePage({
           limit: DEFAULT_PAGE_SIZE,
           includeMembersOnly: isMember(viewer?.role),
         }),
-        type === "teacher" ? Promise.resolve([]) : listBatches(type),
+        type === "teacher"
+          ? Promise.resolve([])
+          : isMentors
+            ? listMentors().then((mentors) =>
+                [...new Set(mentors.map((m) => m.batch).filter(Boolean) as string[])].sort((a, b) =>
+                  b.localeCompare(a, undefined, { numeric: true }),
+                ),
+              )
+            : listBatches(type),
       ]);
   const copy = PEOPLE_COPY[segment];
 
