@@ -5,6 +5,7 @@ import { ImagePlus, Replace, Trash2, Upload } from "lucide-react";
 
 import { MEDIA_INTAKE_MAX_BYTES, type MediaKind, type MediaUploadResult } from "@eee/schemas";
 
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -198,11 +199,7 @@ export function ImageUploadField({
 
       {value.previewUrl ? <p className="text-muted-foreground text-xs">{description}</p> : null}
 
-      {displayError ? (
-        <p role="alert" className="text-destructive text-sm">
-          {displayError}
-        </p>
-      ) : null}
+      {displayError ? <FieldAlert>{displayError}</FieldAlert> : null}
     </div>
   );
 }

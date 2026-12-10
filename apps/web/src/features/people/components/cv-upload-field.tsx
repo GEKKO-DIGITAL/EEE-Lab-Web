@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { PERSON_CV_MAX_BYTES, type CvUploadResult } from "@eee/schemas";
 
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 
 export type CvUploadValue = {
@@ -212,11 +213,7 @@ export function CvUploadField({
         </div>
       )}
 
-      {error ? (
-        <p role="alert" className="text-destructive text-xs font-medium">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldAlert>{error}</FieldAlert> : null}
     </div>
   );
 }

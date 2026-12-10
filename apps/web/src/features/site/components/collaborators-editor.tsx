@@ -15,6 +15,7 @@ import {
 import type { CollaborationScope } from "@eee/schemas";
 
 import { PaginationBar } from "@/components/shared/pagination-bar";
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -376,9 +377,7 @@ export function CollaboratorsEditor({
                   }
                 }}
               />
-              {fieldErrors.name ? (
-                <p className="text-destructive text-xs">{fieldErrors.name}</p>
-              ) : null}
+              {fieldErrors.name ? <FieldAlert>{fieldErrors.name}</FieldAlert> : null}
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -402,7 +401,7 @@ export function CollaboratorsEditor({
                 }}
               />
               {fieldErrors.url ? (
-                <p className="text-destructive text-xs">{fieldErrors.url}</p>
+                <FieldAlert>{fieldErrors.url}</FieldAlert>
               ) : (
                 <p className="text-muted-foreground text-xs">
                   Include https:// — displayed as a clickable link on the home page.

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { PERSON_CV_MAX_BYTES, type CvUploadResult, type PersonPublic } from "@eee/schemas";
 
+import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { updateMyProfileCvAction } from "@/features/people/actions";
 import { keys } from "@/lib/query/keys";
@@ -242,11 +243,7 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
         </div>
       )}
 
-      {error ? (
-        <p role="alert" className="text-destructive text-xs font-medium">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldAlert>{error}</FieldAlert> : null}
     </div>
   );
 }
