@@ -1,7 +1,14 @@
 import { Suspense } from "react";
 import { PAPER_TYPE_LABEL } from "@eee/schemas";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, ChevronRight, Globe2, Landmark } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
+  FlaskConical,
+  Globe2,
+  Landmark,
+} from "lucide-react";
 
 import { JsonLd } from "@/components/shared/json-ld";
 import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
@@ -173,50 +180,95 @@ async function AboutSection() {
   const settings = await getSiteSettings();
   const about = settings?.about;
   if (!about?.body?.trim()) return null;
+  const paragraphs = about.body
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const [lead, ...rest] = paragraphs;
+
   return (
-    <section className="grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
-      <div className="reveal flex flex-col gap-5">
-        <span className="eyebrow">About the lab</span>
-        <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
-          {about.title || "Materials Research and Simulation Lab"}
-        </h2>
-        <div className="text-muted-foreground flex max-w-2xl flex-col gap-4 text-pretty text-[15.5px] leading-relaxed">
-          {about.body.split(/\n{2,}/).map((para, i) => (
-            <p key={i}>{para}</p>
-          ))}
-        </div>
-      </div>
-      <div className="reveal glow-card bg-card flex flex-col gap-6 self-start rounded-xl border p-6">
-        {about.established ? (
-          <div className="flex items-baseline gap-3">
-            <span className="font-display text-primary text-4xl font-semibold">
-              {about.established}
-            </span>
-            <span className="text-muted-foreground text-sm">Established</span>
-          </div>
-        ) : null}
-        {about.tools.length ? (
-          <div className="flex flex-col gap-3">
-            <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-              Methods and tools
-            </span>
-            <ul className="flex flex-wrap gap-2">
-              {about.tools.map((t) => (
-                <li
-                  key={t}
-                  className="num bg-accent text-accent-foreground rounded-md px-2.5 py-1 text-xs font-medium"
-                >
-                  {t}
-                </li>
+    <section className="grid gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-stretch lg:gap-10">
+      <div className="reveal flex min-w-0 flex-col justify-between gap-6">
+        <div className="flex flex-col gap-5">
+          <span className="eyebrow">About the lab</span>
+          <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+            {about.title || "Materials Research and Simulation Lab"}
+          </h2>
+          {lead ? (
+            <p className="text-foreground/90 text-pretty text-base leading-relaxed sm:text-[17px]">
+              {lead}
+            </p>
+          ) : null}
+          {rest.length > 0 ? (
+            <div className="text-muted-foreground border-primary/25 flex flex-col gap-3.5 text-pretty border-l-2 pl-4 text-[15px] leading-relaxed">
+              {rest.map((para, i) => (
+                <p key={i}>{para}</p>
               ))}
-            </ul>
-          </div>
-        ) : null}
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
-          <MoreLink href="/research">Research areas</MoreLink>
-          <MoreLink href="/contact">Contact the lab</MoreLink>
+            </div>
+          ) : null}
         </div>
       </div>
+
+      <Spotlight variant="card" className="h-full rounded-xl">
+        <Reveal
+          delay={0.08}
+          className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-6 overflow-hidden rounded-xl border p-6 sm:p-7"
+        >
+          <span
+            aria-hidden="true"
+            className="from-primary/50 via-trace/35 pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] bg-gradient-to-r to-transparent"
+          />
+          <MaterialsWatermark className="text-primary/[0.05] pointer-events-none -bottom-6 -right-8 z-0 h-36 w-auto dark:text-sky-200/[0.045]" />
+
+          <div className="relative z-10 flex flex-wrap items-start justify-between gap-4 border-b pb-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="bg-primary/10 text-primary grid size-10 shrink-0 place-items-center rounded-lg">
+                <FlaskConical className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-base font-semibold leading-tight">
+                  {settings?.shortName || siteConfig.shortName} · Lab Profile
+                </p>
+                <p className="text-muted-foreground mt-0.5 text-xs">
+                  {settings?.tagline || siteConfig.tagline}
+                </p>
+              </div>
+            </div>
+            {about.established ? (
+              <div className="bg-primary/10 text-primary inline-flex items-baseline gap-1.5 rounded-full px-3 py-1">
+                <span className="text-[11px] font-medium uppercase tracking-wider opacity-80">
+                  Est.
+                </span>
+                <span className="num text-sm font-semibold">{about.established}</span>
+              </div>
+            ) : null}
+          </div>
+
+          {about.tools.length ? (
+            <div className="relative z-10 flex flex-col gap-3">
+              <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-[0.14em]">
+                Methods &amp; tools
+              </span>
+              <ul className="flex flex-wrap gap-2">
+                {about.tools.map((t) => (
+                  <li
+                    key={t}
+                    className="num border-border/80 bg-background/60 text-foreground/90 hover:border-primary/40 hover:bg-primary/[0.06] rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
+                  >
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <div className="relative z-10 mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-4">
+            <MoreLink href="/research">Research areas</MoreLink>
+            <MoreLink href="/leadership">Leadership</MoreLink>
+            <MoreLink href="/contact">Contact the lab</MoreLink>
+          </div>
+        </Reveal>
+      </Spotlight>
     </section>
   );
 }
@@ -380,6 +432,15 @@ async function UpdatesSection() {
   );
 }
 
+function hostLabelOf(url: string | undefined): string | null {
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  try {
+    return new URL(url).hostname.replace(/^www\./i, "");
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Research collaboration, in two parts: national and international. The lab's charter commits it
  * to both, so the section always shows; each side lists the collaborators an admin has entered
@@ -405,6 +466,16 @@ async function CollaborationSection() {
     ...side,
     items: partners.filter((p) => (p.scope ?? "international") === side.scope),
   }));
+
+  const nationalCount = sides[0]!.items.length;
+  const internationalCount = sides[1]!.items.length;
+  const gridColsClass =
+    internationalCount >= Math.max(5, nationalCount * 2)
+      ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)]"
+      : nationalCount >= Math.max(5, internationalCount * 2)
+        ? "lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
+        : "lg:grid-cols-2";
+
   return (
     <section className="flex flex-col gap-8">
       <Reveal>
@@ -415,55 +486,108 @@ async function CollaborationSection() {
           action={<MoreLink href="/contact?topic=research">Propose a collaboration</MoreLink>}
         />
       </Reveal>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {sides.map((side, i) => (
-          <Reveal
-            key={side.scope}
-            delay={i * 0.08}
-            className="glow-card bg-card flex flex-col gap-5 rounded-xl border p-6"
-          >
-            <div className="flex items-start gap-4">
-              <span className="bg-primary/10 text-primary grid size-10 shrink-0 place-items-center rounded-lg">
-                <side.icon className="size-5" aria-hidden="true" />
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <h3 className="font-display text-xl font-semibold">{side.title}</h3>
-                <p className="text-muted-foreground text-sm">{side.note}</p>
-              </div>
-              {side.items.length ? (
-                <span className="font-display text-primary text-3xl font-semibold leading-none">
-                  {side.items.length}
-                </span>
-              ) : null}
-            </div>
-            {side.items.length ? (
-              <ul className="flex flex-col divide-y text-sm">
-                {side.items.map((p) => (
-                  <li key={p.name} className="py-2">
-                    {p.url ? (
-                      <a
-                        href={p.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="hover:text-primary group inline-flex items-center gap-1.5 font-medium"
-                      >
-                        {p.name}
-                        <ArrowUpRight className="text-muted-foreground group-hover:text-primary size-3.5" />
-                      </a>
-                    ) : (
-                      <span className="font-medium">{p.name}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground bg-surface rounded-lg border border-dashed px-4 py-3 text-sm">
-                Open to new partners. Write to the lab to start a joint project, student exchange or
-                shared computing work.
-              </p>
-            )}
-          </Reveal>
-        ))}
+      <div className={`grid gap-5 ${gridColsClass}`}>
+        {sides.map((side, i) => {
+          const useTwoColGrid = side.items.length >= 5;
+          return (
+            <Spotlight key={side.scope} variant="card" className="h-full rounded-xl">
+              <Reveal
+                delay={i * 0.08}
+                className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-5 sm:p-6"
+              >
+                <span
+                  aria-hidden="true"
+                  className="from-primary/45 via-trace/35 pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] bg-gradient-to-r to-transparent"
+                />
+                <MaterialsWatermark className="text-primary/[0.045] pointer-events-none -bottom-6 -right-8 z-0 h-32 w-auto dark:text-sky-200/[0.04]" />
+
+                <div className="relative z-10 flex items-start gap-3.5">
+                  <span className="bg-primary/10 text-primary grid size-10 shrink-0 place-items-center rounded-lg">
+                    <side.icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <h3 className="font-display text-xl font-semibold leading-tight">
+                      {side.title}
+                    </h3>
+                    <p className="text-muted-foreground text-sm">{side.note}</p>
+                  </div>
+                  {side.items.length ? (
+                    <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
+                      {side.items.length}
+                    </span>
+                  ) : null}
+                </div>
+
+                {side.items.length ? (
+                  <ul
+                    className={
+                      useTwoColGrid
+                        ? "relative z-10 grid gap-2.5 sm:grid-cols-2"
+                        : "relative z-10 flex flex-col gap-2.5"
+                    }
+                  >
+                    {side.items.map((p) => {
+                      const safeUrl = p.url && /^https?:\/\//i.test(p.url) ? p.url : null;
+                      const host = hostLabelOf(p.url);
+                      const inner = (
+                        <>
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="group-hover:text-primary line-clamp-2 text-sm font-medium leading-snug transition-colors">
+                              {p.name}
+                            </span>
+                            {host ? (
+                              <span className="text-muted-foreground truncate text-[11px]">
+                                {host}
+                              </span>
+                            ) : null}
+                          </span>
+                          {safeUrl ? (
+                            <ArrowUpRight
+                              className="text-muted-foreground group-hover:text-primary mt-0.5 size-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                        </>
+                      );
+                      return (
+                        <li key={`${p.scope ?? "intl"}-${p.name}`} className="min-w-0">
+                          {safeUrl ? (
+                            <a
+                              href={safeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="border-border/75 bg-background/50 hover:border-primary/40 hover:bg-primary/[0.04] group flex h-full items-start justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 transition-colors"
+                            >
+                              {inner}
+                            </a>
+                          ) : (
+                            <div className="border-border/75 bg-background/50 flex h-full items-start justify-between gap-2.5 rounded-lg border px-3.5 py-2.5">
+                              {inner}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground bg-surface relative z-10 rounded-lg border border-dashed px-4 py-3 text-sm">
+                    Open to new partners. Write to the lab to start a joint project, student
+                    exchange or shared computing work.
+                  </p>
+                )}
+
+                <div className="relative z-10 mt-auto flex items-center justify-between gap-3 border-t pt-4 text-xs">
+                  <span className="text-muted-foreground">
+                    {side.scope === "national"
+                      ? "Joint research, seminars & shared facilities"
+                      : "Co-authored publications & graduate pathways"}
+                  </span>
+                  <MoreLink href="/contact?topic=research">Partner with us</MoreLink>
+                </div>
+              </Reveal>
+            </Spotlight>
+          );
+        })}
       </div>
     </section>
   );
