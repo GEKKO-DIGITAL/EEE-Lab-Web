@@ -199,6 +199,7 @@ export async function updateMyProfileAction(input: unknown) {
     revalidateTag(entityTag.person(person.slug));
     const listCardChanged =
       patch.headline !== person.headline ||
+      (patch.gender !== undefined && patch.gender !== person.gender) ||
       photoChange !== "unchanged" ||
       JSON.stringify(patch.interests) !== JSON.stringify(person.interests) ||
       (person.type === "alumni" &&

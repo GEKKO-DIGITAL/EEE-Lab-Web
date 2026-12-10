@@ -4,8 +4,8 @@ import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Save } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { Loader2, RotateCcw, Save } from "lucide-react";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -90,6 +90,26 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
+const LINK_FIELD_KEYS = new Set<string>(PROFILE_LINKS.map((l) => l.key));
+
+function tabForProfileField(field: string, isAcademic: boolean): string {
+  if (field === "otherInfo" && isAcademic) return "academic";
+  if (LINK_FIELD_KEYS.has(field) || field.startsWith("links.")) return "links";
+  if (field === "researchPublications") return "publications";
+  return "profile";
+}
+
+function firstFieldError(errors: FieldErrors<Values>): { field: string; message?: string } | null {
+  for (const [key, err] of Object.entries(errors)) {
+    if (!err) continue;
+    if (typeof err.message === "string" && err.message) {
+      return { field: key, message: err.message };
+    }
+    return { field: key };
+  }
+  return null;
+}
+
 function seedContacts(person: PersonPublic, contact: PersonPrivateContact | null) {
   const emails =
     person.contactEmails?.length > 0
@@ -171,6 +191,16 @@ export function ProfileForm({
     },
   });
 
+  function onInvalid(errors: FieldErrors<Values>) {
+    const first = firstFieldError(errors);
+    if (first) {
+      setActiveTab(tabForProfileField(first.field, isAcademic));
+    }
+    toast.error("Please fix the highlighted fields", {
+      description: first?.message ?? "Check the form fields and try saving again.",
+    });
+  }
+
   function onSubmit(v: Values) {
     setPubError(null);
     let parsedPubs: ReturnType<typeof serializePublicationDrafts> | null = null;
@@ -178,6 +208,7 @@ export function ProfileForm({
       parsedPubs = serializePublicationDrafts(publications);
       if (!parsedPubs.ok) {
         setPubError(parsedPubs.error);
+        setActiveTab("publications");
         toast.error("Check research publications", { description: parsedPubs.error });
         return;
       }
@@ -255,6 +286,12 @@ export function ProfileForm({
         router.refresh();
       } else {
         applyFieldErrors(form, res.error.fieldErrors);
+        const firstServerField = res.error.fieldErrors
+          ? Object.keys(res.error.fieldErrors)[0]
+          : undefined;
+        if (firstServerField) {
+          setActiveTab(tabForProfileField(firstServerField, isAcademic));
+        }
         toast.error(res.error.title, { description: res.error.description });
       }
     });
@@ -360,6 +397,17 @@ export function ProfileForm({
               Photo and CV save on their own. Use Save for text and lists.
             </span>
           )}
+          {isDirty ? (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={pending}
+              className="w-full sm:w-auto"
+              onClick={revertChanges}
+            >
+              <RotateCcw className="size-4" /> Revert
+            </Button>
+          ) : null}
           <Button
             type="button"
             form={formId}
@@ -382,15 +430,6 @@ export function ProfileForm({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-end sm:gap-2">
-            <Button
-              type="button"
-              variant="destructive"
-              className="w-full sm:mr-auto sm:w-auto"
-              disabled={pending}
-              onClick={revertChanges}
-            >
-              Revert changes
-            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -418,7 +457,7 @@ export function ProfileForm({
       <Form {...form}>
         <form
           id={formId}
-          onSubmit={form.handleSubmit(onSubmit)}
+          onSubmit={form.handleSubmit(onSubmit, onInvalid)}
           className="flex flex-col gap-6"
           noValidate
         >

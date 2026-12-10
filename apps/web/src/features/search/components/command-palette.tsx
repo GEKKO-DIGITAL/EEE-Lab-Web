@@ -31,15 +31,102 @@ const QUICK_LINKS: { label: string; href: string; type: SearchDocType }[] = [
   { label: "Research areas", href: "/research", type: "research" },
 ];
 
+type SearchHit = NonNullable<ReturnType<typeof useSearch>["data"]>[number];
+
+const NONE_SELECTED = "__none__";
+
+function SearchSuggestions({
+  listDomId,
+  hasQuery,
+  isFetching,
+  hitCount,
+  groups,
+  debounced,
+  activeKey,
+  onActiveKeyChange,
+  onSelectHref,
+}: {
+  listDomId: string;
+  hasQuery: boolean;
+  isFetching: boolean;
+  hitCount: number;
+  groups: Array<[SearchDocType, SearchHit[]]>;
+  debounced: string;
+  activeKey: string | null;
+  onActiveKeyChange: (key: string | null) => void;
+  onSelectHref: (href: string) => void;
+}) {
+  return (
+    <Command
+      shouldFilter={false}
+      value={activeKey ?? NONE_SELECTED}
+      onValueChange={(v) => onActiveKeyChange(v === NONE_SELECTED ? null : v)}
+      className="[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2"
+    >
+      <CommandList id={listDomId} className="max-h-[min(60vh,22rem)]">
+        {hasQuery && !isFetching && hitCount === 0 ? (
+          <CommandEmpty>Nothing found. Try a different spelling.</CommandEmpty>
+        ) : null}
+        {!hasQuery ? (
+          <CommandGroup heading="Browse">
+            {QUICK_LINKS.map((l) => (
+              <CommandItem key={l.href} value={l.href} onSelect={() => onSelectHref(l.href)}>
+                <SearchHitIcon type={l.type} className="text-muted-foreground size-4" />
+                <span>{l.label}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
+        {groups.map(([type, hits], i) => (
+          <div key={type}>
+            {i > 0 ? <CommandSeparator /> : null}
+            <CommandGroup heading={SEARCH_TYPE_LABEL[type]}>
+              {hits.map((h) => (
+                <CommandItem key={h.id} value={h.id} onSelect={() => onSelectHref(h.href)}>
+                  <SearchHitIcon type={h.type} className="text-muted-foreground size-4" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{h.title}</span>
+                    {h.subtitle ? (
+                      <span className="text-muted-foreground truncate text-xs">{h.subtitle}</span>
+                    ) : null}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </div>
+        ))}
+        {hasQuery ? (
+          <>
+            <CommandSeparator />
+            <CommandGroup>
+              <CommandItem
+                value="__all"
+                onSelect={() => onSelectHref(`/search?q=${encodeURIComponent(debounced.trim())}`)}
+              >
+                <ArrowRight className="text-muted-foreground size-4" />
+                <span>
+                  See all results for <span className="font-medium">“{debounced.trim()}”</span>
+                </span>
+              </CommandItem>
+            </CommandGroup>
+          </>
+        ) : null}
+      </CommandList>
+    </Command>
+  );
+}
+
 /** Inline header search: type in the navbar field; suggestions open underneath. */
 export function CommandPalette({ className }: { className?: string }) {
   const router = useRouter();
   const listId = useId();
+  const desktopAnchorRef = useRef<HTMLDivElement>(null);
   const desktopInputRef = useRef<HTMLInputElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const debounced = useDebounced(q, 150);
   const { data, isFetching } = useSearch(debounced, null, 12);
 
@@ -72,81 +159,76 @@ export function CommandPalette({ className }: { className?: string }) {
       setOpen(false);
       setMobileOpen(false);
       setQ("");
+      setActiveKey(null);
       router.push(href);
     },
     [router],
   );
 
   const groups = useMemo(() => {
-    const map = new Map<SearchDocType, NonNullable<typeof data>>();
+    const map = new Map<SearchDocType, SearchHit[]>();
     for (const h of data ?? []) map.set(h.type, [...(map.get(h.type) ?? []), h]);
     return [...map.entries()];
   }, [data]);
 
   const hasQuery = debounced.trim().length >= 2;
 
+  const selectableItems = useMemo(() => {
+    if (!hasQuery) {
+      return QUICK_LINKS.map((l) => ({ key: l.href, href: l.href }));
+    }
+    const items: Array<{ key: string; href: string }> = [];
+    for (const [, hits] of groups) {
+      for (const h of hits) items.push({ key: h.id, href: h.href });
+    }
+    items.push({ key: "__all", href: `/search?q=${encodeURIComponent(debounced.trim())}` });
+    return items;
+  }, [hasQuery, groups, debounced]);
+
+  useEffect(() => {
+    setActiveKey(null);
+  }, [debounced, open, mobileOpen]);
+
   function onSubmitSearch() {
+    if (activeKey) {
+      const matched = selectableItems.find((item) => item.key === activeKey);
+      if (matched) {
+        go(matched.href);
+        return;
+      }
+    }
     const term = q.trim();
     if (term.length >= 2) go(`/search?q=${encodeURIComponent(term)}`);
   }
 
-  function Suggestions({ listDomId }: { listDomId: string }) {
-    return (
-      <Command
-        shouldFilter={false}
-        className="[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2"
-      >
-        <CommandList id={listDomId} className="max-h-[min(60vh,22rem)]">
-          {hasQuery && !isFetching && (data?.length ?? 0) === 0 ? (
-            <CommandEmpty>Nothing found. Try a different spelling.</CommandEmpty>
-          ) : null}
-          {!hasQuery ? (
-            <CommandGroup heading="Browse">
-              {QUICK_LINKS.map((l) => (
-                <CommandItem key={l.href} value={l.href} onSelect={() => go(l.href)}>
-                  <SearchHitIcon type={l.type} className="text-muted-foreground size-4" />
-                  <span>{l.label}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          ) : null}
-          {groups.map(([type, hits], i) => (
-            <div key={type}>
-              {i > 0 ? <CommandSeparator /> : null}
-              <CommandGroup heading={SEARCH_TYPE_LABEL[type]}>
-                {hits.map((h) => (
-                  <CommandItem key={h.id} value={h.id} onSelect={() => go(h.href)}>
-                    <SearchHitIcon type={h.type} className="text-muted-foreground size-4" />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{h.title}</span>
-                      {h.subtitle ? (
-                        <span className="text-muted-foreground truncate text-xs">{h.subtitle}</span>
-                      ) : null}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </div>
-          ))}
-          {hasQuery ? (
-            <>
-              <CommandSeparator />
-              <CommandGroup>
-                <CommandItem
-                  value="__all"
-                  onSelect={() => go(`/search?q=${encodeURIComponent(debounced.trim())}`)}
-                >
-                  <ArrowRight className="text-muted-foreground size-4" />
-                  <span>
-                    See all results for <span className="font-medium">“{debounced.trim()}”</span>
-                  </span>
-                </CommandItem>
-              </CommandGroup>
-            </>
-          ) : null}
-        </CommandList>
-      </Command>
-    );
+  function handleNavKeyDown(e: React.KeyboardEvent<HTMLInputElement>, isDesktop: boolean) {
+    if (e.key === "Escape" && isDesktop) {
+      setOpen(false);
+      desktopInputRef.current?.blur();
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      if (selectableItems.length === 0) return;
+      e.preventDefault();
+      if (isDesktop && !open) setOpen(true);
+      const idx = activeKey ? selectableItems.findIndex((item) => item.key === activeKey) : -1;
+      const next = selectableItems[(idx + 1) % selectableItems.length];
+      if (next) setActiveKey(next.key);
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      if (selectableItems.length === 0) return;
+      e.preventDefault();
+      if (isDesktop && !open) setOpen(true);
+      const idx = activeKey ? selectableItems.findIndex((item) => item.key === activeKey) : -1;
+      const next = selectableItems[idx <= 0 ? selectableItems.length - 1 : idx - 1];
+      if (next) setActiveKey(next.key);
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      onSubmitSearch();
+    }
   }
 
   return (
@@ -156,7 +238,10 @@ export function CommandPalette({ className }: { className?: string }) {
         open={mobileOpen}
         onOpenChange={(next) => {
           setMobileOpen(next);
-          if (!next) setQ("");
+          if (!next) {
+            setQ("");
+            setActiveKey(null);
+          }
         }}
       >
         <PopoverAnchor asChild>
@@ -184,12 +269,7 @@ export function CommandPalette({ className }: { className?: string }) {
               ref={mobileInputRef}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  onSubmitSearch();
-                }
-              }}
+              onKeyDown={(e) => handleNavKeyDown(e, false)}
               placeholder="Search people, papers…"
               className="h-9 border-0 bg-transparent pl-8 pr-8 shadow-none focus-visible:ring-0"
               aria-autocomplete="list"
@@ -200,6 +280,7 @@ export function CommandPalette({ className }: { className?: string }) {
                 type="button"
                 onClick={() => {
                   setQ("");
+                  setActiveKey(null);
                   mobileInputRef.current?.focus();
                 }}
                 className="text-muted-foreground hover:bg-accent hover:text-foreground absolute right-4 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full"
@@ -209,7 +290,17 @@ export function CommandPalette({ className }: { className?: string }) {
               </button>
             ) : null}
           </div>
-          <Suggestions listDomId={`${listId}-mobile`} />
+          <SearchSuggestions
+            listDomId={`${listId}-mobile`}
+            hasQuery={hasQuery}
+            isFetching={isFetching}
+            hitCount={data?.length ?? 0}
+            groups={groups}
+            debounced={debounced}
+            activeKey={activeKey}
+            onActiveKeyChange={setActiveKey}
+            onSelectHref={go}
+          />
         </PopoverContent>
       </Popover>
 
@@ -218,11 +309,14 @@ export function CommandPalette({ className }: { className?: string }) {
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next && document.activeElement !== desktopInputRef.current) setQ("");
+          if (!next && document.activeElement !== desktopInputRef.current) {
+            setQ("");
+            setActiveKey(null);
+          }
         }}
       >
         <PopoverAnchor asChild>
-          <div className="relative hidden lg:block">
+          <div ref={desktopAnchorRef} className="relative hidden lg:block">
             <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
             <Input
               ref={desktopInputRef}
@@ -232,17 +326,7 @@ export function CommandPalette({ className }: { className?: string }) {
                 setOpen(true);
               }}
               onFocus={() => setOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setOpen(false);
-                  desktopInputRef.current?.blur();
-                  return;
-                }
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  onSubmitSearch();
-                }
-              }}
+              onKeyDown={(e) => handleNavKeyDown(e, true)}
               placeholder="Search people, papers…"
               className="h-9 w-72 pl-9 pr-14 text-[13px] xl:w-80"
               title="Search (Ctrl+K)"
@@ -256,6 +340,7 @@ export function CommandPalette({ className }: { className?: string }) {
                 type="button"
                 onClick={() => {
                   setQ("");
+                  setActiveKey(null);
                   setOpen(true);
                   desktopInputRef.current?.focus();
                 }}
@@ -283,11 +368,21 @@ export function CommandPalette({ className }: { className?: string }) {
           onCloseAutoFocus={(e) => e.preventDefault()}
           onInteractOutside={(e) => {
             const t = e.target as HTMLElement | null;
-            if (t && desktopInputRef.current?.contains(t)) e.preventDefault();
+            if (t && desktopAnchorRef.current?.contains(t)) e.preventDefault();
           }}
           className="hidden w-80 p-0 shadow-lg lg:block xl:w-[22rem]"
         >
-          <Suggestions listDomId={`${listId}-desktop`} />
+          <SearchSuggestions
+            listDomId={`${listId}-desktop`}
+            hasQuery={hasQuery}
+            isFetching={isFetching}
+            hitCount={data?.length ?? 0}
+            groups={groups}
+            debounced={debounced}
+            activeKey={activeKey}
+            onActiveKeyChange={setActiveKey}
+            onSelectHref={go}
+          />
         </PopoverContent>
       </Popover>
     </div>

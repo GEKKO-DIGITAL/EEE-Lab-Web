@@ -40,6 +40,17 @@ export async function SiteFooter() {
           <p className="max-w-xs text-pretty text-sm text-sky-100/80">{siteConfig.description}</p>
           <address className="text-sm not-italic text-sky-100/80">
             {address}
+            {email ? (
+              <>
+                <br />
+                <a
+                  href={`mailto:${email}`}
+                  className="underline-offset-4 hover:text-white hover:underline"
+                >
+                  {email}
+                </a>
+              </>
+            ) : null}
             {phone ? (
               <>
                 <br />

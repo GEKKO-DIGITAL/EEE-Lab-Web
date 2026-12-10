@@ -3,12 +3,6 @@ let blockUntil = 0;
 
 export function blockClickThrough(ms = 400) {
   blockUntil = Math.max(blockUntil, Date.now() + ms);
-  if (typeof document === "undefined") return;
-  const prev = document.body.style.pointerEvents;
-  document.body.style.pointerEvents = "none";
-  window.setTimeout(() => {
-    if (Date.now() >= blockUntil) document.body.style.pointerEvents = prev;
-  }, ms);
 }
 
 export function isClickThroughBlocked(): boolean {

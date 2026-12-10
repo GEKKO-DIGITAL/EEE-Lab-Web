@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, Loader2, Trash2, Upload } from "lucide-react";
@@ -32,6 +32,10 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
   const [sizeLabel, setSizeLabel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPreviewUrl(person.cvPath ?? null);
+  }, [person.cvPath]);
 
   async function commitCv(
     cvMediaId: string | null,

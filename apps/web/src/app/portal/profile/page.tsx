@@ -83,7 +83,8 @@ export default async function ProfilePage() {
 
   const staff = isStaff(user.role);
   const canEditFullProfile = can(user.role, "people:edit");
-  const showPendingApprovals = canEditFullProfile;
+  const canReviewGraduations = can(user.role, "registrations:review");
+  const showPendingApprovals = canEditFullProfile || canReviewGraduations;
   const showSupervisor = user.role === "student" && person.type === "student";
 
   const [
@@ -100,7 +101,12 @@ export default async function ProfilePage() {
     showSupervisor ? getGraduationRequest(person.id) : Promise.resolve(null),
     showSupervisor ? getSupervisorRequest(person.id) : Promise.resolve(null),
     person.supervisorPersonId ? getPersonById(person.supervisorPersonId) : Promise.resolve(null),
-    showPendingApprovals ? loadPendingApprovals() : Promise.resolve([] as PendingApprovalRow[]),
+    showPendingApprovals
+      ? loadPendingApprovals({
+          includeSupervisor: canEditFullProfile,
+          includeGraduations: canReviewGraduations,
+        })
+      : Promise.resolve([] as PendingApprovalRow[]),
     listPapersByAuthor(person.id, 50).catch((err) => {
       console.error("[portal/profile] failed to load linked papers", err);
       return [];
@@ -225,10 +231,26 @@ export default async function ProfilePage() {
   );
 }
 
-async function loadPendingApprovals(): Promise<PendingApprovalRow[]> {
+async function loadPendingApprovals({
+  includeSupervisor,
+  includeGraduations,
+}: {
+  includeSupervisor: boolean;
+  includeGraduations: boolean;
+}): Promise<PendingApprovalRow[]> {
   const [supervisorRows, graduationPage] = await Promise.all([
-    listPendingSupervisorRequests(40),
-    listGraduationRequestsPage({ status: "pending", limit: 40 }),
+    includeSupervisor
+      ? listPendingSupervisorRequests(25).catch((err) => {
+          console.error("[portal/profile] failed to load pending supervisor requests", err);
+          return [];
+        })
+      : Promise.resolve([]),
+    includeGraduations
+      ? listGraduationRequestsPage({ status: "pending", limit: 25 }).catch((err) => {
+          console.error("[portal/profile] failed to load pending graduation requests", err);
+          return { items: [], nextCursor: null };
+        })
+      : Promise.resolve({ items: [], nextCursor: null }),
   ]);
 
   const rows: PendingApprovalRow[] = [];
