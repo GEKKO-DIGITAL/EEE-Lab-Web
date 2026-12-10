@@ -20,8 +20,30 @@ const nextConfig: NextConfig = {
     },
   },
   serverExternalPackages: ["firebase-admin", "sharp", "socket.io", "@supabase/supabase-js"],
+  outputFileTracingExcludes: {
+    "*": [
+      "node_modules/@playwright/**",
+      "node_modules/playwright/**",
+      "node_modules/playwright-core/**",
+      "node_modules/typescript/**",
+      "node_modules/eslint/**",
+      "node_modules/vitest/**",
+      "node_modules/@faker-js/**",
+      "node_modules/tsx/**",
+      "node_modules/@swc/core-win32-*/**",
+      "node_modules/@swc/core-darwin-*/**",
+      "node_modules/@img/sharp-win32-*/**",
+      "node_modules/@img/sharp-darwin-*/**",
+      "e2e/**",
+      "scripts/**",
+    ],
+  },
   images: {
-    formats: ["image/avif", "image/webp"],
+    // Uploads are already server-compressed to WebP; serving WebP-only avoids doubling
+    // Vercel Image Transformations with costly AVIF encodes, and immutable Supabase keys
+    // are safe to cache for 31 days.
+    formats: ["image/webp"],
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
       { protocol: "https", hostname: "firebasestorage.googleapis.com" },

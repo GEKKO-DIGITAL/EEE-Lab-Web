@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description:
     "The department's research groups, from power systems to biomedical instrumentation.",
 };
-export const revalidate = 600;
+export const revalidate = 1800;
 
 export default async function ResearchPage() {
   const areas = await listResearchAreas();

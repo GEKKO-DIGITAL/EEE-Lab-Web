@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: "News & notices",
   description: "Announcements, notices and stories from the department.",
 };
-export const revalidate = 300;
+export const revalidate = 600;
 
 export default async function NewsPage() {
   const [pinned, initialPage] = await Promise.all([

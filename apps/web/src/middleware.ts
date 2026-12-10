@@ -7,8 +7,15 @@ import { fail } from "@/lib/errors/action-result";
 import { getRequestOrigin } from "@/lib/http/origin";
 
 const COOKIE = process.env.SESSION_COOKIE_NAME ?? "eee_session";
+const SIGNED_IN_HINT_COOKIE = "eee_signed_in";
 const SECRET = process.env.SESSION_SECRET ?? "";
 const IS_DEV = process.env.NODE_ENV !== "production";
+
+const AUTH_PAGE_PREFIXES = ["/sign-in", "/sign-up", "/reset-password", "/verify-email", "/invite"];
+
+function isAuthPage(pathname: string): boolean {
+  return AUTH_PAGE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
 
 /**
  * 1. Builds a per-request CSP nonce and header.
@@ -18,12 +25,6 @@ const IS_DEV = process.env.NODE_ENV !== "production";
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const origin = getRequestOrigin(req);
-
-  const nonce = btoa(crypto.randomUUID());
-  const csp = buildCsp(nonce);
-  const requestHeaders = new Headers(req.headers);
-  requestHeaders.set("x-nonce", nonce);
-  requestHeaders.set("content-security-policy", csp);
 
   const token = req.cookies.get(COOKIE)?.value;
   const claims = token && SECRET ? await verifySession(token, SECRET) : null;
@@ -37,6 +38,17 @@ export async function middleware(req: NextRequest) {
   }
 
   const decision = decideRoute(pathname, role);
+  // Strict per-request nonce CSP on authenticated, portal, and auth routes.
+  // Public content pages use a cache-compatible static CSP so Vercel CDN can serve ISR HTML
+  // without invoking a serverless function on every visitor hit.
+  const useNonceCsp = decision !== "public" || isAuthPage(pathname);
+  const nonce = useNonceCsp ? btoa(crypto.randomUUID()) : null;
+  const csp = buildCsp(nonce);
+  const requestHeaders = new Headers(req.headers);
+  if (nonce) {
+    requestHeaders.set("x-nonce", nonce);
+    requestHeaders.set("content-security-policy", csp);
+  }
 
   if (decision === "disabled") {
     if (pathname.startsWith("/api/")) return NextResponse.json(fail("not-found"), { status: 404 });
@@ -60,7 +72,10 @@ export async function middleware(req: NextRequest) {
           ? "pending-approval"
           : "forbidden";
     const res = NextResponse.json(fail(code), { status: code === "unauthenticated" ? 401 : 403 });
-    if (decision === "sign-in" && token) res.cookies.delete(COOKIE);
+    if (decision === "sign-in" && token) {
+      res.cookies.delete(COOKIE);
+      res.cookies.delete(SIGNED_IN_HINT_COOKIE);
+    }
     return res;
   }
 
@@ -68,7 +83,10 @@ export async function middleware(req: NextRequest) {
     const url = new URL("/sign-in", origin);
     url.searchParams.set("next", pathname + search);
     const res = NextResponse.redirect(url);
-    if (token) res.cookies.delete(COOKIE); // stale or suspended
+    if (token) {
+      res.cookies.delete(COOKIE); // stale or suspended
+      res.cookies.delete(SIGNED_IN_HINT_COOKIE);
+    }
     return res;
   }
   if (decision === "pending") {
@@ -103,7 +121,9 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  const res = nonce
+    ? NextResponse.next({ request: { headers: requestHeaders } })
+    : NextResponse.next();
   // Preserve route-specific CSPs (e.g. `default-src 'none'; sandbox` on binary media/proof routes).
   if (!pathname.startsWith("/api/")) {
     res.headers.set("content-security-policy", csp);
@@ -111,7 +131,7 @@ export async function middleware(req: NextRequest) {
   return res;
 }
 
-function buildCsp(nonce: string) {
+function buildCsp(nonce: string | null) {
   let wsOrigin = "";
   try {
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
@@ -122,9 +142,12 @@ function buildCsp(nonce: string) {
   } catch {
     wsOrigin = "";
   }
+  const scriptSrc = nonce
+    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com https://www.google.com${IS_DEV ? " 'unsafe-eval'" : ""}`
+    : `script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com https://www.google.com${IS_DEV ? " 'unsafe-eval'" : ""}`;
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com https://www.google.com${IS_DEV ? " 'unsafe-eval'" : ""}`,
+    scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data: https:",
     "font-src 'self' data:",

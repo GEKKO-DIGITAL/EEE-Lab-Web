@@ -22,7 +22,7 @@ import {
 // Switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
 const showProjects = !isPublicRouteDisabled("/projects");
 
-export const revalidate = 600;
+export const revalidate = 1800;
 
 type Props = { params: Promise<{ slug: string }> };
 

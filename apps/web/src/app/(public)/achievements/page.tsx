@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Achievements",
   description: "Awards, grants, competition wins and recognitions earned by our people.",
 };
-export const revalidate = 600;
+export const revalidate = 1800;
 
 export default async function AchievementsPage() {
   const initialPage = await listAchievements({ limit: DEFAULT_PAGE_SIZE });
