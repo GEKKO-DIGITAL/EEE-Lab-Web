@@ -24,6 +24,7 @@ import { resolveUrl } from "@/lib/storage";
 export type PeopleListParams = {
   type: PersonType;
   batch?: string | null;
+  gender?: "male" | "female" | null;
   researchAreaId?: string | null;
   q?: string | null;
   limit: number;
@@ -123,6 +124,7 @@ function hydratePersonDefaults(p: Person): Person {
     claimEmails: p.claimEmails ?? [],
     searchTokens: p.searchTokens ?? [],
     labRole: knownLabRole,
+    gender: p.gender === "male" || p.gender === "female" ? p.gender : null,
     featured: Boolean(p.featured),
     featuredAt: p.featuredAt ?? null,
   };
@@ -162,6 +164,7 @@ export async function toPublic(p: Person): Promise<PersonPublic> {
     fullName: person.fullName,
     batch: person.batch,
     session: person.session,
+    gender: person.gender ?? null,
     graduationYear: person.graduationYear,
     designation: person.designation,
     currentPosition: person.currentPosition,
@@ -212,6 +215,7 @@ const listPeopleCached = cachedRead(
     type: PersonType,
     visibilityScope: "public" | "members",
     batch: string,
+    gender: string,
     researchAreaId: string,
     q: string,
     limit: number,
@@ -222,6 +226,7 @@ const listPeopleCached = cachedRead(
     if (visibilityScope === "members") where.push(["visibility", "in", ["public", "members"]]);
     else where.push(["visibility", "==", "public"]);
     if (batch) where.push(["batch", "==", batch]);
+    if (gender === "male" || gender === "female") where.push(["gender", "==", gender]);
     if (researchAreaId) where.push(["researchAreaIds", "array-contains", researchAreaId]);
 
     const orderBy = type === "teacher" ? ORDER_TEACHERS : ORDER_BY_NAME;
@@ -267,6 +272,7 @@ export async function listPeople(params: PeopleListParams): Promise<Page<PersonP
     params.type,
     params.includeMembersOnly ? "members" : "public",
     params.batch ?? "",
+    params.gender ?? "",
     params.researchAreaId ?? "",
     params.q?.trim() ?? "",
     params.limit,

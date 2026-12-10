@@ -15,10 +15,12 @@ import {
   LAB_ROLE_LABEL,
   LAB_ROLE_TIERS,
   LEADERSHIP_GROUP_LABEL,
+  PERSON_GENDER_LABEL,
   labRole,
   leadershipGroup,
   matchAdvisoryBoardRole,
   optionalStudentIdInput,
+  personGender,
   personType,
   personVisibility,
   STUDENT_ID_PLACEHOLDER,
@@ -82,6 +84,7 @@ const schema = z.object({
   studentId: optionalStudentIdInput,
   batch: z.string().trim().max(20),
   session: z.string().trim().max(20),
+  gender: z.enum(["", ...personGender.options]),
   graduationYear: z
     .string()
     .trim()
@@ -156,6 +159,7 @@ export function PersonForm({
       studentId: person?.studentId ?? "",
       batch: person?.batch ?? "",
       session: person?.session ?? "",
+      gender: person?.gender ?? "",
       graduationYear: person?.graduationYear ? String(person.graduationYear) : "",
       designation:
         person?.leadershipGroup === "advisory"
@@ -220,6 +224,7 @@ export function PersonForm({
         id: person?.id,
         data: {
           ...v,
+          gender: v.gender === "" ? null : v.gender,
           graduationYear: v.graduationYear ? Number(v.graduationYear) : null,
           featured: v.type === "student" || v.type === "alumni" ? v.featured : false,
           leadershipGroup: v.leadershipGroup === "none" ? null : v.leadershipGroup,
@@ -344,6 +349,37 @@ export function PersonForm({
                   <FormControl>
                     <Input className="w-full" autoComplete="off" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="gender"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel>Gender</FormLabel>
+                  <Select
+                    value={field.value || "none"}
+                    onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
+                  >
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select gender" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="none">Not set</SelectItem>
+                      {personGender.options.map((g) => (
+                        <SelectItem key={g} value={g}>
+                          {PERSON_GENDER_LABEL[g]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription className="text-xs">
+                    Used for Male / Female filtering on people lists.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

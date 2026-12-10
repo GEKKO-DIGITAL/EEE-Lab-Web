@@ -9,14 +9,26 @@ import { personSubtitle } from "@/components/cards/person-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { Button } from "@/components/ui/button";
-import { GraduationBanner } from "@/features/graduation/components/graduation-banner";
-import { getGraduationRequest } from "@/features/graduation/graduation.repo";
+import {
+  getGraduationRequest,
+  listGraduationRequestsPage,
+} from "@/features/graduation/graduation.repo";
 import { toGraduationRequestSummary } from "@/features/graduation/presenters";
 import { ProfileAvatarEditor } from "@/features/people/components/profile-avatar-editor";
 import { ProfileForm } from "@/features/people/components/profile-form";
+import {
+  ProfilePendingApprovalsPanel,
+  type PendingApprovalRow,
+} from "@/features/people/components/profile-pending-approvals-panel";
+import {
+  countPendingProfileRequests,
+  ProfileRequestsPanel,
+} from "@/features/people/components/profile-requests-panel";
 import { getPersonById, getPrivateContact, toMember } from "@/features/people/people.repo";
-import { SupervisorRequestCard } from "@/features/supervisor-requests/components/supervisor-request-card";
-import { getSupervisorRequest } from "@/features/supervisor-requests/supervisor-requests.repo";
+import {
+  getSupervisorRequest,
+  listPendingSupervisorRequests,
+} from "@/features/supervisor-requests/supervisor-requests.repo";
 import { requireMember } from "@/lib/auth/guards";
 
 export const metadata: Metadata = { title: "My profile" };
@@ -68,20 +80,36 @@ export default async function ProfilePage() {
     );
   }
 
-  const showGraduationBanner = user.role === "student" && isInGraduationGraceWindow(person);
-  const showSupervisorCard = user.role === "student" && person.type === "student";
-  const [me, contact, graduationRequest, supervisorRequest, allocatedSupervisor] =
+  const staff = isStaff(user.role);
+  const canEditFullProfile = can(user.role, "people:edit");
+  const showPendingApprovals = canEditFullProfile;
+  const showSupervisor = user.role === "student" && person.type === "student";
+
+  const [me, contact, graduationRequest, supervisorRequest, allocatedSupervisor, pendingApprovals] =
     await Promise.all([
       toMember(person),
       getPrivateContact(person.id),
-      showGraduationBanner ? getGraduationRequest(person.id) : Promise.resolve(null),
-      showSupervisorCard ? getSupervisorRequest(person.id) : Promise.resolve(null),
+      showSupervisor ? getGraduationRequest(person.id) : Promise.resolve(null),
+      showSupervisor ? getSupervisorRequest(person.id) : Promise.resolve(null),
       person.supervisorPersonId ? getPersonById(person.supervisorPersonId) : Promise.resolve(null),
+      showPendingApprovals ? loadPendingApprovals() : Promise.resolve([] as PendingApprovalRow[]),
     ]);
   const currentYear = getDhakaYear();
+  const graduationSummary = toGraduationRequestSummary(graduationRequest);
+  const inGraduationGrace = showSupervisor && isInGraduationGraceWindow(person);
+  const showGraduationCard =
+    showSupervisor &&
+    person.graduationYear != null &&
+    (inGraduationGrace || graduationSummary != null);
 
-  const staff = isStaff(user.role);
-  const canEditFullProfile = can(user.role, "people:edit");
+  const pendingRequestCount = showPendingApprovals
+    ? pendingApprovals.length
+    : countPendingProfileRequests({
+        supervisorRequest,
+        graduationRequest: graduationSummary,
+        showSupervisor,
+        showGraduation: showGraduationCard,
+      });
 
   return (
     <div className="flex flex-col gap-6">
@@ -155,23 +183,86 @@ export default async function ProfilePage() {
       </div>
       <p className="text-muted-foreground text-xs">
         {staff
-          ? "Use the pencil on your photo to change it, edit your public bio and links below, or open Full profile editor for designation, leadership message, and research areas."
-          : "Name, student ID, batch and graduation year are maintained by the department office. Use the pencil on your photo to change it; edit the fields below yourself."}
+          ? "Photo and CV save as soon as you change them. Edit bio, academic lists, and links in the tabs below, then use Save changes. Pending Approvals lists student and alumni requests waiting for a decision."
+          : "Name, student ID, batch and graduation year are maintained by the department office. Photo and CV save immediately; use the tabs below and Save changes for everything else. Supervisor and graduation requests live under Requests."}
       </p>
-      {showGraduationBanner && person.graduationYear ? (
-        <GraduationBanner
-          graduationYear={person.graduationYear}
-          currentYear={currentYear}
-          request={toGraduationRequestSummary(graduationRequest)}
-        />
-      ) : null}
-      {showSupervisorCard ? (
-        <SupervisorRequestCard
-          request={supervisorRequest}
-          allocatedSupervisorName={allocatedSupervisor?.fullName ?? null}
-        />
-      ) : null}
-      <ProfileForm person={me} contact={contact} />
+      <ProfileForm
+        person={me}
+        contact={contact}
+        pendingRequestCount={pendingRequestCount}
+        requestsTabLabel={showPendingApprovals ? "Pending Approvals" : "Requests"}
+        requests={
+          showPendingApprovals ? (
+            <ProfilePendingApprovalsPanel rows={pendingApprovals} />
+          ) : (
+            <ProfileRequestsPanel
+              showSupervisor={showSupervisor}
+              supervisorRequest={supervisorRequest}
+              allocatedSupervisorName={allocatedSupervisor?.fullName ?? null}
+              showGraduation={showGraduationCard}
+              inGraduationGrace={inGraduationGrace}
+              graduationYear={person.graduationYear}
+              currentYear={currentYear}
+              graduationRequest={graduationSummary}
+            />
+          )
+        }
+      />
     </div>
   );
+}
+
+async function loadPendingApprovals(): Promise<PendingApprovalRow[]> {
+  const [supervisorRows, graduationPage] = await Promise.all([
+    listPendingSupervisorRequests(40),
+    listGraduationRequestsPage({ status: "pending", limit: 40 }),
+  ]);
+
+  const rows: PendingApprovalRow[] = [];
+
+  for (const r of supervisorRows) {
+    rows.push({
+      id: `supervisor:${r.personId}`,
+      kind: "supervisor",
+      personName: r.personName,
+      personSlug: r.personSlug,
+      reviewHref: `/portal/admin/people/${r.personId}`,
+      studentId: r.studentId,
+      batch: r.batch,
+      summary: r.preferredSupervisorName
+        ? `Prefers ${r.preferredSupervisorName}`
+        : "No preferred supervisor named",
+      detail: r.message,
+      meta: null,
+      createdAt: r.createdAt,
+    });
+  }
+
+  for (const r of graduationPage.items) {
+    rows.push({
+      id: `graduation:${r.personId}`,
+      kind: r.kind === "upgrade" ? "graduation-upgrade" : "graduation-extend",
+      personName: r.personName,
+      personSlug: r.personSlug,
+      reviewHref: "/portal/admin/graduations",
+      studentId: r.studentId,
+      batch: r.batch,
+      summary:
+        r.kind === "upgrade"
+          ? `Early upgrade${r.finalSemester ? ` · ${r.finalSemester}` : ""}`
+          : `Extend expected year to ${r.requestedGraduationYear}`,
+      detail: r.reason,
+      meta:
+        [
+          r.thesisTitle ? `Thesis: ${r.thesisTitle}` : null,
+          r.supervisorName ? `Supervisor: ${r.supervisorName}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
+      createdAt: r.createdAt,
+    });
+  }
+
+  rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return rows;
 }
