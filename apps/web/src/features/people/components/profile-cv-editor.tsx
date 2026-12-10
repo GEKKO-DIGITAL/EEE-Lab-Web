@@ -202,8 +202,8 @@ export function ProfileCvEditor({ person }: { person: PersonPublic }) {
                   setBusyAction("remove");
                   setError(null);
                   try {
-                    setSizeLabel(null);
-                    await commitCv(null, { previewUrl: null, fileName: null });
+                    const ok = await commitCv(null, { previewUrl: null, fileName: null });
+                    if (ok) setSizeLabel(null);
                   } finally {
                     setBusyAction(null);
                   }

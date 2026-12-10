@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { parseAsStringEnum, useQueryStates } from "nuqs";
@@ -58,32 +58,6 @@ export function ProjectsAdminTable() {
     status: parseAsStringEnum([...projectStatus.options]),
   });
   const params = useMemo(() => ({ status: filters.status }), [filters]);
-  const qc = useQueryClient();
-  const router = useRouter();
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const run = async (
-    id: string,
-    p: Promise<{ ok: boolean; error?: { title: string; description?: string } }>,
-    msg: string,
-  ) => {
-    if (busyId) return;
-    setBusyId(id);
-    try {
-      const r = await p;
-      if (r.ok) {
-        toast.success(msg);
-        void qc.invalidateQueries({ queryKey: ["admin", "table", "projects"] });
-        router.refresh();
-      } else
-        toast.error(r.error?.title ?? "Something went wrong", {
-          description: r.error?.description,
-        });
-    } catch {
-      toast.error("Could not update project");
-    } finally {
-      setBusyId(null);
-    }
-  };
 
   const columns = useMemo<ColumnDef<ProjectAdminRow, unknown>[]>(
     () => [
@@ -133,94 +107,9 @@ export function ProjectsAdminTable() {
         header: "",
         enableSorting: false,
         meta: { align: "right" as const },
-        cell: ({ row }) => {
-          const p = row.original;
-          const busy = busyId === p.id;
-          return (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Actions"
-                  disabled={busy}
-                  data-no-row
-                >
-                  {busy ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <MoreHorizontal className="size-4" />
-                  )}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                {p.status === "submitted" ? (
-                  <DropdownMenuItem asChild>
-                    <Link href={`/portal/teach/reviews/${p.id}`}>
-                      <ClipboardCheck className="size-4" /> Review
-                    </Link>
-                  </DropdownMenuItem>
-                ) : null}
-                {p.status === "published" ? (
-                  <>
-                    <DropdownMenuItem
-                      disabled={busy}
-                      onSelect={() =>
-                        void run(
-                          p.id,
-                          featureProjectAction({ id: p.id, featured: !p.featured }),
-                          p.featured ? "Removed from featured" : "Featured on the landing page",
-                        )
-                      }
-                    >
-                      {p.featured ? <StarOff className="size-4" /> : <Star className="size-4" />}{" "}
-                      {p.featured ? "Unfeature" : "Feature"}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={busy}
-                      onSelect={() =>
-                        void run(
-                          p.id,
-                          unpublishProjectAction({ id: p.id }),
-                          "Project hidden from the public site",
-                        )
-                      }
-                    >
-                      <EyeOff className="size-4" /> Unpublish
-                    </DropdownMenuItem>
-                  </>
-                ) : null}
-                {p.status === "approved" ? (
-                  <DropdownMenuItem
-                    disabled={busy}
-                    onSelect={() =>
-                      void run(p.id, republishProjectAction({ id: p.id }), "Project published")
-                    }
-                  >
-                    <Eye className="size-4" /> Publish
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuSeparator />
-                <ConfirmAction
-                  action={() => deleteProjectAction({ id: p.id })}
-                  title="Delete this project?"
-                  description="The students lose their submission and review history. Prefer Unpublish if it just shouldn't be public."
-                  confirmLabel="Delete"
-                  successMessage="Project deleted"
-                  invalidate={[["admin", "table", "projects"]]}
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:text-destructive w-full justify-start px-2 font-normal"
-                >
-                  <Trash2 className="size-4" /> Delete
-                </ConfirmAction>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          );
-        },
+        cell: ({ row }) => <ProjectRowActions row={row.original} />,
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
@@ -242,5 +131,112 @@ export function ProjectsAdminTable() {
         />
       }
     />
+  );
+}
+
+function ProjectRowActions({ row: p }: { row: ProjectAdminRow }) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const lockRef = useRef(false);
+
+  async function run(
+    action: () => Promise<{ ok: boolean; error?: { title: string; description?: string } }>,
+    msg: string,
+  ) {
+    if (lockRef.current) return;
+    lockRef.current = true;
+    setBusy(true);
+    try {
+      const r = await action();
+      if (r.ok) {
+        toast.success(msg);
+        void qc.invalidateQueries({ queryKey: ["admin", "table", "projects"] });
+        router.refresh();
+      } else {
+        toast.error(r.error?.title ?? "Something went wrong", {
+          description: r.error?.description,
+        });
+      }
+    } catch {
+      toast.error("Could not update project");
+    } finally {
+      lockRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="Actions" disabled={busy} data-no-row>
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <MoreHorizontal className="size-4" />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {p.status === "submitted" ? (
+          <DropdownMenuItem asChild>
+            <Link href={`/portal/teach/reviews/${p.id}`}>
+              <ClipboardCheck className="size-4" /> Review
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
+        {p.status === "published" ? (
+          <>
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() =>
+                void run(
+                  () => featureProjectAction({ id: p.id, featured: !p.featured }),
+                  p.featured ? "Removed from featured" : "Featured on the landing page",
+                )
+              }
+            >
+              {p.featured ? <StarOff className="size-4" /> : <Star className="size-4" />}{" "}
+              {p.featured ? "Unfeature" : "Feature"}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() =>
+                void run(
+                  () => unpublishProjectAction({ id: p.id }),
+                  "Project hidden from the public site",
+                )
+              }
+            >
+              <EyeOff className="size-4" /> Unpublish
+            </DropdownMenuItem>
+          </>
+        ) : null}
+        {p.status === "approved" ? (
+          <DropdownMenuItem
+            disabled={busy}
+            onSelect={() =>
+              void run(() => republishProjectAction({ id: p.id }), "Project published")
+            }
+          >
+            <Eye className="size-4" /> Publish
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuSeparator />
+        <ConfirmAction
+          action={() => deleteProjectAction({ id: p.id })}
+          title="Delete this project?"
+          description="The students lose their submission and review history. Prefer Unpublish if it just shouldn't be public."
+          confirmLabel="Delete"
+          successMessage="Project deleted"
+          invalidate={[["admin", "table", "projects"]]}
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:text-destructive w-full justify-start px-2 font-normal"
+        >
+          <Trash2 className="size-4" /> Delete
+        </ConfirmAction>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

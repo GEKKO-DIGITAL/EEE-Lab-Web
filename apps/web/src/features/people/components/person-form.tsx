@@ -349,7 +349,7 @@ export function PersonForm({
                 .filter(Boolean)
                 .slice(0, 50),
           teachingExpertise: isAcademicSubmit ? cleanItems(teachingExpertise, 50) : undefined,
-          researchPublications: parsedPubs?.ok ? parsedPubs.items : undefined,
+          researchPublications: isAcademicSubmit && parsedPubs?.ok ? parsedPubs.items : undefined,
           projectsAndAwards: isAcademicSubmit ? cleanItems(projectsAndAwards, 50) : undefined,
           books: isAcademicSubmit ? cleanItems(books, 50) : undefined,
           otherInfo: isAcademicSubmit ? v.otherInfo : undefined,

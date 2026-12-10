@@ -49,6 +49,7 @@ export function NotificationCenter() {
   const [loadedCategory, setLoadedCategory] = useState<string>("all");
   const [filteredCursor, setFilteredCursor] = useState<string | null>(null);
   const [filterLoading, setFilterLoading] = useState(false);
+  const [loadingMoreFiltered, setLoadingMoreFiltered] = useState(false);
   const [filterError, setFilterError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
@@ -58,6 +59,7 @@ export function NotificationCenter() {
     abortRef.current?.abort();
     loadMoreAbortRef.current?.abort();
     setFilterError(null);
+    setLoadingMoreFiltered(false);
 
     if (category === "all") {
       setFilteredItems(null);
@@ -94,7 +96,10 @@ export function NotificationCenter() {
         if ((err as { name?: string }).name === "AbortError") return;
         setFilterError("Could not load notifications for this category.");
       } finally {
-        if (!controller.signal.aborted) setFilterLoading(false);
+        if (!controller.signal.aborted) {
+          setLoadedCategory(category);
+          setFilterLoading(false);
+        }
       }
     })();
 
@@ -148,11 +153,11 @@ export function NotificationCenter() {
       await loadMore();
       return;
     }
-    if (!filteredCursor || filterLoading) return;
+    if (!filteredCursor || filterLoading || loadingMoreFiltered) return;
     loadMoreAbortRef.current?.abort();
     const controller = new AbortController();
     loadMoreAbortRef.current = controller;
-    setFilterLoading(true);
+    setLoadingMoreFiltered(true);
     setFilterError(null);
     try {
       const sp = new URLSearchParams({ limit: "20", cursor: filteredCursor, category });
@@ -179,7 +184,7 @@ export function NotificationCenter() {
       if ((err as { name?: string }).name === "AbortError") return;
       setFilterError("Could not load more notifications.");
     } finally {
-      if (!controller.signal.aborted) setFilterLoading(false);
+      if (!controller.signal.aborted) setLoadingMoreFiltered(false);
     }
   };
 
@@ -203,7 +208,7 @@ export function NotificationCenter() {
 
   const activeError = filterError ?? error;
   const hasMore = category === "all" ? Boolean(nextCursor) : Boolean(filteredCursor);
-  const isFetchingMore = category === "all" ? loadingMore : filterLoading;
+  const isFetchingMore = category === "all" ? loadingMore : loadingMoreFiltered;
 
   return (
     <div className="space-y-6">
@@ -266,7 +271,7 @@ export function NotificationCenter() {
 
       <Card>
         <CardContent className="p-0">
-          {category !== "all" && (filterLoading || loadedCategory !== category) ? (
+          {!filterError && category !== "all" && (filterLoading || loadedCategory !== category) ? (
             <div aria-busy="true" className="divide-y">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div key={idx} className="space-y-2 p-4">

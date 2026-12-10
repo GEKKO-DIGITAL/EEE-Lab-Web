@@ -269,7 +269,6 @@ const listPeopleCached = cachedRead(
     if (visibilityScope === "members") where.push(["visibility", "in", ["public", "members"]]);
     else where.push(["visibility", "==", "public"]);
     if (batch) where.push(["batch", "==", batch]);
-    if (gender === "male" || gender === "female") where.push(["gender", "==", gender]);
     if (researchAreaId) where.push(["researchAreaIds", "array-contains", researchAreaId]);
 
     const orderBy = type === "teacher" ? ORDER_TEACHERS : ORDER_BY_NAME;

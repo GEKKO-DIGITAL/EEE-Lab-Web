@@ -83,6 +83,7 @@ export function PagedList<T extends { id: string }>({
 
   const isRefetchingEmpty = pager.isPlaceholderData && pager.items.length === 0;
   const isLoadingList = pager.isPending || isRefetchingEmpty;
+  const showErrorOnly = pager.isError && pager.items.length === 0;
   const showEmpty = !isLoadingList && !pager.isError && pager.items.length === 0;
 
   return (
@@ -93,7 +94,7 @@ export function PagedList<T extends { id: string }>({
         </div>
       ) : null}
 
-      {showEmpty ? (
+      {showErrorOnly ? null : showEmpty ? (
         empty
       ) : mode === "table" && columns ? (
         <div
@@ -119,7 +120,7 @@ export function PagedList<T extends { id: string }>({
         </Wrapper>
       )}
 
-      {!isLoadingList && !showEmpty ? (
+      {!isLoadingList && !showEmpty && !showErrorOnly ? (
         <PaginationBar
           pageIndex={pager.pageIndex}
           pageSize={pageSize}

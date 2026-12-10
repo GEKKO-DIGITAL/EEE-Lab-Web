@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { parseAsStringEnum, useQueryStates } from "nuqs";
@@ -48,25 +48,6 @@ export function OpportunitiesAdminTable() {
     status: parseAsStringEnum([...opportunityStatus.options]).withDefault("review"),
   });
   const params = useMemo(() => ({ status: filters.status }), [filters]);
-  const qc = useQueryClient();
-  const router = useRouter();
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const run = async (status: OpportunityStatus, id: string, msg: string) => {
-    if (busyId) return;
-    setBusyId(id);
-    try {
-      const r = await moderateOpportunityAction({ id, status });
-      if (r.ok) {
-        toast.success(msg);
-        void qc.invalidateQueries({ queryKey: ["admin", "table", "opportunities"] });
-        router.refresh();
-      } else toast.error(r.error.title, { description: r.error.description });
-    } catch {
-      toast.error("Could not update posting");
-    } finally {
-      setBusyId(null);
-    }
-  };
 
   const columns = useMemo<ColumnDef<OpportunityAdminRow, unknown>[]>(
     () => [
@@ -129,113 +110,9 @@ export function OpportunitiesAdminTable() {
         header: "",
         enableSorting: false,
         meta: { align: "right" as const },
-        cell: ({ row }) => {
-          const o = row.original;
-          const busy = busyId === o.id;
-          return (
-            <div className="flex items-center justify-end gap-1">
-              {o.status === "review" ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="hidden sm:inline-flex"
-                    disabled={busy}
-                    onClick={() => void run("rejected", o.id, "Posting rejected")}
-                    data-no-row
-                  >
-                    {busy ? <Loader2 className="size-4 animate-spin" /> : <X className="size-4" />}{" "}
-                    Reject
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="hidden sm:inline-flex"
-                    disabled={busy}
-                    onClick={() => void run("published", o.id, "Posting is live")}
-                    data-no-row
-                  >
-                    {busy ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <Check className="size-4" />
-                    )}{" "}
-                    Approve
-                  </Button>
-                </>
-              ) : null}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="More"
-                    disabled={busy}
-                    data-no-row
-                  >
-                    {busy ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <MoreHorizontal className="size-4" />
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  {o.status === "review" ? (
-                    <>
-                      <DropdownMenuItem
-                        className="sm:hidden"
-                        disabled={busy}
-                        onSelect={() => void run("published", o.id, "Posting is live")}
-                      >
-                        <Check className="size-4" /> Approve
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="sm:hidden"
-                        disabled={busy}
-                        onSelect={() => void run("rejected", o.id, "Posting rejected")}
-                      >
-                        <X className="size-4" /> Reject
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                  {o.status === "published" ? (
-                    <DropdownMenuItem
-                      disabled={busy}
-                      onSelect={() => void run("closed", o.id, "Posting closed")}
-                    >
-                      <Lock className="size-4" /> Close
-                    </DropdownMenuItem>
-                  ) : null}
-                  {o.status === "closed" || o.status === "rejected" ? (
-                    <DropdownMenuItem
-                      disabled={busy}
-                      onSelect={() => void run("published", o.id, "Posting is live again")}
-                    >
-                      <RotateCcw className="size-4" /> Reopen
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuSeparator />
-                  <ConfirmAction
-                    action={() => deleteOpportunityAction({ id: o.id })}
-                    title="Delete this posting?"
-                    description="Applications recorded against it are removed too."
-                    confirmLabel="Delete"
-                    successMessage="Posting deleted"
-                    invalidate={[["admin", "table", "opportunities"]]}
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:text-destructive w-full justify-start px-2 font-normal"
-                  >
-                    <Trash2 className="size-4" /> Delete
-                  </ConfirmAction>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          );
-        },
+        cell: ({ row }) => <OpportunityRowActions row={row.original} />,
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
@@ -257,5 +134,130 @@ export function OpportunitiesAdminTable() {
         />
       }
     />
+  );
+}
+
+function OpportunityRowActions({ row: o }: { row: OpportunityAdminRow }) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const [busyStatus, setBusyStatus] = useState<OpportunityStatus | null>(null);
+  const lockRef = useRef(false);
+  const busy = busyStatus !== null;
+
+  async function run(status: OpportunityStatus, msg: string) {
+    if (lockRef.current) return;
+    lockRef.current = true;
+    setBusyStatus(status);
+    try {
+      const r = await moderateOpportunityAction({ id: o.id, status });
+      if (r.ok) {
+        toast.success(msg);
+        void qc.invalidateQueries({ queryKey: ["admin", "table", "opportunities"] });
+        router.refresh();
+      } else {
+        toast.error(r.error.title, { description: r.error.description });
+      }
+    } catch {
+      toast.error("Could not update posting");
+    } finally {
+      lockRef.current = false;
+      setBusyStatus(null);
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-end gap-1">
+      {o.status === "review" ? (
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            className="hidden sm:inline-flex"
+            disabled={busy}
+            onClick={() => void run("rejected", "Posting rejected")}
+            data-no-row
+          >
+            {busyStatus === "rejected" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <X className="size-4" />
+            )}{" "}
+            Reject
+          </Button>
+          <Button
+            size="sm"
+            className="hidden sm:inline-flex"
+            disabled={busy}
+            onClick={() => void run("published", "Posting is live")}
+            data-no-row
+          >
+            {busyStatus === "published" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Check className="size-4" />
+            )}{" "}
+            Approve
+          </Button>
+        </>
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label="More" disabled={busy} data-no-row>
+            {busy ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <MoreHorizontal className="size-4" />
+            )}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          {o.status === "review" ? (
+            <>
+              <DropdownMenuItem
+                className="sm:hidden"
+                disabled={busy}
+                onSelect={() => void run("published", "Posting is live")}
+              >
+                <Check className="size-4" /> Approve
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="sm:hidden"
+                disabled={busy}
+                onSelect={() => void run("rejected", "Posting rejected")}
+              >
+                <X className="size-4" /> Reject
+              </DropdownMenuItem>
+            </>
+          ) : null}
+          {o.status === "published" ? (
+            <DropdownMenuItem disabled={busy} onSelect={() => void run("closed", "Posting closed")}>
+              <Lock className="size-4" /> Close
+            </DropdownMenuItem>
+          ) : null}
+          {o.status === "closed" || o.status === "rejected" ? (
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() => void run("published", "Posting is live again")}
+            >
+              <RotateCcw className="size-4" /> Reopen
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuSeparator />
+          <ConfirmAction
+            action={() => deleteOpportunityAction({ id: o.id })}
+            title="Delete this posting?"
+            description="Applications recorded against it are removed too."
+            confirmLabel="Delete"
+            successMessage="Posting deleted"
+            invalidate={[["admin", "table", "opportunities"]]}
+            variant="ghost"
+            size="sm"
+            className="text-destructive hover:text-destructive w-full justify-start px-2 font-normal"
+          >
+            <Trash2 className="size-4" /> Delete
+          </ConfirmAction>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }

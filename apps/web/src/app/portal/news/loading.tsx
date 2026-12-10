@@ -1,4 +1,4 @@
-import { TableSkeleton } from "@/components/shared/skeletons";
+import { CardGridSkeleton } from "@/components/shared/skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
@@ -23,7 +23,7 @@ export default function Loading() {
           <Skeleton className="h-9 w-24 rounded-lg" />
         </div>
       </div>
-      <TableSkeleton rows={10} cols={4} />
+      <CardGridSkeleton count={6} />
     </div>
   );
 }

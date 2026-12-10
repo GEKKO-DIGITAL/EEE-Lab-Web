@@ -138,19 +138,20 @@ export async function LabStudents({ batch, gender }: { batch?: string; gender?: 
             Clear filters
           </Link>
         </p>
-      ) : null}
-      <p className="text-muted-foreground text-sm">
-        {active || activeGender
-          ? `${students.length} students${active ? ` in batch ${active}` : ""}${
-              activeGender ? ` · ${PERSON_GENDER_LABEL[activeGender]}` : ""
-            }.`
-          : `${students.length} running students.`}{" "}
-        Want to search by name or ID instead?{" "}
-        <Link href="/people/students?view=search" className="text-primary font-medium underline">
-          Open the searchable list
-        </Link>
-        .
-      </p>
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          {active || activeGender
+            ? `${students.length} students${active ? ` in batch ${active}` : ""}${
+                activeGender ? ` · ${PERSON_GENDER_LABEL[activeGender]}` : ""
+              }.`
+            : `${students.length} running students.`}{" "}
+          Want to search by name or ID instead?{" "}
+          <Link href="/people/students?view=search" className="text-primary font-medium underline">
+            Open the searchable list
+          </Link>
+          .
+        </p>
+      )}
       {groups.map((g) => (
         <section key={g.key} aria-labelledby={`sup-${g.key}`} className="flex flex-col gap-4">
           <div className="flex items-center gap-4 border-b pb-3">

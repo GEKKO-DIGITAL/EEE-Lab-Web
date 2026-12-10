@@ -116,36 +116,53 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
   }
 
   async function move(index: number, dir: -1 | 1) {
+    if (busy) return;
     const next = [...photos];
     const target = index + dir;
     if (target < 0 || target >= next.length) return;
     [next[index], next[target]] = [next[target]!, next[index]!];
     setBusy(next[target]!.id);
-    const res = await reorderPhotosAction({ albumId: album.id, order: next.map((p) => p.id) });
-    setBusy(null);
-    if (res.ok) router.refresh();
-    else toast.error(res.error.title, { description: res.error.description });
+    try {
+      const res = await reorderPhotosAction({ albumId: album.id, order: next.map((p) => p.id) });
+      if (res.ok) router.refresh();
+      else toast.error(res.error.title, { description: res.error.description });
+    } catch {
+      toast.error("Could not reorder photos", { description: "Please try again." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function remove(id: string) {
+    if (busy) return;
     setBusy(id);
-    const res = await removePhotoAction({ albumId: album.id, photoId: id });
-    setBusy(null);
-    if (res.ok) {
-      toast.success("Photo removed");
-      router.refresh();
-    } else toast.error(res.error.title, { description: res.error.description });
+    try {
+      const res = await removePhotoAction({ albumId: album.id, photoId: id });
+      if (res.ok) {
+        toast.success("Photo removed");
+        router.refresh();
+      } else toast.error(res.error.title, { description: res.error.description });
+    } catch {
+      toast.error("Could not remove photo", { description: "Please try again." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function setCover(id: string) {
     if (busy) return;
     setBusy(id);
-    const res = await updatePhotoAction({ albumId: album.id, photoId: id, cover: true });
-    setBusy(null);
-    if (res.ok) {
-      toast.success("Cover updated");
-      router.refresh();
-    } else toast.error(res.error.title, { description: res.error.description });
+    try {
+      const res = await updatePhotoAction({ albumId: album.id, photoId: id, cover: true });
+      if (res.ok) {
+        toast.success("Cover updated");
+        router.refresh();
+      } else toast.error(res.error.title, { description: res.error.description });
+    } catch {
+      toast.error("Could not update cover", { description: "Please try again." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   function openCaptionEdit(p: GalleryPhotoPublic) {
@@ -153,21 +170,26 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
   }
 
   async function saveCaptionEdit() {
-    if (!captionEdit) return;
+    if (!captionEdit || busy) return;
     const { photo, value } = captionEdit;
     setBusy(photo.id);
-    const res = await updatePhotoAction({
-      albumId: album.id,
-      photoId: photo.id,
-      caption: value.trim(),
-    });
-    setBusy(null);
-    if (res.ok) {
-      setCaptionEdit(null);
-      toast.success("Caption updated");
-      router.refresh();
-    } else {
-      toast.error(res.error.title, { description: res.error.description });
+    try {
+      const res = await updatePhotoAction({
+        albumId: album.id,
+        photoId: photo.id,
+        caption: value.trim(),
+      });
+      if (res.ok) {
+        setCaptionEdit(null);
+        toast.success("Caption updated");
+        router.refresh();
+      } else {
+        toast.error(res.error.title, { description: res.error.description });
+      }
+    } catch {
+      toast.error("Could not update caption", { description: "Please try again." });
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -212,7 +234,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                       size="icon-xs"
                       variant="secondary"
                       onClick={() => void move(i, -1)}
-                      disabled={i === 0 || busy === p.id}
+                      disabled={i === 0 || busy !== null}
                       aria-label="Move earlier"
                     >
                       <ArrowUp className="size-3" />
@@ -221,7 +243,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                       size="icon-xs"
                       variant="secondary"
                       onClick={() => void move(i, 1)}
-                      disabled={i === photos.length - 1 || busy === p.id}
+                      disabled={i === photos.length - 1 || busy !== null}
                       aria-label="Move later"
                     >
                       <ArrowDown className="size-3" />
@@ -232,7 +254,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                       size="icon-xs"
                       variant="secondary"
                       onClick={() => void setCover(p.id)}
-                      disabled={busy === p.id}
+                      disabled={busy !== null}
                       aria-label="Use as cover"
                     >
                       <Star className="size-3" />
@@ -241,7 +263,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                       size="icon-xs"
                       variant="secondary"
                       onClick={() => openCaptionEdit(p)}
-                      disabled={busy === p.id}
+                      disabled={busy !== null}
                       aria-label="Edit caption"
                     >
                       <Pencil className="size-3" />
@@ -250,7 +272,7 @@ export function AlbumEditor({ album, photos }: { album: Album; photos: GalleryPh
                       size="icon-xs"
                       variant="destructive"
                       onClick={() => void remove(p.id)}
-                      disabled={busy === p.id}
+                      disabled={busy !== null}
                       aria-label="Remove"
                     >
                       <Trash2 className="size-3" />

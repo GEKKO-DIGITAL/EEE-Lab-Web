@@ -23,7 +23,7 @@ export function SearchResults() {
     },
     { history: "replace", shallow: true },
   );
-  const { data, isFetching, isPlaceholderData, isError } = useSearch(f.q, f.type ?? null, 50);
+  const { data, isFetching, isError } = useSearch(f.q, f.type ?? null, 50);
   const active = f.q.trim().length >= 2;
 
   return (
@@ -48,7 +48,7 @@ export function SearchResults() {
           Type at least two characters. People can be found by first name, last name, full name or
           student ID.
         </p>
-      ) : isFetching && (!data || (isPlaceholderData && data.length === 0)) ? (
+      ) : isFetching && (!data || data.length === 0) ? (
         <ul aria-busy="true" className="bg-card flex flex-col divide-y rounded-xl border">
           {Array.from({ length: 6 }).map((_, i) => (
             <li key={i} className="flex items-center gap-3 p-4">

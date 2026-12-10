@@ -40,7 +40,7 @@ import { AuthorsEditor, newAuthor, type AuthorRow } from "./authors-editor";
 
 const schema = z.object({
   title: z.string().trim().min(3, "Add the paper title").max(300),
-  year: z.number().int().min(1950).max(2100),
+  year: z.coerce.number<number>().int().min(1950).max(2100),
   venue: z.string().trim().max(200),
   type: paperType,
   doi: z.string().trim().max(120),
@@ -213,16 +213,7 @@ export function PaperForm({
                 <FormItem>
                   <FormLabel>Year</FormLabel>
                   <FormControl>
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      className="num"
-                      name={field.name}
-                      ref={field.ref}
-                      onBlur={field.onBlur}
-                      value={Number.isFinite(field.value) ? field.value : ""}
-                      onChange={(e) => field.onChange(e.target.valueAsNumber)}
-                    />
+                    <Input type="number" inputMode="numeric" className="num" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

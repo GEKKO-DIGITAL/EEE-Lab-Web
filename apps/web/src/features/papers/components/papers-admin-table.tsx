@@ -95,7 +95,7 @@ export function PapersAdminTable() {
                 size="sm"
               >
                 <Check className="size-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Approve</span>
+                <span className="sr-only sm:not-sr-only">Approve</span>
               </ConfirmAction>
             ) : null}
             <ConfirmAction

@@ -52,7 +52,7 @@ const schema = z.object({
   summary: z.string().trim().max(600),
   description: z.string().trim().max(20_000),
   icon: z.string().max(40),
-  order: z.number().int().min(0).max(999),
+  order: z.coerce.number<number>().int().min(0).max(999),
   active: z.boolean(),
 });
 type Values = z.infer<typeof schema>;
@@ -111,7 +111,7 @@ export function ResearchAdmin({ areas }: { areas: ResearchAreaPublic[] }) {
                 </div>
                 <Switch
                   checked={a.active}
-                  disabled={togglingId === a.id}
+                  disabled={togglingId !== null}
                   onCheckedChange={(v) => void toggle(a, v)}
                   aria-label="Visible on site"
                 />
@@ -284,17 +284,7 @@ function AreaDialog({ area, onClose }: { area: ResearchAreaPublic | null; onClos
                   <FormItem>
                     <FormLabel>Order</FormLabel>
                     <FormControl>
-                      <Input
-                        type="number"
-                        className="num"
-                        min={0}
-                        max={999}
-                        name={field.name}
-                        ref={field.ref}
-                        onBlur={field.onBlur}
-                        value={Number.isFinite(field.value) ? field.value : ""}
-                        onChange={(e) => field.onChange(e.target.valueAsNumber)}
-                      />
+                      <Input type="number" className="num" min={0} max={999} {...field} />
                     </FormControl>
                   </FormItem>
                 )}
