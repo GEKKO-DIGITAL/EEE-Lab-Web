@@ -190,6 +190,13 @@ export function ProfilePublicationsEditor({
   const page = useClientTablePage(items, 10);
   const pendingDelete = pendingDeleteIndex != null ? (items[pendingDeleteIndex] ?? null) : null;
 
+  function requestRemove(index: number) {
+    if (disabled) return;
+    setEditor(null);
+    setModalError(null);
+    setPendingDeleteIndex(index);
+  }
+
   function confirmRemove() {
     if (pendingDeleteIndex == null) return;
     onChange(items.filter((_, i) => i !== pendingDeleteIndex));
@@ -338,7 +345,7 @@ export function ProfilePublicationsEditor({
                             aria-label={`Remove publication ${i + 1}`}
                             onClick={(e) => {
                               e.stopPropagation();
-                              setPendingDeleteIndex(i);
+                              requestRemove(i);
                             }}
                           >
                             <Trash2 className="size-3.5" />
@@ -437,10 +444,22 @@ export function ProfilePublicationsEditor({
               ) : null}
             </div>
           ) : null}
-          <DialogFooter className="gap-2 border-t px-6 py-4 sm:gap-2">
+          <DialogFooter className="flex-col gap-2 border-t px-6 py-4 sm:flex-row sm:justify-end sm:gap-2">
+            {editor?.mode === "edit" ? (
+              <Button
+                type="button"
+                variant="destructive"
+                className="w-full sm:mr-auto sm:w-auto"
+                disabled={disabled}
+                onClick={() => requestRemove(editor.index)}
+              >
+                Delete
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="ghost"
+              className="w-full sm:w-auto"
               onClick={() => {
                 setEditor(null);
                 setModalError(null);
@@ -448,7 +467,12 @@ export function ProfilePublicationsEditor({
             >
               Cancel
             </Button>
-            <Button type="button" className="press" disabled={disabled} onClick={commitEditor}>
+            <Button
+              type="button"
+              className="press w-full sm:w-auto"
+              disabled={disabled}
+              onClick={commitEditor}
+            >
               {editor?.mode === "edit" ? "Update" : "Add to list"}
             </Button>
           </DialogFooter>
