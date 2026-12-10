@@ -34,6 +34,18 @@
     "turbo": "^2.5.6",
     "typescript": "^5.9.3"
   },
+  "pnpm": {
+    "overrides": {
+      "@grpc/grpc-js": ">=1.13.6",
+      "cross-spawn": ">=7.1.1",
+      "minimatch@>=11.0.6 <=11.0.9": ">=11.0.10",
+      "postcss": ">=8.5.23",
+      "tinypool": ">=2.1.2",
+      "uuid": ">=11.1.1",
+      "websocket-driver": ">=0.8.3",
+      "ws@>=8.0.0 <8.23.0": ">=8.23.0"
+    }
+  },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [
       "prettier --write",

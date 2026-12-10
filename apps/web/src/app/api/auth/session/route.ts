@@ -1,8 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
+import { toViewerChip } from "@eee/schemas";
+
 import { signInWithIdToken, signOut } from "@/features/auth/service";
 import { errorResponse } from "@/lib/api/error-response";
+import { getViewer } from "@/lib/auth/session";
 import { APP_CHECK_HEADER, verifyAppCheck } from "@/lib/security/app-check";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 
@@ -11,6 +14,15 @@ const body = z.object({
   signUp: z.unknown().optional(),
   invite: z.string().min(16).max(80).optional(),
 });
+
+/** Lightweight session chip for public ISR pages (verifies JWT cookie only; 0 DB reads). */
+export async function GET() {
+  const viewer = await getViewer();
+  return NextResponse.json(
+    { ok: true, data: viewer ? toViewerChip(viewer) : null },
+    { headers: { "cache-control": "private, no-store" } },
+  );
+}
 
 export async function POST(req: NextRequest) {
   const limited = await enforceRateLimit(req, "auth");

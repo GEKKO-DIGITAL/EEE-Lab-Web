@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Events",
   description: "Seminars, workshops, competitions and reunions hosted by the department.",
 };
-export const revalidate = 300;
+export const revalidate = 600;
 
 export default async function EventsPage() {
   const initialPage = await listEvents({ scope: "upcoming", limit: DEFAULT_PAGE_SIZE });
