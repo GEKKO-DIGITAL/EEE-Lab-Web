@@ -135,7 +135,6 @@ function invalidatePapers(opts: {
   revalidatePath("/portal/admin/papers");
   if (opts.statusChanged) {
     revalidateTag(CACHE_TAGS.badges);
-    revalidateTag(CACHE_TAGS.papers);
   }
   if (!opts.affectsPublic) return;
 

@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Save } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { Loader2, RotateCcw, Save } from "lucide-react";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -117,6 +117,43 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
+function tabForPersonField(field: string, academicProfile: boolean): string {
+  if (field === "otherInfo" && academicProfile) return "academic";
+  if (field === "links" || field.startsWith("links.")) return "links";
+  if (field === "researchPublications") return "publications";
+  return "profile";
+}
+
+function firstPersonFieldError(
+  errors: FieldErrors<Values>,
+): { field: string; message?: string } | null {
+  for (const [key, err] of Object.entries(errors)) {
+    if (!err) continue;
+    if (
+      typeof err === "object" &&
+      "message" in err &&
+      typeof err.message === "string" &&
+      err.message
+    ) {
+      return { field: key, message: err.message };
+    }
+    if (typeof err === "object") {
+      for (const nested of Object.values(err as Record<string, unknown>)) {
+        if (
+          nested &&
+          typeof nested === "object" &&
+          "message" in nested &&
+          typeof (nested as { message?: unknown }).message === "string"
+        ) {
+          return { field: key, message: (nested as { message: string }).message };
+        }
+      }
+    }
+    return { field: key };
+  }
+  return null;
+}
+
 export function PersonForm({
   person,
   areas,
@@ -224,13 +261,16 @@ export function PersonForm({
 
   const formId = "admin-person-form";
   const isDirty = form.formState.isDirty || extraDirty;
-  const pubCount = publications.filter((p) => p.title.trim().length > 0).length;
+  const pubCount = academicProfile
+    ? publications.filter((p) => p.title.trim().length > 0).length
+    : 0;
+  const publicationsBadge = pubCount + linkedPapers.length || undefined;
   const tabTriggerClass =
     "data-[state=active]:text-primary after:bg-primary focus-visible:ring-0 flex-none rounded-none border-0 px-1.5 pb-3 pt-1 text-sm font-medium shadow-none after:bottom-0 after:h-[2px] focus-visible:border-transparent data-[state=active]:border-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none";
   const tabOptions: Array<{ value: string; label: string; badge?: number }> = [
     { value: "profile", label: "Profile" },
     ...(academicProfile ? [{ value: "academic", label: "Academic" }] : []),
-    { value: "publications", label: "Publications", badge: pubCount || undefined },
+    { value: "publications", label: "Publications", badge: publicationsBadge },
     { value: "links", label: "Links & CV" },
   ];
 
@@ -252,14 +292,28 @@ export function PersonForm({
     toast.success("Changes reverted", { description: "Unsaved edits were discarded." });
   }
 
+  function onInvalid(errors: FieldErrors<Values>) {
+    const first = firstPersonFieldError(errors);
+    if (first) {
+      setActiveTab(tabForPersonField(first.field, academicProfile));
+    }
+    toast.error("Please fix the highlighted fields", {
+      description: first?.message ?? "Check the form fields and try saving again.",
+    });
+  }
+
   function onSubmit(v: Values) {
     setPubError(null);
     const isAcademicSubmit = v.type === "teacher" || v.leadershipGroup !== "none";
-    const parsedPubs = serializePublicationDrafts(publications);
-    if (!parsedPubs.ok) {
-      setPubError(parsedPubs.error);
-      toast.error("Check research publications", { description: parsedPubs.error });
-      return;
+    let parsedPubs: ReturnType<typeof serializePublicationDrafts> | null = null;
+    if (isAcademicSubmit) {
+      parsedPubs = serializePublicationDrafts(publications);
+      if (!parsedPubs.ok) {
+        setPubError(parsedPubs.error);
+        setActiveTab("publications");
+        toast.error("Check research publications", { description: parsedPubs.error });
+        return;
+      }
     }
     const cleanItems = (list: string[], max = 50) =>
       list
@@ -291,7 +345,7 @@ export function PersonForm({
                 .filter(Boolean)
                 .slice(0, 50),
           teachingExpertise: isAcademicSubmit ? cleanItems(teachingExpertise, 50) : undefined,
-          researchPublications: parsedPubs.items,
+          researchPublications: isAcademicSubmit && parsedPubs?.ok ? parsedPubs.items : undefined,
           projectsAndAwards: isAcademicSubmit ? cleanItems(projectsAndAwards, 50) : undefined,
           books: isAcademicSubmit ? cleanItems(books, 50) : undefined,
           otherInfo: isAcademicSubmit ? v.otherInfo : undefined,
@@ -320,6 +374,12 @@ export function PersonForm({
         router.refresh();
       } else {
         applyFieldErrors(form, res.error.fieldErrors);
+        const firstServerField = res.error.fieldErrors
+          ? Object.keys(res.error.fieldErrors)[0]
+          : undefined;
+        if (firstServerField) {
+          setActiveTab(tabForPersonField(firstServerField, academicProfile));
+        }
         toast.error(res.error.title, { description: res.error.description });
       }
     });
@@ -401,9 +461,9 @@ export function PersonForm({
             ) : null}
             <TabsTrigger value="publications" className={tabTriggerClass}>
               <span>Publications</span>
-              {pubCount > 0 ? (
+              {publicationsBadge ? (
                 <span className="num bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none">
-                  {pubCount}
+                  {publicationsBadge}
                 </span>
               ) : null}
             </TabsTrigger>
@@ -422,6 +482,17 @@ export function PersonForm({
                 : "Fill in the details, then create the profile."}
             </span>
           )}
+          {person && isDirty ? (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={pending}
+              className="w-full sm:w-auto"
+              onClick={revertChanges}
+            >
+              <RotateCcw className="size-4" /> Revert
+            </Button>
+          ) : null}
           <Button
             type="button"
             form={formId}
@@ -446,15 +517,6 @@ export function PersonForm({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-end sm:gap-2">
-            <Button
-              type="button"
-              variant="destructive"
-              className="w-full sm:mr-auto sm:w-auto"
-              disabled={pending}
-              onClick={revertChanges}
-            >
-              Revert changes
-            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -482,7 +544,7 @@ export function PersonForm({
       <Form {...form}>
         <form
           id={formId}
-          onSubmit={form.handleSubmit(onSubmit)}
+          onSubmit={form.handleSubmit(onSubmit, onInvalid)}
           className="flex flex-col gap-6"
           noValidate
         >
@@ -1125,11 +1187,16 @@ export function PersonForm({
           <TabsContent value="publications" className="mt-0 flex flex-col gap-6">
             <Fieldset
               title="Research publications"
-              description="Structured journal articles, conference papers, and book chapters displayed alongside linked lab papers."
+              description={
+                academicProfile
+                  ? "Structured journal articles, conference papers, and book chapters displayed alongside linked lab papers."
+                  : "Approved lab papers where this person is a linked author appear here."
+              }
             >
               <ProfilePublicationsEditor
                 items={publications}
                 linkedPapers={linkedPapers}
+                showManualEditor={academicProfile}
                 onChange={(next) => {
                   setPublications(next);
                   setPubError(null);

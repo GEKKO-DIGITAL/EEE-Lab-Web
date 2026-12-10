@@ -52,7 +52,7 @@ import type { AchievementAdminRow } from "@/app/api/admin/achievements/route";
 const schema = z.object({
   title: z.string().trim().min(3, "Add a title").max(200),
   kind: achievementKind,
-  year: z.number().int().min(1950).max(2100),
+  year: z.coerce.number<number>().int().min(1950).max(2100),
   awardedBy: z.string().trim().max(160),
   description: z.string().trim().max(600),
   amount: z
@@ -281,15 +281,7 @@ function AchievementDialog({
                   <FormItem>
                     <FormLabel>Year</FormLabel>
                     <FormControl>
-                      <Input
-                        type="number"
-                        className="num"
-                        name={field.name}
-                        ref={field.ref}
-                        onBlur={field.onBlur}
-                        value={Number.isFinite(field.value) ? field.value : ""}
-                        onChange={(e) => field.onChange(e.target.valueAsNumber)}
-                      />
+                      <Input type="number" className="num" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

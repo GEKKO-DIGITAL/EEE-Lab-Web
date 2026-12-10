@@ -121,14 +121,11 @@ export function PeopleSupervisorActions({ row }: { row: PeopleSupervisorActionRo
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56" data-no-row>
-          <DropdownMenuItem
-            onSelect={(e) => {
-              e.preventDefault();
-              window.open(`/people/${row.slug}`, "_blank", "noopener,noreferrer");
-            }}
-          >
-            <ExternalLink className="size-4" />
-            View public profile
+          <DropdownMenuItem asChild>
+            <a href={`/people/${row.slug}`} target="_blank" rel="noreferrer">
+              <ExternalLink className="size-4" />
+              View public profile
+            </a>
           </DropdownMenuItem>
           {canHighlight ? (
             <DropdownMenuItem

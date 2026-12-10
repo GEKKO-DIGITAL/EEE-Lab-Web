@@ -117,8 +117,7 @@ export type GraduationUpgradeInput = z.infer<typeof graduationUpgradeInput>;
 /** Student input for requesting a year-gap extension to their expected graduation year. */
 export const graduationExtendInput = z
   .object({
-    // Plain number (not coerce) — coerce makes Zod input `unknown` and breaks zodResolver/RHF.
-    requestedGraduationYear: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
+    requestedGraduationYear: yearSchema,
     reason: z
       .string()
       .trim()
