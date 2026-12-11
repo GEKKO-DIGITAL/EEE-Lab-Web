@@ -27,7 +27,7 @@ export function LeaderCard({
   size?: Size;
   /** Role on the body the card sits in, e.g. "Chairman" or "Member" of the Advisory Board. */
   seat?: string;
-  /** Clamp long messages on compact overview bands with a modal trigger (full message renders on /leadership). */
+  /** Clamp long messages to a few lines with a "Read full message" dialog, so cards stay even. */
   clampMessage?: boolean;
   className?: string;
 }) {
@@ -165,13 +165,23 @@ export function LeadershipTiers({ board }: { board: PersonPublic[] }) {
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="w-full max-w-3xl">
-        <LeaderCard person={head!} size="xl" seat={advisorySeatOf(head!.designation, 0)} />
+        <LeaderCard
+          person={head!}
+          size="xl"
+          seat={advisorySeatOf(head!.designation, 0)}
+          clampMessage
+        />
       </div>
       {second.length ? (
         <ul className="grid w-full gap-4 md:grid-cols-2">
           {second.map((p, idx) => (
             <li key={p.id}>
-              <LeaderCard person={p} size="lg" seat={advisorySeatOf(p.designation, idx + 1)} />
+              <LeaderCard
+                person={p}
+                size="lg"
+                seat={advisorySeatOf(p.designation, idx + 1)}
+                clampMessage
+              />
             </li>
           ))}
         </ul>
@@ -184,6 +194,7 @@ export function LeadershipTiers({ board }: { board: PersonPublic[] }) {
                 person={p}
                 size="lg"
                 seat={advisorySeatOf(p.designation, second.length + idx + 1)}
+                clampMessage
               />
             </li>
           ))}

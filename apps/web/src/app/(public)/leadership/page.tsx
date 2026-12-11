@@ -87,7 +87,7 @@ export default async function LeadershipPage() {
           <ul className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((p) => (
               <li key={p.id}>
-                <LeaderCard person={p} size="lg" />
+                <LeaderCard person={p} size="lg" clampMessage />
               </li>
             ))}
           </ul>
