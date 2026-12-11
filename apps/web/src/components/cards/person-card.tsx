@@ -66,26 +66,37 @@ export function PersonCard({
   className?: string;
   /**
    * `portrait` = tall 4:5 photo card (directory grids).
-   * `compact` = horizontal card sized like the `md` LeaderCard (home-page spotlights), so
-   * Students / Alumni / Mentors line up with the Advisory Board and Joint Director cards.
+   * `compact` = vertical mini card for home-page spotlights, matching the "Upcoming" placeholders.
    */
   variant?: "portrait" | "compact";
 }) {
-  const country = person.type === "alumni" ? person.country?.trim() || null : null;
+  const isAlumni = person.type === "alumni";
+  const country = isAlumni ? person.country?.trim() || null : null;
   const flag = country ? flagOf(country) : "";
-  const extra = country ? (
-    <span
-      className="bg-muted text-muted-foreground mt-1 inline-flex w-fit max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
-      title={country}
-    >
-      {flag ? <span aria-hidden="true">{flag}</span> : null}
-      <span className="truncate">{country}</span>
-    </span>
-  ) : person.researchAreaNames[0] ? (
-    <span className="text-muted-foreground/80 mt-1 truncate text-xs">
-      {person.researchAreaNames[0]}
-    </span>
-  ) : null;
+  const gradYear = isAlumni ? person.graduationYear : null;
+  const extra =
+    country || gradYear ? (
+      <div className="mt-1 flex flex-wrap items-center gap-1">
+        {gradYear ? (
+          <span className="num bg-muted text-muted-foreground inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium">
+            Graduated {gradYear}
+          </span>
+        ) : null}
+        {country ? (
+          <span
+            className="bg-muted text-muted-foreground inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+            title={country}
+          >
+            {flag ? <span aria-hidden="true">{flag}</span> : null}
+            <span className="truncate">{country}</span>
+          </span>
+        ) : null}
+      </div>
+    ) : person.researchAreaNames[0] ? (
+      <span className="text-muted-foreground/80 mt-1 truncate text-xs">
+        {person.researchAreaNames[0]}
+      </span>
+    ) : null;
 
   if (variant === "compact") {
     // Vertical mini card for the home-page spotlights: three slots side by side in a
@@ -117,14 +128,23 @@ export function PersonCard({
             {person.fullName}
           </span>
           <span className={cn(SPOTLIGHT_CARD_SUB, "line-clamp-2")}>{personSubtitle(person)}</span>
-          {country ? (
-            <span
-              className="bg-muted text-muted-foreground mt-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
-              title={country}
-            >
-              {flag ? <span aria-hidden="true">{flag}</span> : null}
-              <span className="truncate">{country}</span>
-            </span>
+          {country || gradYear ? (
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-1">
+              {gradYear ? (
+                <span className="num bg-muted text-muted-foreground inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium">
+                  Graduated {gradYear}
+                </span>
+              ) : null}
+              {country ? (
+                <span
+                  className="bg-muted text-muted-foreground inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
+                  title={country}
+                >
+                  {flag ? <span aria-hidden="true">{flag}</span> : null}
+                  <span className="truncate">{country}</span>
+                </span>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </Link>

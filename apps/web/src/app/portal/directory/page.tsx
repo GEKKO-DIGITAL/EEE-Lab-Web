@@ -5,8 +5,14 @@ import { personType, type PersonType, DEFAULT_PAGE_SIZE } from "@eee/schemas";
 
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { PeopleDirectory } from "@/features/people/components/people-directory";
-import { listBatches, listPeople } from "@/features/people/people.repo";
+import {
+  listAlumniCountries,
+  listBatches,
+  listPeople,
+  listStudentSupervisors,
+} from "@/features/people/people.repo";
 import { requirePermission } from "@/lib/auth/guards";
+import { flagOf } from "@/lib/country";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Directory" };
@@ -26,9 +32,22 @@ export default async function DirectoryPage({
   const sp = await searchParams;
   const parsed = personType.safeParse(sp.type);
   const type: PersonType = parsed.success && parsed.data !== "staff" ? parsed.data : "student";
-  const [initialPage, batches] = await Promise.all([
+  const [initialPage, batches, supervisors, countries] = await Promise.all([
     listPeople({ type, limit: DEFAULT_PAGE_SIZE, includeMembersOnly: true }),
     type === "teacher" ? Promise.resolve([]) : listBatches(type),
+    type === "student"
+      ? listStudentSupervisors().then((rows) =>
+          rows.map((s) => ({ value: s.value, label: s.label })),
+        )
+      : Promise.resolve([]),
+    type === "alumni"
+      ? listAlumniCountries().then((rows) =>
+          rows.map((c) => {
+            const f = flagOf(c);
+            return { value: c, label: f ? `${f} ${c}` : c };
+          }),
+        )
+      : Promise.resolve([]),
   ]);
 
   return (
@@ -54,7 +73,14 @@ export default async function DirectoryPage({
           </Link>
         ))}
       </nav>
-      <PeopleDirectory key={type} type={type} initialPage={initialPage} batches={batches} />
+      <PeopleDirectory
+        key={type}
+        type={type}
+        initialPage={initialPage}
+        batches={batches}
+        supervisors={supervisors}
+        countries={countries}
+      />
     </div>
   );
 }
