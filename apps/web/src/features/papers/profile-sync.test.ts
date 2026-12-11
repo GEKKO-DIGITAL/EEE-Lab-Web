@@ -249,3 +249,96 @@ describe("MRSL-affiliated publication sync and filtering", () => {
     expect(edited).toEqual({ synced: 1, removed: 0 });
   });
 });
+
+describe("research areas on profile-synced papers", () => {
+  beforeEach(() => {
+    resetMemoryDb();
+  });
+
+  async function seedArea(id: string) {
+    const { getDb } = await import("@/lib/db");
+    const db = await getDb();
+    await db.collection(COLLECTIONS.researchAreas).set(id, {
+      id,
+      tenantId: "eee",
+      createdAt: NOW,
+      updatedAt: NOW,
+      createdBy: null,
+      slug: id,
+      name: id,
+      summary: "",
+      description: "",
+      icon: "cpu",
+      order: 0,
+      active: true,
+      headPersonId: null,
+      memberCount: 0,
+      paperCount: 0,
+    } as never);
+    return db;
+  }
+
+  const pub = {
+    title: "Strain-tuned band gaps in lead-free halide perovskites",
+    year: 2025,
+    type: "journal" as const,
+    venue: "Computational Materials Science",
+    doi: "10.1000/area-test",
+    authors: ["Md. Zahid Hasan"],
+    abstract: "",
+    tags: [],
+    url: "",
+    mrslAffiliated: true,
+  };
+
+  it("tags the paper with the author's areas, drops unknown ids, and updates area counts", async () => {
+    const db = await seedArea("perovskite");
+    await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [],
+      next: [{ ...pub, researchAreaIds: ["perovskite", "no-such-area"] }],
+      actorUid: "uid-dmzh",
+      canPublish: true,
+    });
+    const paper = await db.collection<Paper>(COLLECTIONS.papers).get(profilePaperIdFor(pub));
+    expect(paper?.researchAreaIds).toEqual(["perovskite"]);
+    const area = await db
+      .collection<{ id: string; paperCount: number }>(COLLECTIONS.researchAreas)
+      .get("perovskite");
+    expect(area?.paperCount).toBe(1);
+  });
+
+  it("keeps staff-set areas when the author saves without changing the publication's areas", async () => {
+    const db = await seedArea("perovskite");
+    await seedArea("dft");
+    const first = { ...pub, researchAreaIds: ["perovskite"] };
+    await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [],
+      next: [first],
+      actorUid: "uid-dmzh",
+      canPublish: true,
+    });
+    const papers = db.collection<Paper>(COLLECTIONS.papers);
+    const id = profilePaperIdFor(pub);
+    await papers.update(id, { researchAreaIds: ["perovskite", "dft"] }); // staff edit in Papers form
+
+    await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [first],
+      next: [{ ...first, abstract: "Now with an abstract." }],
+      actorUid: "uid-dmzh",
+      canPublish: true,
+    });
+    expect((await papers.get(id))?.researchAreaIds).toEqual(["perovskite", "dft"]);
+
+    await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [{ ...first, abstract: "Now with an abstract." }],
+      next: [{ ...first, abstract: "Now with an abstract.", researchAreaIds: ["dft"] }],
+      actorUid: "uid-dmzh",
+      canPublish: true,
+    });
+    expect((await papers.get(id))?.researchAreaIds).toEqual(["dft"]);
+  });
+});

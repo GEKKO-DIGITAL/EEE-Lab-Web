@@ -34,6 +34,7 @@ import {
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
 import { ImageUploadField, type CoverMediaValue } from "@/components/shared/image-upload-field";
 import { Button } from "@/components/ui/button";
+import { ResearchAreaPicker } from "@/components/shared/research-area-picker";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -392,40 +393,27 @@ export function PersonForm({
   const researchAreasField = !isAdvisory ? (
     <div className="flex min-w-0 flex-col gap-2">
       <FormLabel>Research areas</FormLabel>
-      {areas.length > 0 ? (
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {areas.map((a) => {
-            const checked = areaIds.includes(a.id);
-            return (
-              <li key={a.id} className="min-w-0">
-                <label className="has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 flex min-h-10 cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm">
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={checked}
-                    disabled={pending || (!checked && areaIds.length >= 6)}
-                    onCheckedChange={(v) => {
-                      setAreaIds((prev) => (v ? [...prev, a.id] : prev.filter((x) => x !== a.id)));
-                      setExtraDirty(true);
-                    }}
-                  />
-                  <span className="min-w-0 break-words">{a.name}</span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground rounded-md border border-dashed px-3 py-2.5 text-xs">
-          No active research areas yet.{" "}
-          <Link
-            href="/portal/admin/research-areas"
-            className="text-primary font-medium hover:underline"
-          >
-            Create research areas
-          </Link>{" "}
-          to assign them here.
-        </p>
-      )}
+      <ResearchAreaPicker
+        areas={areas}
+        value={areaIds}
+        disabled={pending}
+        onChange={(next) => {
+          setAreaIds(next);
+          setExtraDirty(true);
+        }}
+        empty={
+          <>
+            No active research areas yet.{" "}
+            <Link
+              href="/portal/admin/research-areas"
+              className="text-primary font-medium hover:underline"
+            >
+              Create research areas
+            </Link>{" "}
+            to assign them here.
+          </>
+        }
+      />
     </div>
   ) : null;
 
@@ -1224,6 +1212,7 @@ export function PersonForm({
               }
             >
               <ProfilePublicationsEditor
+                areas={areas}
                 items={publications}
                 linkedPapers={linkedPapers}
                 showManualEditor={academicProfile}

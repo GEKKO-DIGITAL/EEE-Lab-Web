@@ -18,6 +18,7 @@
     "test-accounts": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/create-test-accounts.ts",
     "setup:directors": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/setup-joint-directors.ts",
     "reindex:people": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/reindex-person-search.ts",
+    "recount:research": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/recount-research-areas.ts",
     "bootstrap:masteradmin": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/bootstrap-masteradmin.ts"
   },
   "dependencies": {

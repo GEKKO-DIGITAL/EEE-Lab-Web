@@ -29,7 +29,7 @@ import {
   setPrivateContact,
   updatePerson,
 } from "@/features/people/people.repo";
-import { getResearchAreasByIds } from "@/features/research/research.repo";
+import { getResearchAreasByIds, recountResearchAreas } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { recountPublicStatsIfMemory } from "@/features/site/site.repo";
 import { CACHE_TAGS, entityTag, personTypeTag } from "@/lib/cache";
@@ -259,6 +259,14 @@ export async function savePersonAction(raw: unknown) {
       diff,
       ...meta,
     });
+    const areasChanged =
+      !existing ||
+      existing.visibility !== person.visibility ||
+      [...existing.researchAreaIds].sort().join() !== [...person.researchAreaIds].sort().join();
+    if (areasChanged) {
+      await recountResearchAreas([...(existing?.researchAreaIds ?? []), ...person.researchAreaIds]);
+      invalidateResearchCounts();
+    }
     invalidatePerson(person, existing);
     if (existing && existing.fullName !== person.fullName) {
       revalidateTag(CACHE_TAGS.papers);
@@ -417,8 +425,18 @@ export async function deletePersonAction(raw: unknown) {
       targetLabel: person.fullName,
       ...(await requestMeta()),
     });
+    if (person.researchAreaIds.length > 0) {
+      await recountResearchAreas(person.researchAreaIds);
+      invalidateResearchCounts();
+    }
     invalidatePerson(person, null);
   });
+}
+
+function invalidateResearchCounts() {
+  revalidateTag(CACHE_TAGS.research);
+  revalidatePath("/");
+  revalidatePath("/research");
 }
 
 function diffOf<T extends Record<string, unknown>>(a: T, b: T) {

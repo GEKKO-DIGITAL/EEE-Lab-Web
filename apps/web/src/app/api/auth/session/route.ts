@@ -4,6 +4,7 @@ import { z } from "zod";
 import { toViewerChip } from "@eee/schemas";
 
 import { signInWithIdToken, signOut } from "@/features/auth/service";
+import { viewerPhotoUrl } from "@/features/people/viewer-photo";
 import { errorResponse } from "@/lib/api/error-response";
 import { getViewer } from "@/lib/auth/session";
 import { APP_CHECK_HEADER, verifyAppCheck } from "@/lib/security/app-check";
@@ -16,11 +17,16 @@ const body = z.object({
   invite: z.string().min(16).max(80).optional(),
 });
 
-/** Lightweight session chip for public ISR pages (verifies JWT cookie only; 0 DB reads). */
+/**
+ * Lightweight session chip for public ISR pages. Anonymous visitors cost 0 DB reads;
+ * signed-in users with a linked profile cost one, so the header shows the same
+ * directory photo as the portal instead of only the account (Google) avatar.
+ */
 export async function GET() {
   const viewer = await getViewer();
+  const photoUrl = viewer ? await viewerPhotoUrl(viewer.personId).catch(() => null) : null;
   return NextResponse.json(
-    { ok: true, data: viewer ? toViewerChip(viewer) : null },
+    { ok: true, data: viewer ? toViewerChip(viewer, { photoUrl }) : null },
     { headers: { "cache-control": "private, no-store" } },
   );
 }
