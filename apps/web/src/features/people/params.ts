@@ -7,6 +7,8 @@ export const peopleListQuery = pageParams.extend({
   mentor: z.coerce.boolean().optional(),
   batch: z.string().max(20).optional(),
   gender: personGender.optional(),
+  supervisor: z.string().max(64).optional(),
+  country: z.string().max(80).optional(),
   area: z.string().max(64).optional(),
   q: z.string().max(80).optional(),
 });
@@ -33,7 +35,7 @@ export const PEOPLE_COPY: Record<
   students: {
     eyebrow: "People · Students",
     title: "Students",
-    description: "Running lab students, grouped by supervisor, with their batch and thesis team.",
+    description: "Running lab students, with their batch, supervisor and thesis team.",
   },
   alumni: {
     eyebrow: "People · Alumni",
