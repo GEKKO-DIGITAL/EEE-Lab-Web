@@ -1,5 +1,6 @@
 "use client";
 
+import { writeCachedViewer } from "@/features/auth/viewer-cache";
 import type { ActionResult } from "@/lib/errors/action-result";
 
 /** Browser helpers for the auth API. Firebase SDK is loaded lazily on demand. */
@@ -40,6 +41,8 @@ export function isSigningOutInThisTab(): boolean {
 
 export async function signOutEverywhere() {
   signingOutInThisTab = true;
+  writeCachedViewer(null);
+  document.documentElement.removeAttribute("data-signed-in");
   try {
     try {
       const { getFirebaseAuth, hasFirebaseClientConfig } = await import("@/lib/firebase/client");
