@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { homeFor } from "@eee/rbac";
@@ -12,7 +13,11 @@ import { getCurrentUser } from "@/lib/auth/session";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getCurrentUser();
-  if (viewer && viewer.status === "active" && viewer.role !== "pending") {
+  // Signed-in members are sent to their dashboard, except on /forgot-password: Google-only
+  // accounts use it ("Set a password" on My profile) to add a password while signed in.
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  const settingPassword = pathname === "/forgot-password";
+  if (viewer && viewer.status === "active" && viewer.role !== "pending" && !settingPassword) {
     redirect(homeFor(viewer.role));
   }
 
