@@ -995,3 +995,15 @@ html.intro-docking [data-hero] {
     transform: scale(0.95);
   }
 }
+
+/* Public header: signed-in hint (set before paint from the eee_signed_in cookie) swaps the
+   "Sign in / Join" buttons for an avatar placeholder until the account menu hydrates. */
+.auth-skel {
+  display: none;
+}
+html[data-signed-in] .auth-anon {
+  display: none !important;
+}
+html[data-signed-in] .auth-skel {
+  display: contents;
+}
