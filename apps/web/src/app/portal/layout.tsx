@@ -10,17 +10,9 @@ import {
   getNotificationState,
 } from "@/features/notifications/notifications.repo";
 import { resolveUserBroadcastRooms } from "@/features/notifications/rooms";
-import { getPersonById, toPublic } from "@/features/people/people.repo";
+import { viewerPhotoUrl } from "@/features/people/viewer-photo";
 import { getPortalBadges } from "@/features/portal/badges";
 import { getCurrentUser, toSessionUser } from "@/lib/auth/session";
-
-async function viewerPhotoUrl(personId: string | null): Promise<string | null> {
-  if (!personId) return null;
-  const person = await getPersonById(personId);
-  if (!person) return null;
-  const pub = await toPublic(person);
-  return pub.photoPath;
-}
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const currentUser = await getCurrentUser();

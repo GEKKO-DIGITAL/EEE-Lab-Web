@@ -1,6 +1,12 @@
 import "server-only";
 
-import { COLLECTIONS, type ResearchArea, type ResearchAreaPublic } from "@eee/schemas";
+import {
+  COLLECTIONS,
+  type Paper,
+  type Person,
+  type ResearchArea,
+  type ResearchAreaPublic,
+} from "@eee/schemas";
 
 import { CACHE_TAGS, CACHE_TTL, cachedRead } from "@/lib/cache";
 import { getDb } from "@/lib/db";
@@ -72,4 +78,34 @@ export async function saveResearchArea(r: ResearchArea) {
 export async function updateResearchArea(id: string, data: Partial<ResearchArea>) {
   const db = await getDb();
   await (await col()).update(id, { ...data, updatedAt: db.now() });
+}
+
+/**
+ * Recompute `memberCount` (public people) and `paperCount` (published papers) for the
+ * given areas from the source documents. Self-healing: unlike +1/-1 counters it can't
+ * drift. Single-field array-contains queries need no composite index; lab-scale volumes
+ * keep the in-memory filter cheap.
+ */
+export async function recountResearchAreas(areaIds: Iterable<string | null | undefined>) {
+  const ids = [...new Set([...areaIds].filter((id): id is string => Boolean(id)))];
+  if (ids.length === 0) return;
+  const db = await getDb();
+  const people = db.collection<Person>(COLLECTIONS.people);
+  const papers = db.collection<Paper>(COLLECTIONS.papers);
+  const areas = await col();
+  await Promise.all(
+    ids.map(async (id) => {
+      const [area, members, areaPapers] = await Promise.all([
+        areas.get(id),
+        people.query({ where: [["researchAreaIds", "array-contains", id]] }),
+        papers.query({ where: [["researchAreaIds", "array-contains", id]] }),
+      ]);
+      if (!area) return;
+      const memberCount = members.filter((p) => p.visibility === "public").length;
+      const paperCount = areaPapers.filter((p) => p.status === "published").length;
+      if (area.memberCount !== memberCount || area.paperCount !== paperCount) {
+        await areas.update(id, { memberCount, paperCount, updatedAt: db.now() });
+      }
+    }),
+  );
 }
