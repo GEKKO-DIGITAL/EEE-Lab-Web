@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { optionalPhoneSchema, type Person, type User } from "@eee/schemas";
+import { COLLECTIONS, optionalPhoneSchema, type Person, type User } from "@eee/schemas";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
@@ -196,6 +196,51 @@ describe("updateMyProfileAction", () => {
     const contact = await getPrivateContact("person-alumni-1");
     expect(contact?.phone).toBe("+8801712345678");
     expect(contact?.personalEmail).toBe("nadia.personal@example.com");
+  });
+
+  it("lets a member pick their own research areas, ignoring unknown/hidden ones, and recounts", async () => {
+    const { getDb } = await import("@/lib/db");
+    const db = await getDb();
+    const area = (id: string, active: boolean) =>
+      db.collection(COLLECTIONS.researchAreas).set(id, {
+        id,
+        tenantId: "eee",
+        createdAt: NOW,
+        updatedAt: NOW,
+        createdBy: null,
+        slug: id,
+        name: `Area ${id}`,
+        summary: "",
+        description: "",
+        icon: "cpu",
+        order: 0,
+        active,
+        headPersonId: null,
+        memberCount: 0,
+        paperCount: 0,
+      } as never);
+    await area("ra-solar", true);
+    await area("ra-hidden", false);
+    await savePerson(mkAlumniPerson());
+    sessionState.user = mkAlumniUser();
+
+    const res = await updateMyProfileAction({
+      researchAreaIds: ["ra-solar", "ra-hidden", "ra-missing"],
+    });
+    expect(res.ok).toBe(true);
+    const saved = await getPersonById("person-alumni-1");
+    expect(saved?.researchAreaIds).toEqual(["ra-solar"]);
+    expect(saved?.researchAreaNames).toEqual(["Area ra-solar"]);
+    const solar = await db
+      .collection<{ id: string; memberCount: number }>(COLLECTIONS.researchAreas)
+      .get("ra-solar");
+    expect(solar?.memberCount).toBe(1);
+
+    await updateMyProfileAction({ researchAreaIds: [] });
+    const after = await db
+      .collection<{ id: string; memberCount: number }>(COLLECTIONS.researchAreas)
+      .get("ra-solar");
+    expect(after?.memberCount).toBe(0);
   });
 
   it("saves up to 3 public contact emails and phones on the person", async () => {

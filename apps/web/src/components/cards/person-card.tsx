@@ -49,6 +49,14 @@ export function personSubtitle(p: PersonPublic) {
   );
 }
 
+/** Shared layout for home-page spotlight cards and their "Upcoming" placeholders. */
+export const SPOTLIGHT_CARD_PHOTO = "aspect-square w-full shrink-0 border-b";
+export const SPOTLIGHT_CARD_TEXT =
+  "flex min-h-[5.5rem] w-full min-w-0 flex-col items-center gap-0.5 px-2 pb-3 pt-2";
+export const SPOTLIGHT_CARD_NAME =
+  "font-display w-full truncate text-sm font-semibold leading-snug";
+export const SPOTLIGHT_CARD_SUB = "text-muted-foreground text-xs leading-snug";
+
 export function PersonCard({
   person,
   className,
@@ -86,7 +94,7 @@ export function PersonCard({
       <Link
         href={`/people/${person.slug}`}
         className={cn(
-          "glow-card bg-card ease-out-quart hover:border-primary/35 focus-visible:ring-ring group relative isolate flex h-full min-w-0 flex-col items-center gap-2 overflow-hidden rounded-xl border p-2 pb-3 text-center transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2",
+          "glow-card bg-card ease-out-quart hover:border-primary/35 focus-visible:ring-ring group relative isolate flex h-full min-w-0 flex-col items-center overflow-hidden rounded-xl border text-center transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2",
           className,
         )}
       >
@@ -94,23 +102,21 @@ export function PersonCard({
           aria-hidden="true"
           className="from-primary/45 via-trace/40 pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r to-transparent opacity-70 transition-opacity group-hover:opacity-100"
         />
-        {/* Photo fills the card width (no side gaps); square crop keeps faces in frame. */}
-        <div className="ring-border/90 group-hover:ring-primary/45 bg-surface-2 relative aspect-square w-full shrink-0 overflow-hidden rounded-lg ring-1 transition-shadow">
+        {/* Photo runs edge to edge (no inset gap); square crop keeps faces in frame. Layout is
+            shared with the "Upcoming" placeholder (SPOTLIGHT_CARD_*) so a row always matches. */}
+        <div className={cn(SPOTLIGHT_CARD_PHOTO, "bg-surface-2 relative overflow-hidden")}>
           <PersonPhoto
             person={person}
             fill
-            rounded="rounded-lg"
+            rounded="rounded-none"
             sizes="(max-width: 640px) 45vw, 200px"
           />
         </div>
-        {/* Fixed text block height so student, alumni and mentor cards (and panels) align. */}
-        <div className="flex min-h-[5.5rem] w-full min-w-0 flex-col items-center gap-0.5">
-          <span className="font-display group-hover:text-primary w-full truncate text-sm font-semibold leading-snug transition-colors">
+        <div className={SPOTLIGHT_CARD_TEXT}>
+          <span className={cn(SPOTLIGHT_CARD_NAME, "group-hover:text-primary transition-colors")}>
             {person.fullName}
           </span>
-          <span className="text-muted-foreground line-clamp-2 text-xs leading-snug">
-            {personSubtitle(person)}
-          </span>
+          <span className={cn(SPOTLIGHT_CARD_SUB, "line-clamp-2")}>{personSubtitle(person)}</span>
           {country ? (
             <span
               className="bg-muted text-muted-foreground mt-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"

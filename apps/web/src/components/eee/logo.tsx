@@ -85,6 +85,7 @@ export function Logo({
   inverse = false,
   withCrest = false,
   crestClassName,
+  crestSize = 34,
   className,
 }: {
   href?: string;
@@ -95,6 +96,8 @@ export function Logo({
   withCrest?: boolean;
   /** Extra classes for the crest link, e.g. to hide it at breakpoints where space is tight. */
   crestClassName?: string;
+  /** Crest height in px (the portal sidebar uses a smaller one to fit its width). */
+  crestSize?: number;
   className?: string;
 }) {
   return (
@@ -142,7 +145,7 @@ export function Logo({
           title="International Islamic University Chittagong"
           className={cn("border-border hidden items-center border-l pl-3 sm:flex", crestClassName)}
         >
-          <IiucCrest size={34} />
+          <IiucCrest size={crestSize} />
         </a>
       ) : null}
     </div>

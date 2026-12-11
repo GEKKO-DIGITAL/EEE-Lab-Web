@@ -31,6 +31,7 @@ import {
   getSupervisorRequest,
   listPendingSupervisorRequests,
 } from "@/features/supervisor-requests/supervisor-requests.repo";
+import { listResearchAreas } from "@/features/research/research.repo";
 import { requireMember } from "@/lib/auth/guards";
 
 export const metadata: Metadata = { title: "My profile" };
@@ -98,6 +99,7 @@ export default async function ProfilePage() {
     allocatedSupervisor,
     pendingApprovals,
     linkedPapers,
+    researchAreas,
   ] = await Promise.all([
     toMember(person),
     getPrivateContact(person.id),
@@ -112,6 +114,10 @@ export default async function ProfilePage() {
       : Promise.resolve([] as PendingApprovalRow[]),
     listPapersByAuthor(person.id, 50).catch((err) => {
       console.error("[portal/profile] failed to load linked papers", err);
+      return [];
+    }),
+    listResearchAreas().catch((err) => {
+      console.error("[portal/profile] failed to load research areas", err);
       return [];
     }),
   ]);
@@ -211,6 +217,7 @@ export default async function ProfilePage() {
         person={me}
         contact={contact}
         linkedPapers={linkedPapers}
+        areas={researchAreas.map((a) => ({ id: a.id, name: a.name }))}
         hasPasswordProvider={hasPasswordProvider}
         pendingRequestCount={pendingRequestCount}
         requestsTabLabel={showPendingApprovals ? "Pending Approvals" : "Requests"}

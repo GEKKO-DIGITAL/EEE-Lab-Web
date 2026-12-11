@@ -214,16 +214,18 @@ export function ResearchAreaForm({
               control={form.control}
               name="active"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between gap-4 rounded-lg border px-4 py-3 sm:mt-6">
-                  <div className="min-w-0">
-                    <FormLabel className="cursor-pointer">Visible on site</FormLabel>
-                    <FormDescription className="text-xs">
-                      Hidden areas stay linked to papers but don&apos;t appear on /research.
-                    </FormDescription>
-                  </div>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
+                <FormItem className="min-w-0">
+                  {/* Same label + 36px control as the Icon select beside it, so both boxes line up. */}
+                  <FormLabel>Visibility</FormLabel>
+                  <label className="border-input shadow-xs dark:bg-input/30 flex h-9 cursor-pointer items-center justify-between gap-3 rounded-md border px-3 text-sm">
+                    <span className="truncate">Visible on site</span>
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                  </label>
+                  <FormDescription className="text-xs">
+                    Hidden areas stay linked to papers but don&apos;t appear on /research.
+                  </FormDescription>
                 </FormItem>
               )}
             />

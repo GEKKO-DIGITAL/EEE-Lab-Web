@@ -14,6 +14,10 @@ import {
 } from "@eee/schemas";
 
 import { PaginationBar } from "@/components/shared/pagination-bar";
+import {
+  ResearchAreaPicker,
+  type ResearchAreaOption,
+} from "@/components/shared/research-area-picker";
 import { FieldAlert } from "@/components/ui/field-alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -58,6 +62,8 @@ export type PublicationDraft = {
   tags: string;
   url: string;
   mrslAffiliated: boolean;
+  /** Research areas for the synced lab paper (MRSL-affiliated only). */
+  researchAreaIds: string[];
 };
 
 const MAX_PUBLICATIONS = 500;
@@ -81,6 +87,7 @@ function emptyDraft(): PublicationDraft {
     tags: "",
     url: "",
     mrslAffiliated: false,
+    researchAreaIds: [],
   };
 }
 
@@ -105,6 +112,7 @@ export function toPublicationDrafts(items: ProfilePublication[] | undefined): Pu
     tags: Array.isArray(p.tags) ? p.tags.join(", ") : "",
     url: p.url ?? "",
     mrslAffiliated: Boolean(p.mrslAffiliated),
+    researchAreaIds: p.researchAreaIds ?? [],
   }));
 }
 
@@ -167,6 +175,7 @@ export function serializePublicationDrafts(
       tags,
       url,
       mrslAffiliated: Boolean(d.mrslAffiliated),
+      researchAreaIds: d.mrslAffiliated ? d.researchAreaIds.slice(0, 6) : [],
     });
   }
   return { ok: true, items };
@@ -184,7 +193,10 @@ export function ProfilePublicationsEditor({
   error,
   linkedPapers = [],
   showManualEditor = true,
+  areas = [],
 }: {
+  /** Active research areas offered for MRSL-affiliated publications. */
+  areas?: ResearchAreaOption[];
   items: PublicationDraft[];
   onChange: (next: PublicationDraft[]) => void;
   disabled?: boolean;
@@ -516,7 +528,12 @@ export function ProfilePublicationsEditor({
           </DialogHeader>
           {editor ? (
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
-              <PublicationFields draft={editor.draft} disabled={disabled} onChange={patchDraft} />
+              <PublicationFields
+                draft={editor.draft}
+                areas={areas}
+                disabled={disabled}
+                onChange={patchDraft}
+              />
               {modalError ? <FieldAlert>{modalError}</FieldAlert> : null}
             </div>
           ) : null}
@@ -560,10 +577,12 @@ export function ProfilePublicationsEditor({
 
 function PublicationFields({
   draft,
+  areas,
   disabled,
   onChange,
 }: {
   draft: PublicationDraft;
+  areas: ResearchAreaOption[];
   disabled?: boolean;
   onChange: (patch: Partial<PublicationDraft>) => void;
 }) {
@@ -711,6 +730,21 @@ function PublicationFields({
           </span>
         </span>
       </label>
+
+      {draft.mrslAffiliated && areas.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <Label>Research areas (optional)</Label>
+          <p className="text-muted-foreground text-xs">
+            The lab paper is listed under these areas and counted on their cards.
+          </p>
+          <ResearchAreaPicker
+            areas={areas}
+            value={draft.researchAreaIds}
+            disabled={disabled}
+            onChange={(next) => onChange({ researchAreaIds: next })}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

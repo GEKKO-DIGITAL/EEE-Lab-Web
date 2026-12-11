@@ -1,9 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Pin } from "lucide-react";
 
 import type { NewsPublic } from "@eee/schemas";
 
+import { FullCoverImage } from "@/components/shared/full-cover-image";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -65,15 +65,11 @@ export function NewsCard({
         className,
       )}
     >
-      <div className="bg-surface-2 relative aspect-[16/9] w-full">
-        <Image
-          src={item.coverUrl}
-          alt=""
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover"
-        />
-      </div>
+      <FullCoverImage
+        src={item.coverUrl}
+        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+        className="aspect-[16/9] border-b"
+      />
       <div className="flex flex-col gap-1.5 p-4">
         <span className="flex items-center gap-2 text-[11px]">
           <Badge

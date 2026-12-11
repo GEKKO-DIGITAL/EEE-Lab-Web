@@ -269,6 +269,8 @@ export const profilePublicationSchema = z.object({
     .or(z.literal("")),
   /** When true, this publication is also synced to the public MRSL Publications section (`/papers`). */
   mrslAffiliated: z.boolean().optional(),
+  /** Research areas for the synced lab paper (only used when `mrslAffiliated`). */
+  researchAreaIds: z.array(docId).max(6).optional(),
 });
 export type ProfilePublication = z.infer<typeof profilePublicationSchema>;
 
@@ -406,6 +408,8 @@ export const personSelfUpdateInput = z.object({
   books: z.array(profileListItem).max(50).optional(),
   otherInfo: profileBioText.optional(),
   interests: z.array(z.string().trim().min(1).max(300)).max(50).optional(),
+  /** Research areas the person works in (counted on the research area cards). */
+  researchAreaIds: z.array(docId).max(6).optional(),
   links: linksSchema.optional(),
   currentPosition: z.string().trim().max(160).optional(),
   currentOrganization: z.string().trim().max(160).optional(),

@@ -15,9 +15,11 @@ import {
   updatePerson,
   updatePersonWithPrivateContact,
 } from "@/features/people/people.repo";
+import { getResearchAreasByIds, recountResearchAreas } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS, entityTag, personTypeTag } from "@/lib/cache";
 import { requirePermission, requestMeta } from "@/lib/auth/guards";
+import { cleanPublications } from "@/lib/domain/person";
 import { AppError } from "@/lib/errors/app-error";
 import { safeAction } from "@/lib/errors/action-result";
 import { withCoverUpdate, withCvUpdate } from "@/lib/media/commit";
@@ -86,27 +88,7 @@ export async function updateMyProfileAction(input: unknown) {
           .slice(0, 50);
       }
       if (data.researchPublications !== undefined) {
-        patch.researchPublications = data.researchPublications
-          .map((p) => ({
-            title: p.title.trim(),
-            year: p.year,
-            type: p.type,
-            venue: p.venue?.trim() || "",
-            doi: p.doi?.trim() || "",
-            authors: (p.authors ?? [])
-              .map((a) => a.trim())
-              .filter(Boolean)
-              .slice(0, 30),
-            abstract: p.abstract?.trim() || "",
-            tags: (p.tags ?? [])
-              .map((t) => t.trim())
-              .filter(Boolean)
-              .slice(0, 12),
-            url: p.url?.trim() || "",
-            mrslAffiliated: Boolean(p.mrslAffiliated),
-          }))
-          .filter((p) => p.title.length > 0)
-          .slice(0, 500);
+        patch.researchPublications = cleanPublications(data.researchPublications);
       }
       if (data.projectsAndAwards !== undefined) {
         patch.projectsAndAwards = data.projectsAndAwards
@@ -121,6 +103,19 @@ export async function updateMyProfileAction(input: unknown) {
           .slice(0, 50);
       }
       if (data.otherInfo !== undefined) patch.otherInfo = clean(data.otherInfo);
+    }
+    // Advisory leaders aren't research members (same rule as the admin form).
+    if (data.researchAreaIds !== undefined && person.leadershipGroup !== "advisory") {
+      const wanted = [...new Set(data.researchAreaIds)].slice(0, 6);
+      const found = await getResearchAreasByIds(wanted);
+      // Active areas can be picked; an area the person already had stays even if since hidden.
+      const allowed = found.filter(
+        (a) => a.active || (person.researchAreaIds ?? []).includes(a.id),
+      );
+      const byId = new Map(allowed.map((a) => [a.id, a]));
+      const ids = wanted.filter((id) => byId.has(id));
+      patch.researchAreaIds = ids;
+      patch.researchAreaNames = ids.map((id) => byId.get(id)!.name);
     }
     if (person.leadershipGroup !== null && data.message !== undefined) {
       patch.message = clean(data.message);
@@ -173,6 +168,17 @@ export async function updateMyProfileAction(input: unknown) {
       });
     }
 
+    const prevAreas = person.researchAreaIds ?? [];
+    const areasChanged =
+      patch.researchAreaIds !== undefined &&
+      [...prevAreas].sort().join() !== [...patch.researchAreaIds].sort().join();
+    if (areasChanged) {
+      await recountResearchAreas([...prevAreas, ...(patch.researchAreaIds ?? [])]);
+      revalidateTag(CACHE_TAGS.research);
+      revalidatePath("/research");
+      revalidatePath("/");
+    }
+
     try {
       await upsertSearchDoc(
         personToSearchDoc(
@@ -207,7 +213,7 @@ export async function updateMyProfileAction(input: unknown) {
       (person.type === "alumni" &&
         (patch.currentPosition !== person.currentPosition ||
           patch.currentOrganization !== person.currentOrganization));
-    if (listCardChanged) {
+    if (listCardChanged || areasChanged) {
       revalidateTag(personTypeTag(person.type));
       if (person.labRole !== null) revalidateTag(CACHE_TAGS.peopleRoles);
     }

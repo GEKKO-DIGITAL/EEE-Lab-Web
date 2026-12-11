@@ -13,6 +13,7 @@ import {
   type ProfilePublication,
 } from "@eee/schemas";
 
+import { getResearchAreasByIds, recountResearchAreas } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { recountPublicStatsIfMemory } from "@/features/site/site.repo";
 import { CACHE_TAGS, entityTag } from "@/lib/cache";
@@ -153,6 +154,10 @@ function listsEqual(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+function sameAreaSet(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  return [...(a ?? [])].sort().join() === [...(b ?? [])].sort().join();
+}
+
 function hasSyncedFieldsChanged(
   prev: ProfilePublication | undefined,
   next: ProfilePublication,
@@ -167,6 +172,7 @@ function hasSyncedFieldsChanged(
   if ((prev.url?.trim() || "") !== (next.url?.trim() || "")) return true;
   if (!listsEqual(normList(prev.authors), normList(next.authors))) return true;
   if (!listsEqual(normList(prev.tags), normList(next.tags))) return true;
+  if (!sameAreaSet(prev.researchAreaIds, next.researchAreaIds)) return true;
   return false;
 }
 
@@ -214,6 +220,13 @@ export async function syncProfileMrslPublications(opts: {
   let synced = 0;
   let removed = 0;
   const touchedIds: string[] = [];
+  const touchedAreaIds = new Set<string>();
+
+  // Only real areas can be attached to a paper (ids come from the member's form).
+  const requestedAreaIds = [
+    ...new Set(toUpsertEntries.flatMap(([, pub]) => pub.researchAreaIds ?? [])),
+  ];
+  const knownAreaIds = new Set((await getResearchAreasByIds(requestedAreaIds)).map((a) => a.id));
 
   for (const [id, pub] of toUpsertEntries) {
     const existing = existingById.get(id) ?? null;
@@ -264,6 +277,14 @@ export async function syncProfileMrslPublications(opts: {
       .slice(0, 12);
     const venue = pub.venue?.trim().slice(0, 200) || null;
     const abstract = pub.abstract?.trim() || null;
+    // The author's area choice applies only when they changed it on this publication, so a
+    // profile save never wipes areas staff set on the paper in the Papers form.
+    const authorAreas = (pub.researchAreaIds ?? []).filter((a) => knownAreaIds.has(a));
+    const authorChangedAreas = !sameAreaSet(prevMrsl.get(id)?.researchAreaIds, pub.researchAreaIds);
+    const researchAreaIds =
+      existing && !authorChangedAreas ? existing.researchAreaIds : authorAreas;
+    for (const a of existing?.researchAreaIds ?? []) touchedAreaIds.add(a);
+    for (const a of researchAreaIds) touchedAreaIds.add(a);
 
     const paperDoc: Paper = {
       id,
@@ -283,7 +304,7 @@ export async function syncProfileMrslPublications(opts: {
       authors,
       authorIds,
       authorNames,
-      researchAreaIds: existing?.researchAreaIds ?? [],
+      researchAreaIds,
       tags: tags.length > 0 ? tags : (existing?.tags ?? []),
       status,
       featured: existing?.featured ?? false,
@@ -306,6 +327,7 @@ export async function syncProfileMrslPublications(opts: {
     if (!existing.authorIds.includes(person.id)) continue;
     const remainingIds = existing.authorIds.filter((aid) => aid !== person.id);
     if (remainingIds.length === 0) {
+      for (const a of existing.researchAreaIds ?? []) touchedAreaIds.add(a);
       await papersCol.delete(id);
       await upsertSearchDoc(null, `paper_${id}`);
     } else {
@@ -326,6 +348,11 @@ export async function syncProfileMrslPublications(opts: {
 
   if (synced > 0 || removed > 0) {
     await recountPublicStatsIfMemory();
+    if (touchedAreaIds.size > 0) {
+      await recountResearchAreas(touchedAreaIds);
+      revalidateTag(CACHE_TAGS.research);
+      revalidatePath("/research");
+    }
     revalidateTag(CACHE_TAGS.papers);
     revalidateTag(CACHE_TAGS.papersList);
     revalidateTag(CACHE_TAGS.papersRecent);

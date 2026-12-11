@@ -42,7 +42,8 @@ function cleanList(items: string[] | undefined, max = 50): string[] {
     .slice(0, max);
 }
 
-function cleanPublications(items: ProfilePublication[] | undefined): ProfilePublication[] {
+/** Trim and cap profile publications (shared by the admin form and self-service profile). */
+export function cleanPublications(items: ProfilePublication[] | undefined): ProfilePublication[] {
   if (!items) return [];
   return items
     .map((p) => ({
@@ -62,6 +63,9 @@ function cleanPublications(items: ProfilePublication[] | undefined): ProfilePubl
         .slice(0, 12),
       url: p.url?.trim() || "",
       mrslAffiliated: Boolean(p.mrslAffiliated),
+      ...(p.researchAreaIds !== undefined
+        ? { researchAreaIds: [...new Set(p.researchAreaIds)].slice(0, 6) }
+        : {}),
     }))
     .filter((p) => p.title.length > 0)
     .slice(0, 500);
