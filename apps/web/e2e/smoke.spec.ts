@@ -63,8 +63,14 @@ test.describe("public site", () => {
     await expect(page.getByText(/name pending/i)).toHaveCount(0);
   });
 
-  test("running students are grouped by supervisor", async ({ page }) => {
+  test("running students list shows students and filters by supervisor", async ({ page }) => {
     await page.goto("/people/students");
+    await expect(page.locator("main a[href^='/people/']").first()).toBeVisible();
+    await page.getByRole("button", { name: /^filter/i }).click();
+    await page.getByRole("button", { name: /^supervisor$/i }).click();
+    await page.getByRole("option", { name: /dr\. md\. zahid hasan/i }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/supervisor=/);
     await expect(page.getByText(/dr\. md\. zahid hasan/i).first()).toBeVisible();
     await expect(page.locator("main a[href^='/people/']").first()).toBeVisible();
   });
