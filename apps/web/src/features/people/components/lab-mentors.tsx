@@ -16,15 +16,16 @@ function byGradYearDesc(a: PersonPublic, b: PersonPublic) {
   return a.fullName.localeCompare(b.fullName);
 }
 
-function mentorMeta(p: PersonPublic) {
+function mentorTopLine(p: PersonPublic) {
+  return [p.graduationYear ? `Graduated ${p.graduationYear}` : null, p.currentPosition]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function mentorBottomLine(p: PersonPublic) {
   const country = p.country?.trim() || null;
   const flag = country ? flagOf(country) : "";
-  return [
-    p.graduationYear ? `Graduated ${p.graduationYear}` : null,
-    p.currentOrganization,
-    p.currentPosition,
-    country ? `${flag ? `${flag} ` : ""}${country}` : null,
-  ]
+  return [p.currentOrganization, country ? `${flag ? `${flag} ` : ""}${country}` : null]
     .filter(Boolean)
     .join(" · ");
 }
@@ -122,7 +123,12 @@ export async function LabMentors({ gender, country }: { gender?: string; country
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {mentors.map((p) => (
-            <MemberTile key={p.id} person={p} meta={mentorMeta(p)} />
+            <MemberTile
+              key={p.id}
+              person={p}
+              meta={mentorTopLine(p)}
+              subMeta={mentorBottomLine(p)}
+            />
           ))}
         </div>
       )}

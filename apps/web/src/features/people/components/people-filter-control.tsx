@@ -193,11 +193,12 @@ export function PeopleFilterControl({
 
         <PopoverContent
           align={align}
+          collisionPadding={12}
           data-lenis-prevent
           data-lenis-prevent-wheel
           data-lenis-prevent-touch
           onWheel={(e) => e.stopPropagation()}
-          className="flex w-72 flex-col gap-3.5 p-4"
+          className="flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-3.5 p-4"
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold">Filter</span>

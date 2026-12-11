@@ -16,15 +16,16 @@ function byGradYearDesc(a: PersonPublic, b: PersonPublic) {
   return a.fullName.localeCompare(b.fullName);
 }
 
-function alumniMeta(p: PersonPublic) {
+function alumniTopLine(p: PersonPublic) {
+  return [p.graduationYear ? `Graduated ${p.graduationYear}` : null, p.currentPosition]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function alumniBottomLine(p: PersonPublic) {
   const country = p.country?.trim() || null;
   const flag = country ? flagOf(country) : "";
-  return [
-    p.graduationYear ? `Graduated ${p.graduationYear}` : null,
-    p.currentOrganization,
-    p.currentPosition,
-    country ? `${flag ? `${flag} ` : ""}${country}` : null,
-  ]
+  return [p.currentOrganization, country ? `${flag ? `${flag} ` : ""}${country}` : null]
     .filter(Boolean)
     .join(" · ");
 }
@@ -126,7 +127,12 @@ export async function LabAlumni({
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {alumni.map((p) => (
-            <MemberTile key={p.id} person={p} meta={alumniMeta(p)} />
+            <MemberTile
+              key={p.id}
+              person={p}
+              meta={alumniTopLine(p)}
+              subMeta={alumniBottomLine(p)}
+            />
           ))}
         </div>
       )}
