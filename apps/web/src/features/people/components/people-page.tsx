@@ -5,7 +5,13 @@ import { isMember } from "@eee/rbac";
 
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { getViewer } from "@/lib/auth/session";
-import { listBatches, listMentors, listPeople } from "@/features/people/people.repo";
+import {
+  listAlumniCountries,
+  listBatches,
+  listPeople,
+  listStudentSupervisors,
+} from "@/features/people/people.repo";
+import { flagOf } from "@/lib/country";
 import { cn } from "@/lib/utils";
 
 import { PEOPLE_COPY, PEOPLE_SEGMENTS, type PeopleSegment } from "../params";
@@ -19,22 +25,28 @@ export async function PeoplePage({
   view,
   batch,
   gender,
+  supervisor,
+  country,
 }: {
   segment: PeopleSegment;
   /** `search` switches the lab's grouped view (students, alumni) to the searchable directory. */
   view?: string;
-  /** Students' grouped view: show one batch only. */
+  /** Grouped view: show one batch only. */
   batch?: string;
-  /** Students' grouped view: Male / Female filter. */
+  /** Grouped view: Male / Female filter. */
   gender?: string;
+  /** Students view: filter by supervisor key or ID. */
+  supervisor?: string;
+  /** Alumni / Mentors view: filter by country. */
+  country?: string;
 }) {
   const type = PEOPLE_SEGMENTS[segment];
   const isMentors = segment === "mentors";
   const isDirectoryView = view === "search" || view === "table" || view === "grid";
   const grouped = (segment === "students" || segment === "alumni" || isMentors) && !isDirectoryView;
   const viewer = grouped || type === "teacher" ? null : await getViewer();
-  const [initialPage, batches] = grouped
-    ? [{ items: [], nextCursor: null, hasMore: false } as never, []]
+  const [initialPage, batches, supervisors, countries] = grouped
+    ? [{ items: [], nextCursor: null, hasMore: false } as never, [], [], []]
     : await Promise.all([
         listPeople({
           type,
@@ -42,15 +54,20 @@ export async function PeoplePage({
           limit: DEFAULT_PAGE_SIZE,
           includeMembersOnly: isMember(viewer?.role),
         }),
-        type === "teacher"
-          ? Promise.resolve([])
-          : isMentors
-            ? listMentors().then((mentors) =>
-                [...new Set(mentors.map((m) => m.batch).filter(Boolean) as string[])].sort((a, b) =>
-                  b.localeCompare(a, undefined, { numeric: true }),
-                ),
-              )
-            : listBatches(type),
+        type === "teacher" || isMentors ? Promise.resolve([]) : listBatches(type),
+        type === "student"
+          ? listStudentSupervisors().then((rows) =>
+              rows.map((s) => ({ value: s.value, label: s.label })),
+            )
+          : Promise.resolve([]),
+        type === "alumni"
+          ? listAlumniCountries({ mentorOnly: isMentors }).then((rows) =>
+              rows.map((c) => {
+                const f = flagOf(c);
+                return { value: c, label: f ? `${f} ${c}` : c };
+              }),
+            )
+          : Promise.resolve([]),
       ]);
   const copy = PEOPLE_COPY[segment];
 
@@ -79,11 +96,11 @@ export async function PeoplePage({
       </nav>
       {grouped ? (
         segment === "students" ? (
-          <LabStudents batch={batch} gender={gender} />
+          <LabStudents batch={batch} gender={gender} supervisor={supervisor} />
         ) : segment === "mentors" ? (
-          <LabMentors batch={batch} gender={gender} />
+          <LabMentors gender={gender} country={country} />
         ) : (
-          <LabAlumni batch={batch} gender={gender} />
+          <LabAlumni batch={batch} gender={gender} country={country} />
         )
       ) : (
         <PeopleDirectory
@@ -91,6 +108,8 @@ export async function PeoplePage({
           mentorOnly={isMentors}
           initialPage={initialPage}
           batches={batches}
+          supervisors={supervisors}
+          countries={countries}
         />
       )}
     </Container>

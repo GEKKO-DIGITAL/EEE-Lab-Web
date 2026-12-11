@@ -14,7 +14,11 @@ import { PagedList } from "@/components/shared/paged-list";
 import { PersonPhoto } from "@/components/shared/person-photo";
 import { SearchInput } from "@/components/shared/search-input";
 import { PeopleGridSkeleton } from "@/components/shared/skeletons";
-import { PeopleFilterControl } from "@/features/people/components/people-filter-control";
+import {
+  PeopleFilterControl,
+  type FilterOption,
+} from "@/features/people/components/people-filter-control";
+import { flagOf } from "@/lib/country";
 import { keys } from "@/lib/query/keys";
 
 const hrefFor = (p: PersonPublic) => `/people/${p.slug}`;
@@ -56,6 +60,31 @@ function peopleColumns(type: PersonType): ColumnDef<PersonPublic, unknown>[] {
       meta: { className: "hidden sm:table-cell" },
     },
   ];
+  if (type === "alumni") {
+    cols.push({
+      id: "gradYear",
+      header: "Graduated",
+      cell: ({ row }) => (
+        <span className="num text-muted-foreground">{row.original.graduationYear ?? "—"}</span>
+      ),
+    });
+    cols.push({
+      id: "country",
+      header: "Country",
+      cell: ({ row }) => {
+        const c = row.original.country?.trim();
+        if (!c) return <span className="text-muted-foreground">—</span>;
+        const flag = flagOf(c);
+        return (
+          <span className="text-muted-foreground inline-flex items-center gap-1 whitespace-nowrap">
+            {flag ? <span aria-hidden="true">{flag}</span> : null}
+            {c}
+          </span>
+        );
+      },
+      meta: { className: "hidden md:table-cell" },
+    });
+  }
   if (type !== "teacher") {
     cols.push({
       id: "batch",
@@ -93,17 +122,23 @@ export function PeopleDirectory({
   mentorOnly = false,
   initialPage,
   batches,
+  supervisors = [],
+  countries = [],
 }: {
   type: PersonType;
   mentorOnly?: boolean;
   initialPage: Page<PersonPublic>;
   batches: string[];
+  supervisors?: FilterOption[];
+  countries?: FilterOption[];
 }) {
   const [filters, setFilters] = useQueryStates(
     {
       q: parseAsString.withDefault(""),
       batch: parseAsString.withDefault(""),
       gender: parseAsString.withDefault(""),
+      supervisor: parseAsString.withDefault(""),
+      country: parseAsString.withDefault(""),
     },
     { history: "replace", shallow: true },
   );
@@ -115,10 +150,21 @@ export function PeopleDirectory({
       q: filters.q || null,
       batch: filters.batch || null,
       gender: filters.gender || null,
+      supervisor: type === "student" ? filters.supervisor || null : null,
+      country: type === "alumni" ? filters.country || null : null,
     }),
-    [type, mentorOnly, filters.q, filters.batch, filters.gender],
+    [
+      type,
+      mentorOnly,
+      filters.q,
+      filters.batch,
+      filters.gender,
+      filters.supervisor,
+      filters.country,
+    ],
   );
-  const pristine = !filters.q && !filters.batch && !filters.gender;
+  const pristine =
+    !filters.q && !filters.batch && !filters.gender && !filters.supervisor && !filters.country;
   const columns = useMemo(() => peopleColumns(type), [type]);
   const setQ = useCallback((q: string) => void setFilters({ q }), [setFilters]);
 
@@ -137,9 +183,23 @@ export function PeopleDirectory({
           gender={filters.gender}
           batch={filters.batch}
           batches={batches}
+          supervisor={filters.supervisor}
+          supervisors={type === "student" ? supervisors : []}
+          country={filters.country}
+          countries={type === "alumni" ? countries : []}
           onGenderChange={(gender) => void setFilters({ gender })}
           onBatchChange={(batch) => void setFilters({ batch })}
-          onClear={() => void setFilters({ gender: "", batch: "" })}
+          onSupervisorChange={
+            type === "student" && supervisors.length > 0
+              ? (supervisor) => void setFilters({ supervisor })
+              : undefined
+          }
+          onCountryChange={
+            type === "alumni" && countries.length > 0
+              ? (country) => void setFilters({ country })
+              : undefined
+          }
+          onClear={() => void setFilters({ gender: "", batch: "", supervisor: "", country: "" })}
           align="end"
         />
       </div>

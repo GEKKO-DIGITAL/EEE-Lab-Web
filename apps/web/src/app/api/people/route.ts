@@ -10,6 +10,8 @@ export const GET = createListHandler(peopleListQuery, async (p, viewer) => {
     mentorOnly: Boolean(p.mentor),
     batch: p.batch ?? null,
     gender: p.gender ?? null,
+    supervisor: p.supervisor ?? null,
+    country: p.country ?? null,
     researchAreaId: p.area ?? null,
     q: p.q ?? null,
     limit: p.limit,

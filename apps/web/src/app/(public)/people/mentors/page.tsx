@@ -13,8 +13,8 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function MentorsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; batch?: string; gender?: string }>;
+  searchParams: Promise<{ view?: string; gender?: string; country?: string }>;
 }) {
-  const { view, batch, gender } = await searchParams;
-  return <PeoplePage segment="mentors" view={view} batch={batch} gender={gender} />;
+  const { view, gender, country } = await searchParams;
+  return <PeoplePage segment="mentors" view={view} gender={gender} country={country} />;
 }

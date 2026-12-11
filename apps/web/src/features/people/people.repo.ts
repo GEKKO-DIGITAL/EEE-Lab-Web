@@ -27,12 +27,21 @@ export type PeopleListParams = {
   mentorOnly?: boolean;
   batch?: string | null;
   gender?: "male" | "female" | null;
+  supervisor?: string | null;
+  country?: string | null;
   researchAreaId?: string | null;
   q?: string | null;
   limit: number;
   cursor?: string | null;
   /** Include members-only profiles (signed-in viewers). */
   includeMembersOnly?: boolean;
+};
+
+export type SupervisorFilterOption = {
+  value: string;
+  label: string;
+  supervisorKey: string | null;
+  personId: string | null;
 };
 
 const ORDER_BY_NAME: OrderBy[] = [["sortName", "asc"]];
@@ -255,6 +264,18 @@ export function toRef(p: Person): PersonRef {
   return { personId: p.id, name: p.fullName, slug: p.slug };
 }
 
+function byGradYearDesc(
+  a: Pick<Person, "graduationYear" | "batch" | "sortName" | "id">,
+  b: Pick<Person, "graduationYear" | "batch" | "sortName" | "id">,
+) {
+  const ay = a.graduationYear ?? -1;
+  const by = b.graduationYear ?? -1;
+  if (ay !== by) return by - ay;
+  const batchCmp = (b.batch ?? "").localeCompare(a.batch ?? "", undefined, { numeric: true });
+  if (batchCmp !== 0) return batchCmp;
+  return a.sortName.localeCompare(b.sortName) || a.id.localeCompare(b.id);
+}
+
 const listPeopleCached = cachedRead(
   ["people-list"],
   async (
@@ -263,6 +284,8 @@ const listPeopleCached = cachedRead(
     visibilityScope: "public" | "members",
     batch: string,
     gender: string,
+    supervisor: string,
+    country: string,
     researchAreaId: string,
     q: string,
     limit: number,
@@ -270,10 +293,11 @@ const listPeopleCached = cachedRead(
   ): Promise<Page<PersonPublic>> => {
     const col = await peopleCol();
     const genderFilter = gender === "male" || gender === "female" ? gender : null;
+    const countryFilter = country.trim().toLowerCase();
 
-    if (mentorOnly) {
+    if (type === "alumni" || mentorOnly) {
       const raw = await col.query({
-        where: [["mentor", "==", true]],
+        where: mentorOnly ? [["mentor", "==", true]] : [["type", "==", "alumni"]],
         limit: 500,
       });
       let people = raw
@@ -281,13 +305,16 @@ const listPeopleCached = cachedRead(
         .filter(
           (p) =>
             p.type === "alumni" &&
-            p.mentor &&
+            (mentorOnly ? Boolean(p.mentor) : !p.mentor) &&
             (visibilityScope === "members"
               ? p.visibility === "public" || p.visibility === "members"
               : p.visibility === "public"),
         );
       if (batch) people = people.filter((p) => p.batch === batch);
       if (genderFilter) people = people.filter((p) => p.gender === genderFilter);
+      if (countryFilter) {
+        people = people.filter((p) => (p.country?.trim().toLowerCase() ?? "") === countryFilter);
+      }
       if (q.length >= 1) {
         const needle = q.toLowerCase();
         const { primary } = queryTokens(q);
@@ -295,11 +322,16 @@ const listPeopleCached = cachedRead(
           visibilityScope === "members"
             ? p.fullName.toLowerCase().includes(needle) ||
               (p.studentId?.toLowerCase().includes(needle) ?? false) ||
+              (p.country?.toLowerCase().includes(needle) ?? false) ||
+              (p.currentOrganization?.toLowerCase().includes(needle) ?? false) ||
               p.searchTokens.some((t) => t.startsWith(needle))
-            : p.fullName.toLowerCase().includes(needle) || matchesNameToken(p, primary),
+            : p.fullName.toLowerCase().includes(needle) ||
+              (p.country?.toLowerCase().includes(needle) ?? false) ||
+              (p.currentOrganization?.toLowerCase().includes(needle) ?? false) ||
+              matchesNameToken(p, primary),
         );
       }
-      people.sort((a, b) => a.sortName.localeCompare(b.sortName) || a.id.localeCompare(b.id));
+      people.sort(byGradYearDesc);
       const start = cursor ? Math.max(0, people.findIndex((p) => p.id === cursor) + 1) : 0;
       const slice = people.slice(start, start + limit);
       const last = slice[slice.length - 1];
@@ -309,6 +341,21 @@ const listPeopleCached = cachedRead(
       };
     }
 
+    const supervisorFilter = type === "student" ? supervisor.trim() : "";
+    const matchedSupervisor = supervisorFilter
+      ? ((await listStudentSupervisors()).find(
+          (s) =>
+            s.value === supervisorFilter ||
+            s.personId === supervisorFilter ||
+            s.supervisorKey === supervisorFilter,
+        ) ?? {
+          value: supervisorFilter,
+          label: supervisorFilter,
+          supervisorKey: supervisorFilter,
+          personId: supervisorFilter,
+        })
+      : null;
+
     const where: Where[] = [["type", "==", type]];
     if (visibilityScope === "members") where.push(["visibility", "in", ["public", "members"]]);
     else where.push(["visibility", "==", "public"]);
@@ -317,16 +364,15 @@ const listPeopleCached = cachedRead(
 
     const orderBy = type === "teacher" ? ORDER_TEACHERS : ORDER_BY_NAME;
     const cursorVal = cursor || null;
-    const excludeMentors = type === "alumni";
 
-    // Filter gender and mentor exclusion in memory via bounded over-fetch so they compose
+    // Filter gender and supervisor in memory via bounded over-fetch so they compose
     // with every directory view without multiplying Firestore composite indexes.
     async function queryWithFilters(
       baseWhere: Where[],
       order: OrderBy[],
       initialCursor: string | null,
     ): Promise<Person[]> {
-      if (!genderFilter && !excludeMentors) {
+      if (!genderFilter && !matchedSupervisor) {
         return col.query(pageSpec({ where: baseWhere, orderBy: order }, limit, initialCursor));
       }
       const collected: Person[] = [];
@@ -335,8 +381,18 @@ const listPeopleCached = cachedRead(
       for (let round = 0; round < 6 && collected.length <= limit; round++) {
         const raw = await col.query(pageSpec({ where: baseWhere, orderBy: order }, batchSize, cur));
         for (const r of raw) {
-          if (excludeMentors && r.mentor) continue;
           if (genderFilter && r.gender !== genderFilter) continue;
+          if (
+            matchedSupervisor &&
+            !(
+              (matchedSupervisor.supervisorKey !== null &&
+                r.supervisorKey === matchedSupervisor.supervisorKey) ||
+              (matchedSupervisor.personId !== null &&
+                r.supervisorPersonId === matchedSupervisor.personId)
+            )
+          ) {
+            continue;
+          }
           collected.push(r);
           if (collected.length > limit) break;
         }
@@ -392,11 +448,46 @@ export async function listPeople(params: PeopleListParams): Promise<Page<PersonP
     params.includeMembersOnly ? "members" : "public",
     params.batch ?? "",
     params.gender ?? "",
+    params.supervisor ?? "",
+    params.country ?? "",
     params.researchAreaId ?? "",
     params.q?.trim() ?? "",
     params.limit,
     params.cursor ?? "",
   );
+}
+
+/** Distinct countries for Alumni or Mentor filter dropdowns. */
+export async function listAlumniCountries(opts: { mentorOnly?: boolean } = {}): Promise<string[]> {
+  const rows = opts.mentorOnly ? await listMentors() : await listAllAlumni();
+  return [
+    ...new Set(rows.map((p) => p.country?.trim()).filter((c): c is string => Boolean(c))),
+  ].sort((a, b) => a.localeCompare(b));
+}
+
+/** Supervisors available for filtering student directories (Joint Directors + active faculty). */
+export async function listStudentSupervisors(): Promise<SupervisorFilterOption[]> {
+  const [directors, teachers] = await Promise.all([
+    listLeadership("joint-director"),
+    listFeaturedTeachers(50),
+  ]);
+  const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
+  const out: SupervisorFilterOption[] = [];
+
+  for (const person of [...directors, ...teachers]) {
+    if (seenIds.has(person.id)) continue;
+    if (person.supervisorKey && seenKeys.has(person.supervisorKey)) continue;
+    seenIds.add(person.id);
+    if (person.supervisorKey) seenKeys.add(person.supervisorKey);
+    out.push({
+      value: person.supervisorKey || person.id,
+      label: person.fullName,
+      supervisorKey: person.supervisorKey ?? null,
+      personId: person.id,
+    });
+  }
+  return out;
 }
 
 const listLabStudentsCached = cachedRead(
