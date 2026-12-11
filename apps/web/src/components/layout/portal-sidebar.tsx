@@ -31,10 +31,15 @@ export function PortalSidebar({
   return (
     <nav
       aria-label="Portal"
-      className={cn("flex h-full flex-col gap-6 overflow-y-auto px-3 py-4", className)}
+      className={cn(
+        "flex h-full flex-col gap-6 overflow-y-auto overflow-x-hidden px-3 py-4",
+        className,
+      )}
     >
-      <div className="px-2">
-        <Logo withCrest />
+      {/* The sidebar is narrower than the site header: tighter spacing and a smaller crest keep
+          the logo and crest inside it (no clipped crest, no horizontal scrollbar). */}
+      <div className="px-1">
+        <Logo withCrest className="gap-2 sm:gap-2" crestClassName="pl-2" crestSize={30} />
       </div>
       {groups.map((g) => (
         <div key={g.heading} className="flex flex-col gap-1">
