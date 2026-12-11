@@ -5,7 +5,13 @@ import { ChevronLeft, ChevronRight, GraduationCap, UserRound } from "lucide-reac
 
 import type { PersonPublic } from "@eee/schemas";
 
-import { PersonCard } from "@/components/cards/person-card";
+import {
+  PersonCard,
+  SPOTLIGHT_CARD_NAME,
+  SPOTLIGHT_CARD_PHOTO,
+  SPOTLIGHT_CARD_SUB,
+  SPOTLIGHT_CARD_TEXT,
+} from "@/components/cards/person-card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -268,16 +274,21 @@ function UpcomingSpotlightCard({ kind }: { kind: SpotlightKind }) {
   return (
     <div
       aria-label={copy.upcomingAria}
-      className="bg-card/60 border-border/80 flex h-full min-w-0 flex-col items-center gap-2 rounded-xl border border-dashed p-2 pb-3 text-center"
+      className="bg-card/60 border-border/80 flex h-full min-w-0 flex-col items-center overflow-hidden rounded-xl border border-dashed text-center"
     >
-      <div className="bg-surface-2/60 border-border/60 flex aspect-square w-full shrink-0 items-center justify-center rounded-lg border border-dashed">
+      <div
+        className={cn(
+          SPOTLIGHT_CARD_PHOTO,
+          "bg-surface-2/60 border-border/60 flex items-center justify-center border-dashed",
+        )}
+      >
         <Icon className="text-muted-foreground/75 size-6" aria-hidden="true" />
       </div>
-      <div className="flex min-h-[5.5rem] w-full min-w-0 flex-col items-center gap-0.5">
-        <span className="text-muted-foreground w-full truncate text-xs font-semibold leading-snug sm:text-sm">
+      <div className={SPOTLIGHT_CARD_TEXT}>
+        <span className={cn(SPOTLIGHT_CARD_NAME, "text-muted-foreground")}>
           {copy.upcomingTitle}
         </span>
-        <span className="text-muted-foreground/80 w-full truncate text-[11px] sm:text-xs">
+        <span className={cn(SPOTLIGHT_CARD_SUB, "w-full truncate opacity-80")}>
           To be announced
         </span>
       </div>

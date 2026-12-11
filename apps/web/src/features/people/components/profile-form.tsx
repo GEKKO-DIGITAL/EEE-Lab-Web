@@ -19,6 +19,10 @@ import {
 } from "@eee/schemas";
 
 import { PROFILE_LINKS } from "@/components/shared/brand-icons";
+import {
+  ResearchAreaPicker,
+  type ResearchAreaOption,
+} from "@/components/shared/research-area-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -135,8 +139,11 @@ export function ProfileForm({
   requestsTabLabel = "Requests",
   linkedPapers = [],
   hasPasswordProvider = true,
+  areas = [],
 }: {
   person: PersonPublic;
+  /** Active research areas the member can pick for their profile and publications. */
+  areas?: ResearchAreaOption[];
   contact: PersonPrivateContact | null;
   /** Rendered in the Requests / Pending Approvals tab, outside the profile <form>. */
   requests?: ReactNode;
@@ -154,6 +161,7 @@ export function ProfileForm({
   const isAlumni = person.type === "alumni";
   const isAcademic = isAcademicProfile(person);
   const isLeader = person.leadershipGroup !== null;
+  const canPickAreas = person.leadershipGroup !== "advisory";
   const seeded = seedContacts(person, contact);
   const [contactEmails, setContactEmails] = useState<string[]>(seeded.emails);
   const [contactPhones, setContactPhones] = useState<string[]>(seeded.phones);
@@ -165,6 +173,7 @@ export function ProfileForm({
     person.projectsAndAwards ?? [],
   );
   const [books, setBooks] = useState<string[]>(person.books ?? []);
+  const [areaIds, setAreaIds] = useState<string[]>(person.researchAreaIds ?? []);
   const [publications, setPublications] = useState<PublicationDraft[]>(() =>
     toPublicationDrafts(person.researchPublications),
   );
@@ -253,6 +262,7 @@ export function ProfileForm({
               }
             : {}),
           interests: nextInterests,
+          ...(canPickAreas ? { researchAreaIds: areaIds } : {}),
           currentPosition: v.currentPosition,
           currentOrganization: v.currentOrganization,
           gender: v.gender === "" ? null : v.gender,
@@ -333,6 +343,7 @@ export function ProfileForm({
     setTeachingExpertise([...(person.teachingExpertise ?? [])]);
     setProjectsAndAwards([...(person.projectsAndAwards ?? [])]);
     setBooks([...(person.books ?? [])]);
+    setAreaIds([...(person.researchAreaIds ?? [])]);
     setPublications(toPublicationDrafts(person.researchPublications));
     setPubError(null);
     setExtraDirty(false);
@@ -565,6 +576,24 @@ export function ProfileForm({
               ) : null}
             </Fieldset>
 
+            {canPickAreas ? (
+              <Fieldset
+                title="Research areas"
+                description="The lab areas you work in. You're counted on these areas' cards and listed on their pages."
+              >
+                <ResearchAreaPicker
+                  areas={areas}
+                  value={areaIds}
+                  disabled={pending}
+                  onChange={(next) => {
+                    setAreaIds(next);
+                    setExtraDirty(true);
+                  }}
+                  empty="The lab hasn't published any research areas yet."
+                />
+              </Fieldset>
+            ) : null}
+
             {isLeader ? (
               <Fieldset
                 title="Landing page message"
@@ -738,6 +767,7 @@ export function ProfileForm({
               }
             >
               <ProfilePublicationsEditor
+                areas={areas}
                 items={publications}
                 linkedPapers={linkedPapers}
                 showManualEditor={isAcademic}
