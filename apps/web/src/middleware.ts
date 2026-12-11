@@ -39,7 +39,14 @@ function enforceCors(req: NextRequest, pathname: string, origin: string): NextRe
   return null;
 }
 
-const AUTH_PAGE_PREFIXES = ["/sign-in", "/sign-up", "/reset-password", "/verify-email", "/invite"];
+const AUTH_PAGE_PREFIXES = [
+  "/sign-in",
+  "/sign-up",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/invite",
+];
 
 function isAuthPage(pathname: string): boolean {
   return AUTH_PAGE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -89,6 +96,9 @@ export async function middleware(req: NextRequest) {
   if (nonce) {
     requestHeaders.set("x-nonce", nonce);
     requestHeaders.set("content-security-policy", csp);
+    // Lets server layouts branch on the route (e.g. the auth layout lets signed-in users
+    // reach /forgot-password to set a password).
+    requestHeaders.set("x-pathname", pathname);
   }
 
   if (decision === "disabled") {
