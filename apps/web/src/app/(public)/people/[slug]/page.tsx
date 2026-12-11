@@ -294,11 +294,25 @@ export default async function PersonPage({ params }: Props) {
         ),
       });
     }
-    if (projectsList.length > 0) {
+    // Achievements live in this tab on academic profiles, so they don't repeat under every tab.
+    const tabAchievements = showAchievements ? achievements : [];
+    if (projectsList.length > 0 || tabAchievements.length > 0) {
       academicTabs.push({
         id: "projects",
         label: "Projects & awards",
-        content: <BulletList items={projectsList} />,
+        content: (
+          <div className="flex flex-col gap-8">
+            {projectsList.length > 0 ? <BulletList items={projectsList} /> : null}
+            {tabAchievements.length > 0 ? (
+              <section className="flex max-w-3xl flex-col gap-4">
+                <h3 className="text-muted-foreground text-sm font-semibold uppercase tracking-wide">
+                  Achievements
+                </h3>
+                <AchievementList items={tabAchievements} />
+              </section>
+            ) : null}
+          </div>
+        ),
       });
     }
     if (booksList.length > 0) {
@@ -556,17 +570,27 @@ export default async function PersonPage({ params }: Props) {
         </section>
       ) : null}
 
-      {showAchievements && achievements.length > 0 ? (
+      {!isAcademic && showAchievements && achievements.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SectionHeader eyebrow="Recognition" title="Achievements" />
-          <ul className="bg-card rounded-xl border px-5">
-            {achievements.map((a) => (
-              <AchievementItem key={a.id} item={a} />
-            ))}
-          </ul>
+          <AchievementList items={achievements} />
         </section>
       ) : null}
     </Container>
+  );
+}
+
+function AchievementList({
+  items,
+}: {
+  items: Awaited<ReturnType<typeof listAchievementsForPerson>>;
+}) {
+  return (
+    <ul className="bg-card rounded-xl border px-5">
+      {items.map((a) => (
+        <AchievementItem key={a.id} item={a} />
+      ))}
+    </ul>
   );
 }
 
