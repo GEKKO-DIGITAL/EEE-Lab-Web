@@ -647,7 +647,7 @@ export function ProfileForm({
                     name="currentOrganization"
                     render={({ field }) => (
                       <FormItem className="min-w-0">
-                        <FormLabel>Organisation</FormLabel>
+                        <FormLabel>Organization</FormLabel>
                         <FormControl>
                           <Input className="w-full" {...field} />
                         </FormControl>

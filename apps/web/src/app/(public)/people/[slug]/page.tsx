@@ -150,6 +150,10 @@ export default async function PersonPage({ params }: Props) {
       : Promise.resolve([]),
   ]);
   const role = personRole(person);
+  const subtitle = personSubtitle(person);
+  const normalizedSubtitle = subtitle.replace(/\s+/g, " ").trim().toLowerCase();
+  const normalizedHeadline = person.headline?.replace(/\s+/g, " ").trim().toLowerCase() ?? "";
+  const showHeadline = Boolean(normalizedHeadline) && normalizedHeadline !== normalizedSubtitle;
   const areaSlugById = new Map(researchAreas.map((a) => [a.id, a.slug]));
   const researchAreaHref = (id: string | undefined) => {
     const areaSlug = id ? areaSlugById.get(id) : undefined;
@@ -369,9 +373,9 @@ export default async function PersonPage({ params }: Props) {
           <div className="flex flex-col gap-1.5">
             <span className="eyebrow">{role.label}</span>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{person.fullName}</h1>
-            <p className="text-muted-foreground text-lg">{personSubtitle(person)}</p>
+            <p className="text-muted-foreground text-lg">{subtitle}</p>
           </div>
-          {person.headline ? <p className="max-w-2xl text-pretty">{person.headline}</p> : null}
+          {showHeadline ? <p className="max-w-2xl text-pretty">{person.headline}</p> : null}
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
             {person.studentId ? (
               <Row label="Student ID">
@@ -416,7 +420,7 @@ export default async function PersonPage({ params }: Props) {
             ) : null}
             {person.currentPosition ? <Row label="Position">{person.currentPosition}</Row> : null}
             {person.currentOrganization ? (
-              <Row label="Organisation">{person.currentOrganization}</Row>
+              <Row label="Organization">{person.currentOrganization}</Row>
             ) : null}
             {person.country ? <Row label="Country">{person.country}</Row> : null}
             {person.publicEmail ? (
