@@ -127,7 +127,7 @@ export function OpportunityForm() {
             name="organization"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Organisation</FormLabel>
+                <FormLabel>Organization</FormLabel>
                 <FormControl>
                   <Input {...field} />
                 </FormControl>

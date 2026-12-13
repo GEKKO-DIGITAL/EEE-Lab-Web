@@ -39,7 +39,7 @@ const columns: ColumnDef<OpportunityPublic, unknown>[] = [
   },
   {
     id: "organization",
-    header: "Organisation",
+    header: "Organization",
     cell: ({ row }) => <span className="text-muted-foreground">{row.original.organization}</span>,
     meta: { className: "hidden sm:table-cell" },
   },

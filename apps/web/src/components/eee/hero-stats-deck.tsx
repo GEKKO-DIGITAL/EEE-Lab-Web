@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Globe2, GraduationCap, Users } from "lucide-react";
+import { ArrowUpRight, FileText, Globe2, GraduationCap, TrendingUp, Users } from "lucide-react";
 import * as m from "motion/react-m";
 
 import { CountUp, Spotlight } from "@/components/astryx";
@@ -12,6 +12,43 @@ export type HeroStatItem = {
   label: string;
   value: number;
   href: string;
+};
+
+export type HeroPublicationCategory = {
+  label: string;
+  count?: number | null;
+  tone: "blue" | "emerald" | "amber" | "violet";
+};
+
+export type HeroPublicationStats = {
+  totalPapers: number;
+  year: number;
+  yearPapers: number;
+  quartiles: {
+    q1: number;
+    q2: number;
+  };
+  categories: HeroPublicationCategory[];
+  href: string;
+};
+
+const CATEGORY_TONES: Record<HeroPublicationCategory["tone"], { pill: string; dot: string }> = {
+  blue: {
+    pill: "border-sky-300/30 bg-sky-400/15 text-sky-100",
+    dot: "bg-sky-300",
+  },
+  emerald: {
+    pill: "border-emerald-300/30 bg-emerald-400/15 text-emerald-100",
+    dot: "bg-emerald-300",
+  },
+  amber: {
+    pill: "border-amber-300/35 bg-amber-400/15 text-amber-100",
+    dot: "bg-amber-300",
+  },
+  violet: {
+    pill: "border-violet-300/35 bg-violet-400/15 text-violet-100",
+    dot: "bg-violet-300",
+  },
 };
 
 const META: Record<
@@ -45,7 +82,20 @@ const META: Record<
   },
 };
 
-export function HeroStatsDeck({ items }: { items: HeroStatItem[] }) {
+export function HeroStatsDeck({
+  items,
+  publications,
+}: {
+  items: HeroStatItem[];
+  publications?: HeroPublicationStats;
+}) {
+  const quartileTotal = publications ? publications.quartiles.q1 + publications.quartiles.q2 : 0;
+  const q1Pct =
+    publications && quartileTotal > 0
+      ? Number(((publications.quartiles.q1 / quartileTotal) * 100).toFixed(1))
+      : 0;
+  const q2Pct = publications && quartileTotal > 0 ? Number((100 - q1Pct).toFixed(1)) : 0;
+
   return (
     <Spotlight
       variant="card"
@@ -54,7 +104,7 @@ export function HeroStatsDeck({ items }: { items: HeroStatItem[] }) {
       {/* Subtle internal crystal hex mesh */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 360 120"
+        viewBox="0 0 360 220"
         fill="none"
         className="pointer-events-none absolute inset-0 h-full w-full text-sky-200/[0.06]"
         preserveAspectRatio="xMidYMid slice"
@@ -69,72 +119,196 @@ export function HeroStatsDeck({ items }: { items: HeroStatItem[] }) {
             />
           </pattern>
         </defs>
-        <rect width="360" height="120" fill="url(#hero-stat-hex)" />
+        <rect width="360" height="220" fill="url(#hero-stat-hex)" />
       </svg>
 
-      <dl className="relative z-10 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-        {items.map((item, idx) => {
-          const { Icon, accent, bar, glow, live } = META[item.id];
-          return (
-            <m.div
-              key={item.id}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.28 + idx * 0.09, ease: [0.16, 1, 0.3, 1] }}
-              className="min-w-0"
-            >
-              <Link
-                href={item.href}
-                className={cn(
-                  "group relative flex h-full flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-200/35 hover:shadow-[0_10px_28px_-12px_rgba(56,189,248,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70 sm:p-5",
-                  glow,
-                )}
+      <div className="relative z-10 flex flex-col gap-1.5">
+        <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+          {items.map((item, idx) => {
+            const { Icon, accent, bar, glow, live } = META[item.id];
+            return (
+              <m.div
+                key={item.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.55, delay: 0.28 + idx * 0.09, ease: [0.16, 1, 0.3, 1] }}
+                className="min-w-0"
               >
-                <div className="flex items-center justify-between gap-2">
+                <Link
+                  href={item.href}
+                  className={cn(
+                    "group relative flex h-full flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-200/35 hover:shadow-[0_10px_28px_-12px_rgba(56,189,248,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70 sm:p-5",
+                    glow,
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "inline-flex size-8 items-center justify-center rounded-lg ring-1 transition-transform duration-300 group-hover:scale-110",
+                        accent,
+                      )}
+                    >
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {live ? (
+                        <span className="relative flex size-2" aria-hidden="true">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-300 opacity-70" />
+                          <span className="relative inline-flex size-2 rounded-full bg-sky-300" />
+                        </span>
+                      ) : null}
+                      <ArrowUpRight
+                        className="size-3.5 text-sky-200/60 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <dd className="font-display bg-gradient-to-b from-white via-white to-sky-200 bg-clip-text text-3xl font-semibold leading-none tracking-tight text-transparent sm:text-4xl">
+                      <CountUp value={item.value} duration={1.5 + idx * 0.15} />
+                    </dd>
+                    <dt className="mt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-sky-100/80 transition-colors group-hover:text-white">
+                      {item.label}
+                    </dt>
+                  </div>
+
+                  {/* Expanding energy trace bar along bottom on hover */}
                   <span
+                    aria-hidden="true"
                     className={cn(
-                      "inline-flex size-8 items-center justify-center rounded-lg ring-1 transition-transform duration-300 group-hover:scale-110",
-                      accent,
+                      "absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r transition-transform duration-300 ease-out group-hover:scale-x-100",
+                      bar,
                     )}
-                  >
-                    <Icon className="size-4" aria-hidden="true" />
+                  />
+                </Link>
+              </m.div>
+            );
+          })}
+        </dl>
+
+        {publications ? (
+          <m.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            className="min-w-0"
+          >
+            <Link
+              href={publications.href}
+              className="group relative flex flex-col gap-3.5 overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-200/35 hover:bg-sky-400/10 hover:shadow-[0_10px_28px_-12px_rgba(56,189,248,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70 sm:p-5"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex size-8 items-center justify-center rounded-lg bg-indigo-400/15 text-sky-200 ring-1 ring-sky-300/30 transition-transform duration-300 group-hover:scale-110">
+                    <FileText className="size-4" aria-hidden="true" />
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    {live ? (
-                      <span className="relative flex size-2" aria-hidden="true">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-300 opacity-70" />
-                        <span className="relative inline-flex size-2 rounded-full bg-sky-300" />
-                      </span>
-                    ) : null}
-                    <ArrowUpRight
-                      className="size-3.5 text-sky-200/60 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white"
-                      aria-hidden="true"
-                    />
+                  <div className="flex flex-col">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-100">
+                      Research Publications
+                    </span>
+                    <span className="text-[11px] text-sky-200/70">
+                      Indexed journals &amp; {publications.year} quartile mix
+                    </span>
                   </div>
                 </div>
+                <ArrowUpRight
+                  className="size-3.5 shrink-0 text-sky-200/60 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white"
+                  aria-hidden="true"
+                />
+              </div>
 
-                <div className="mt-4">
+              {/* Total + Current Year split */}
+              <dl className="grid grid-cols-2 gap-3 border-t border-white/10 pt-3.5">
+                <div className="min-w-0">
                   <dd className="font-display bg-gradient-to-b from-white via-white to-sky-200 bg-clip-text text-3xl font-semibold leading-none tracking-tight text-transparent sm:text-4xl">
-                    <CountUp value={item.value} duration={1.5 + idx * 0.15} />
+                    <CountUp value={publications.totalPapers} duration={1.7} />
                   </dd>
-                  <dt className="mt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-sky-100/80 transition-colors group-hover:text-white">
-                    {item.label}
+                  <dt className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-sky-100/80 transition-colors group-hover:text-white">
+                    Total papers
                   </dt>
                 </div>
 
-                {/* Expanding energy trace bar along bottom on hover */}
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r transition-transform duration-300 ease-out group-hover:scale-x-100",
-                    bar,
-                  )}
-                />
-              </Link>
-            </m.div>
-          );
-        })}
-      </dl>
+                <div className="min-w-0 border-l border-white/10 pl-3.5">
+                  <dd className="flex items-baseline gap-1.5">
+                    <span className="font-display bg-gradient-to-b from-white via-white to-amber-200 bg-clip-text text-3xl font-semibold leading-none tracking-tight text-transparent sm:text-4xl">
+                      <CountUp value={publications.yearPapers} duration={1.85} />
+                    </span>
+                    <TrendingUp className="size-3.5 text-amber-300" aria-hidden="true" />
+                  </dd>
+                  <dt className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-sky-100/80 transition-colors group-hover:text-white">
+                    In {publications.year}
+                  </dt>
+                </div>
+              </dl>
+
+              {/* Quartile split bar */}
+              {quartileTotal > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px]">
+                    <span className="font-medium text-amber-200">
+                      Q1: {publications.quartiles.q1}{" "}
+                      <span className="text-sky-200/70">({q1Pct}%)</span>
+                    </span>
+                    <span className="font-medium text-violet-200">
+                      Q2: {publications.quartiles.q2}{" "}
+                      <span className="text-sky-200/70">({q2Pct}%)</span>
+                    </span>
+                  </div>
+                  <div
+                    className="flex h-2 w-full overflow-hidden rounded-full bg-white/10"
+                    role="img"
+                    aria-label={`${publications.year} quartile distribution: Q1 ${publications.quartiles.q1} (${q1Pct}%), Q2 ${publications.quartiles.q2} (${q2Pct}%)`}
+                  >
+                    <span
+                      className="h-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-500"
+                      style={{ width: `${q1Pct}%` }}
+                    />
+                    <span
+                      className="h-full bg-gradient-to-r from-violet-400 to-indigo-400 transition-all duration-500"
+                      style={{ width: `${q2Pct}%` }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Category / Indexing badges (ISI, Scopus, Q1, Q2) */}
+              {publications.categories.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {publications.categories.map((cat) => {
+                    const tone = CATEGORY_TONES[cat.tone];
+                    return (
+                      <span
+                        key={cat.label}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-wide",
+                          tone.pill,
+                        )}
+                      >
+                        <span
+                          className={cn("size-1.5 rounded-full", tone.dot)}
+                          aria-hidden="true"
+                        />
+                        <span>{cat.label}</span>
+                        {cat.count != null ? (
+                          <span className="font-semibold text-white">{cat.count}</span>
+                        ) : null}
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {/* Expanding energy trace bar along bottom on hover */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r from-sky-300 via-amber-300 to-violet-300 transition-transform duration-300 ease-out group-hover:scale-x-100"
+              />
+            </Link>
+          </m.div>
+        ) : null}
+      </div>
     </Spotlight>
   );
 }
