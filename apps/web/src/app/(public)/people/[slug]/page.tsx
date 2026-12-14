@@ -151,9 +151,11 @@ export default async function PersonPage({ params }: Props) {
   ]);
   const role = personRole(person);
   const subtitle = personSubtitle(person);
+  const isStudentProfile = person.type === "student" && !person.leadershipGroup;
   const normalizedSubtitle = subtitle.replace(/\s+/g, " ").trim().toLowerCase();
   const normalizedHeadline = person.headline?.replace(/\s+/g, " ").trim().toLowerCase() ?? "";
-  const showHeadline = Boolean(normalizedHeadline) && normalizedHeadline !== normalizedSubtitle;
+  const showHeadline =
+    !isStudentProfile && Boolean(normalizedHeadline) && normalizedHeadline !== normalizedSubtitle;
   const areaSlugById = new Map(researchAreas.map((a) => [a.id, a.slug]));
   const researchAreaHref = (id: string | undefined) => {
     const areaSlug = id ? areaSlugById.get(id) : undefined;
