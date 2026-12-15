@@ -15,7 +15,7 @@ export const metadata: Metadata = buildPageMetadata({
     "Photo albums capturing conferences, seminars, research milestones, and life in the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC.",
   path: "/gallery",
 });
-export const revalidate = 1800;
+export const revalidate = 3600;
 
 export default async function GalleryPage() {
   const { items } = await listAlbums({ limit: 48 });

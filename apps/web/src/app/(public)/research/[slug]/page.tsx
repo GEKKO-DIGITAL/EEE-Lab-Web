@@ -25,7 +25,12 @@ import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 // Switched off for now (see DISABLED_PUBLIC_PREFIXES in @eee/rbac).
 const showProjects = !isPublicRouteDisabled("/projects");
 
-export const revalidate = 1800;
+export const revalidate = 3600;
+
+// Rendered on first visit, then served from the ISR cache (no build-time Firestore reads).
+export function generateStaticParams() {
+  return [];
+}
 
 type Props = { params: Promise<{ slug: string }> };
 

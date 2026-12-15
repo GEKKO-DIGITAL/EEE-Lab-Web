@@ -1,6 +1,28 @@
 import type { NextConfig } from "next";
 
+import { buildCsp } from "./src/lib/security/csp";
 import { securityHeaders } from "./src/lib/security/headers";
+
+const SESSION_COOKIE = process.env.SESSION_COOKIE_NAME || "eee_session";
+
+/** Paths middleware always handles; everywhere else anonymous visitors skip it (see middleware.ts). */
+const MIDDLEWARE_PATHS =
+  "api/|portal|sign-in|sign-up|forgot-password|reset-password|verify-email|invite|projects";
+
+/** Public detail pages whose signed-in view differs (members-only fields, registrations). */
+const VIEWER_ROUTES = [
+  "/people/:slug((?!students$|alumni$|mentors$|teachers$)[^/]+)",
+  "/news/:slug",
+  "/events/:slug",
+];
+
+/** Query keys that turn a static list page into a filtered, per-request one. */
+const LIST_FILTERS: Record<string, string[]> = {
+  "/people/students": ["view", "batch", "gender", "supervisor"],
+  "/people/alumni": ["view", "batch", "gender", "country"],
+  "/people/mentors": ["view", "gender", "country"],
+  "/papers": ["author"],
+};
 
 const nextConfig: NextConfig = {
   // The e2e dev server gets its own build folder (see playwright.config.ts). Two `next dev`
@@ -58,11 +80,40 @@ const nextConfig: NextConfig = {
       { source: "/login", destination: "/sign-in", permanent: true },
     ];
   },
+  async rewrites() {
+    return {
+      // Evaluated by the Vercel router before the CDN cache, so the bare URLs stay cacheable and
+      // only signed-in or filtered requests reach the per-request /v/... variants.
+      beforeFiles: [
+        ...VIEWER_ROUTES.map((source) => ({
+          source,
+          has: [{ type: "cookie" as const, key: SESSION_COOKIE }],
+          destination: `/v${source.replace(/\(.*\)$/, "")}`,
+        })),
+        ...Object.entries(LIST_FILTERS).flatMap(([path, keys]) =>
+          keys.map((key) => ({
+            source: path,
+            has: [{ type: "query" as const, key }],
+            destination: `/v${path}`,
+          })),
+        ),
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       {
         source: "/:path*",
         headers: securityHeaders,
+      },
+      {
+        // Static CSP for the anonymous public pages that skip middleware. Middleware sets the
+        // policy itself everywhere else, so the two never overlap.
+        source: `/((?!${MIDDLEWARE_PATHS}|_next/|_vercel/).*)`,
+        missing: [{ type: "cookie", key: "eee_signed_in" }],
+        headers: [{ key: "Content-Security-Policy", value: buildCsp(null) }],
       },
     ];
   },

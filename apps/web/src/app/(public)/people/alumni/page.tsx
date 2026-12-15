@@ -10,13 +10,10 @@ export const metadata: Metadata = buildPageMetadata({
   path: "/people/alumni",
 });
 
-export default async function AlumniPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string; batch?: string; gender?: string; country?: string }>;
-}) {
-  const { view, batch, gender, country } = await searchParams;
-  return (
-    <PeoplePage segment="alumni" view={view} batch={batch} gender={gender} country={country} />
-  );
+// The default view is static and CDN-cached. Filter and search URLs (?batch=, ?view=, …) are
+// rewritten to /v/people/alumni in next.config.ts, so only real filter use renders per request.
+export const revalidate = 3600;
+
+export default function AlumniPage() {
+  return <PeoplePage segment="alumni" />;
 }

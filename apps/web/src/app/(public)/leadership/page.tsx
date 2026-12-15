@@ -14,7 +14,7 @@ export const metadata: Metadata = buildPageMetadata({
     "Organizational structure of the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC: Advisory Board, Joint Directors, Research Management & Coordination, and Research Personnel.",
   path: "/leadership",
 });
-export const revalidate = 1800;
+export const revalidate = 3600;
 
 function GroupHeader({
   id,

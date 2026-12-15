@@ -6,6 +6,7 @@ import { Clock3 } from "lucide-react";
 import { homeFor } from "@eee/rbac";
 
 import { CircuitGrid } from "@/components/eee/circuit-grid";
+import { LatticeLoader } from "@/components/eee/lattice-loader";
 import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { Waveform } from "@/components/eee/waveform";
 import { Button } from "@/components/ui/button";
@@ -54,8 +55,9 @@ export default async function PendingPage() {
         ) : (
           <Card>
             <CardContent className="flex flex-col gap-4 p-5">
-              <div className="text-trace/50">
-                <Waveform kind="pulse" className="h-10" />
+              {/* Same crystal-lattice pulse as the sign-in / sign-out overlay. */}
+              <div className="flex w-full items-center justify-center py-1">
+                <LatticeLoader className="h-24 w-40" />
               </div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
                 <dt className="text-muted-foreground">Name</dt>
