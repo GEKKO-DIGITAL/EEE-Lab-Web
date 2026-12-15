@@ -129,7 +129,17 @@ export function LeaderCard({
           ) : null}
           {person.message?.trim() ? (
             clampMessage ? (
-              <LeaderMessagePreview person={person} seat={seat} size={size} />
+              <LeaderMessagePreview
+                person={{
+                  message: person.message,
+                  fullName: person.fullName,
+                  designation: person.designation,
+                  staffId: person.staffId,
+                  slug: person.slug,
+                }}
+                seat={seat}
+                size={size}
+              />
             ) : (
               <blockquote
                 className={cn(
