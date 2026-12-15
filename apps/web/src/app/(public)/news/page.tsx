@@ -5,6 +5,7 @@ import { NewsCard } from "@/components/cards/news-card";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { NewsBrowser } from "@/features/news/components/news-browser";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
+import { PrerenderedQueryList } from "@/components/shared/prerendered-query-list";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -13,7 +14,7 @@ export const metadata: Metadata = buildPageMetadata({
     "Official announcements, notices, research highlights, and updates from the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC.",
   path: "/news",
 });
-export const revalidate = 600;
+export const revalidate = 3600;
 
 export default async function NewsPage() {
   const [pinned, initialPage] = await Promise.all([
@@ -37,7 +38,9 @@ export default async function NewsPage() {
           ))}
         </section>
       ) : null}
-      <NewsBrowser initialPage={initialPage} />
+      <PrerenderedQueryList>
+        <NewsBrowser initialPage={initialPage} />
+      </PrerenderedQueryList>
     </Container>
   );
 }

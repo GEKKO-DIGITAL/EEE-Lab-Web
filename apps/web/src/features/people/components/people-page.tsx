@@ -10,6 +10,7 @@ import {
   listBatches,
   listPeople,
   listStudentSupervisors,
+  toPersonListItem,
 } from "@/features/people/people.repo";
 import { flagOf } from "@/lib/country";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ import { PEOPLE_COPY, PEOPLE_SEGMENTS, type PeopleSegment } from "../params";
 import { LabAlumni } from "./lab-alumni";
 import { LabMentors } from "./lab-mentors";
 import { LabStudents } from "./lab-students";
+import { PrerenderedQueryList } from "@/components/shared/prerendered-query-list";
 import { PeopleDirectory } from "./people-directory";
 
 export async function PeoplePage({
@@ -103,14 +105,16 @@ export async function PeoplePage({
           <LabAlumni batch={batch} gender={gender} country={country} />
         )
       ) : (
-        <PeopleDirectory
-          type={type}
-          mentorOnly={isMentors}
-          initialPage={initialPage}
-          batches={batches}
-          supervisors={supervisors}
-          countries={countries}
-        />
+        <PrerenderedQueryList>
+          <PeopleDirectory
+            type={type}
+            mentorOnly={isMentors}
+            initialPage={{ ...initialPage, items: initialPage.items.map(toPersonListItem) }}
+            batches={batches}
+            supervisors={supervisors}
+            countries={countries}
+          />
+        </PrerenderedQueryList>
       )}
     </Container>
   );

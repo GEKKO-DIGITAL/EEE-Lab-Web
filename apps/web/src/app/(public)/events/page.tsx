@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { EventsBrowser } from "@/features/events/components/events-browser";
 import { listEvents } from "@/features/events/events.repo";
+import { PrerenderedQueryList } from "@/components/shared/prerendered-query-list";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -23,7 +24,9 @@ export default async function EventsPage() {
         title="Events"
         description="Seminars, workshops, competitions and reunions. Members can register from their portal."
       />
-      <EventsBrowser initialPage={initialPage} />
+      <PrerenderedQueryList>
+        <EventsBrowser initialPage={initialPage} />
+      </PrerenderedQueryList>
     </Container>
   );
 }

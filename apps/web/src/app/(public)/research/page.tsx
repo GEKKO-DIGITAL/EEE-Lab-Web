@@ -15,7 +15,7 @@ export const metadata: Metadata = buildPageMetadata({
     "Core research themes at the Materials Research and Simulation Lab (MRSL), Department of EEE, IIUC — computational materials science, DFT, perovskites, and materials simulation.",
   path: "/research",
 });
-export const revalidate = 1800;
+export const revalidate = 3600;
 
 export default async function ResearchPage() {
   const areas = await listResearchAreas();

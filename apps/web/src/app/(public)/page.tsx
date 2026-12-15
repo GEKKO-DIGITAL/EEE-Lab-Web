@@ -43,6 +43,7 @@ import {
   listLabStudents,
   listLeadership,
   listMentors,
+  toPersonListItem,
 } from "@/features/people/people.repo";
 import { PeopleSpotlightCarousel } from "@/features/people/components/mentor-spotlight-carousel";
 import { listResearchAreas } from "@/features/research/research.repo";
@@ -50,7 +51,7 @@ import { getSiteSettings } from "@/features/site/site.repo";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 
 export default async function HomePage() {
   const settings = await getSiteSettings().catch(() => null);
@@ -758,7 +759,7 @@ async function CommunitySection() {
 
             <div className="relative z-10">
               <PeopleSpotlightCarousel
-                people={highlightedStudents}
+                people={highlightedStudents.map(toPersonListItem)}
                 kind="student"
                 intervalMs={3200}
               />
@@ -795,7 +796,11 @@ async function CommunitySection() {
             </div>
 
             <div className="relative z-10">
-              <PeopleSpotlightCarousel people={highlightedAlumni} kind="alumni" intervalMs={4000} />
+              <PeopleSpotlightCarousel
+                people={highlightedAlumni.map(toPersonListItem)}
+                kind="alumni"
+                intervalMs={4000}
+              />
             </div>
 
             <div className="relative z-10 mt-auto pt-1">
@@ -830,7 +835,7 @@ async function CommunitySection() {
 
               <div className="relative z-10">
                 <PeopleSpotlightCarousel
-                  people={highlightedMentors}
+                  people={highlightedMentors.map(toPersonListItem)}
                   kind="mentor"
                   intervalMs={4800}
                 />

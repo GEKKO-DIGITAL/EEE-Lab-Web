@@ -6,6 +6,7 @@ import { needsRevalidation, verifySession } from "@/lib/auth/token";
 import { fail } from "@/lib/errors/result";
 import { getRequestOrigin } from "@/lib/http/origin";
 import { checkBotHeaders, extractClientIp, isEnvBlockedIp } from "@/lib/security/bot-guard";
+import { buildCsp } from "@/lib/security/csp";
 
 const COOKIE = process.env.SESSION_COOKIE_NAME ?? "eee_session";
 const SIGNED_IN_HINT_COOKIE = "eee_signed_in";
@@ -182,46 +183,35 @@ export async function middleware(req: NextRequest) {
   return res;
 }
 
-function buildCsp(nonce: string | null) {
-  let wsOrigin = "";
-  try {
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-    if (siteUrl) {
-      const u = new URL(siteUrl);
-      wsOrigin = ` ${u.protocol === "https:" ? "wss:" : "ws:"}//${u.host}`;
-    }
-  } catch {
-    wsOrigin = "";
-  }
-  const scriptSrc = nonce
-    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://apis.google.com https://www.gstatic.com https://www.google.com${IS_DEV ? " 'unsafe-eval'" : ""}`
-    : `script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com https://www.google.com${IS_DEV ? " 'unsafe-eval'" : ""}`;
-  const directives = [
-    "default-src 'self'",
-    scriptSrc,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data: https:",
-    "font-src 'self' data:",
-    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google.com wss://*.firebaseio.com" +
-      wsOrigin +
-      (IS_DEV ? " http://127.0.0.1:* http://localhost:* ws://localhost:*" : ""),
-    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-    // Local HTTP (dev or E2E prod build on http://localhost) must not upgrade requests to https://.
-    ...(!IS_DEV && !(process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("http://")
-      ? ["upgrade-insecure-requests"]
-      : []),
-  ];
-  return directives.join("; ");
-}
-
+/**
+ * Middleware runs only where it has work to do. Anonymous requests for public pages skip it, so
+ * the CDN answers them straight from the ISR cache with no function invocation. Their static CSP
+ * comes from next.config.ts instead, and route-level protection still holds: `/portal` and
+ * `/api` always run middleware.
+ *
+ * Keep this list in step with `ROUTE_POLICIES` and `DISABLED_PUBLIC_PREFIXES` in @eee/rbac
+ * (asserted in middleware.test.ts). Matchers must be literals, so signed-in traffic is detected by
+ * the non-HttpOnly `eee_signed_in` hint cookie that is always set beside the session.
+ */
 export const config = {
   matcher: [
-    // Everything except static assets, Next internals, Socket.IO realtime path,
-    // and multipart upload streams.
-    "/((?!_next/static|_next/image|api/realtime|api/uploads/image$|api/uploads/cv$|api/registration/proof$|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
+    "/portal/:path*",
+    // API, minus the Socket.IO realtime path and multipart upload streams.
+    "/api/((?!realtime|uploads/image$|uploads/cv$|registration/proof$).*)",
+    // Auth pages need the per-request nonce CSP and the signed-in redirect.
+    "/sign-in/:path*",
+    "/sign-up/:path*",
+    "/forgot-password/:path*",
+    "/reset-password/:path*",
+    "/verify-email/:path*",
+    "/invite/:path*",
+    // Switched-off public sections answer 404 from middleware.
+    "/projects/:path*",
+    // Everything else, only for signed-in visitors (role redirects and claims refresh).
+    {
+      source:
+        "/((?!_next/static|_next/image|_vercel|api/|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?)$).*)",
+      has: [{ type: "cookie", key: "eee_signed_in" }],
+    },
   ],
 };

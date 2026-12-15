@@ -19,6 +19,8 @@ export default function robots(): MetadataRoute.Robots {
           "/reset-password",
           "/verify-email",
           "/forbidden",
+          // Internal signed-in / filtered render variants (reached via rewrites, never linked).
+          "/v/",
         ],
       },
     ],

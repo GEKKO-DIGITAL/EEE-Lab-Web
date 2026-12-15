@@ -22,7 +22,12 @@ import {
   paperDescription,
 } from "@/lib/seo";
 
-export const revalidate = 1800;
+export const revalidate = 3600;
+
+// Rendered on first visit, then served from the ISR cache (no build-time Firestore reads).
+export function generateStaticParams() {
+  return [];
+}
 
 type Props = { params: Promise<{ id: string }> };
 

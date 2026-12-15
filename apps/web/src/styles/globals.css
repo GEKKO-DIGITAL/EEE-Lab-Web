@@ -505,6 +505,8 @@ html.intro-play .intro-splash {
   display: grid;
   place-items: center;
   overflow: hidden;
+  /* Its own paint/layout island: intro frames never repaint the page underneath. */
+  contain: strict;
   animation: intro-exit 0.5s ease-in 3.6s forwards;
 }
 
@@ -551,6 +553,8 @@ html.intro-docking .intro-mark {
   height: auto;
   translate: -50% -50%;
   mask-image: radial-gradient(50% 50% at 50% 50%, #000 45%, transparent 100%);
+  /* GPU layer, so the dim/zoom runs on the compositor even while the page hydrates. */
+  will-change: opacity, transform;
   animation: intro-dim 0.7s ease-in-out 1.15s forwards;
 }
 
@@ -591,6 +595,7 @@ html.intro-docking .intro-mark {
 }
 
 .intro-mark {
+  will-change: transform;
   height: clamp(64px, 11vw, 104px);
   width: auto;
   overflow: visible;
@@ -616,6 +621,7 @@ html.intro-docking .intro-mark {
 }
 
 .intro-words > * {
+  will-change: opacity, transform;
   opacity: 0;
   transform: translateY(10px);
   animation: intro-rise 0.55s cubic-bezier(0.25, 1, 0.5, 1) forwards;
