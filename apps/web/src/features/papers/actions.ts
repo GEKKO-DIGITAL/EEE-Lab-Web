@@ -7,6 +7,7 @@ import { can } from "@eee/rbac";
 import { buildTextTokens, paperToSearchDoc } from "@eee/search";
 import {
   COLLECTIONS,
+  normalizeDoi,
   paperInput,
   publishStatus,
   type Paper,
@@ -17,8 +18,13 @@ import {
 
 import { writeAudit } from "@/features/audit/audit.repo";
 import { emitDirectToPeople } from "@/features/notifications/emit";
-import { getPaper, savePaper, updatePaper } from "@/features/papers/papers.repo";
-import { getPeopleByIds } from "@/features/people/people.repo";
+import {
+  findPaperByNormalizedDoi,
+  getPaper,
+  savePaper,
+  updatePaper,
+} from "@/features/papers/papers.repo";
+import { getPeopleByIds, getPersonById } from "@/features/people/people.repo";
 import { getResearchAreasByIds } from "@/features/research/research.repo";
 import { upsertSearchDoc } from "@/features/search/search.repo";
 import { CACHE_TAGS, entityTag } from "@/lib/cache";
@@ -34,6 +40,16 @@ const saveInput = z.object({
   status: publishStatus,
   data: paperInput,
 });
+const toggleProfileInput = z.object({
+  paperId: idSchema,
+  show: z.boolean(),
+});
+
+/** Authors whose public profile currently displays this paper (legacy docs default to all `authorIds`). */
+function effectiveProfileAuthorIds(paper: Pick<Paper, "authorIds" | "profileAuthorIds">): string[] {
+  if (paper.profileAuthorIds !== undefined) return paper.profileAuthorIds;
+  return paper.authorIds;
+}
 
 /** Teachers may edit papers they created or co-authored; admins may edit any. */
 function canEditPaper(user: User, paper: Paper) {
@@ -144,7 +160,8 @@ function invalidatePapers(opts: {
   for (const aid of new Set(opts.authorIds)) revalidateTag(entityTag.papersByAuthor(aid));
   if (opts.affectsFeatured) revalidateTag(CACHE_TAGS.papersFeatured);
   if (opts.affectsYears) revalidateTag(CACHE_TAGS.papersYears);
-  if (opts.statusChanged) revalidateTag(CACHE_TAGS.stats);
+  // Always refresh stats when a public paper is created, published, edited (e.g. quartile/year), or deleted.
+  revalidateTag(CACHE_TAGS.stats);
 
   revalidatePath("/");
   revalidatePath("/papers");
@@ -167,6 +184,18 @@ export async function savePaperAction(raw: unknown) {
       throw new AppError("forbidden");
     }
 
+    const doiTrimmed = d.doi?.trim() || null;
+    const doiNormalized = normalizeDoi(doiTrimmed);
+    if (doiNormalized) {
+      const duplicate = await findPaperByNormalizedDoi(doiNormalized);
+      if (duplicate && duplicate.id !== input.id) {
+        throw new AppError(
+          "conflict",
+          `A paper with this DOI already exists ("${duplicate.title}", ${duplicate.year}). Ask the submitter or an admin to tag you as a co-author instead of creating a duplicate.`,
+        );
+      }
+    }
+
     const internalIds = d.authors.map((a) => a.personId).filter((x): x is string => !!x);
     const [people, areas] = await Promise.all([
       getPeopleByIds(internalIds),
@@ -178,13 +207,13 @@ export async function savePaperAction(raw: unknown) {
       return {
         personId: p?.id,
         name: p?.fullName ?? a.name,
-        slug: p?.slug,
+        slug: p?.visibility === "public" ? p.slug : undefined,
         order: i,
         external: !p,
         corresponding: a.corresponding,
       };
     });
-    const authorIds = authors.map((a) => a.personId).filter((x): x is string => !!x);
+    const authorIds = [...new Set(authors.map((a) => a.personId).filter((x): x is string => !!x))];
     const authorNames = authors.map((a) => a.name);
     const fields = {
       title: d.title,
@@ -193,7 +222,9 @@ export async function savePaperAction(raw: unknown) {
       year: d.year,
       venue: d.venue?.trim() || null,
       type: d.type,
-      doi: d.doi?.trim() || null,
+      quartile: d.quartile ?? null,
+      doi: doiTrimmed,
+      doiNormalized,
       externalUrl: d.externalUrl?.trim() || null,
       authors,
       authorIds,
@@ -203,7 +234,12 @@ export async function savePaperAction(raw: unknown) {
       featured: can(user.role, "papers:edit-any") ? d.featured : false,
       mrslAffiliated: d.mrslAffiliated,
       status: input.status,
-      searchTokens: buildTextTokens(d.title, [d.venue ?? "", ...authorNames, ...d.tags]),
+      searchTokens: buildTextTokens(d.title, [
+        d.venue ?? "",
+        d.quartile ? `isi ${d.quartile}` : "",
+        ...authorNames,
+        ...d.tags,
+      ]),
     } satisfies Partial<Paper>;
     const authorSlugs = people.map((p) => p.slug);
     const now = new Date().toISOString();
@@ -227,8 +263,24 @@ export async function savePaperAction(raw: unknown) {
         );
       }
       const wasPublished = existing.status === "published";
+      const prevProfileIds = effectiveProfileAuthorIds(existing);
+      const nextProfileIds = prevProfileIds.filter((id) => authorIds.includes(id));
+      const addedAuthorIds = authorIds.filter((id) => !existing.authorIds.includes(id));
+      const editorIsAuthor = Boolean(user.personId && authorIds.includes(user.personId));
+      if (can(user.role, "papers:edit-any") && !editorIsAuthor) {
+        for (const id of addedAuthorIds) {
+          if (!nextProfileIds.includes(id)) nextProfileIds.push(id);
+        }
+      } else if (
+        user.personId &&
+        addedAuthorIds.includes(user.personId) &&
+        !nextProfileIds.includes(user.personId)
+      ) {
+        nextProfileIds.push(user.personId);
+      }
       const updateFields = {
         ...fields,
+        profileAuthorIds: nextProfileIds,
         featured: can(user.role, "papers:edit-any") ? d.featured : existing.featured,
         publishedAt: wantsPublish ? (existing.publishedAt ?? now) : existing.publishedAt,
       };
@@ -236,15 +288,15 @@ export async function savePaperAction(raw: unknown) {
       // Counter deltas: unpublish → -1 old; publish → +1 new; stays published → net diff in one batch.
       if (wasPublished && wantsPublish) {
         await applyCounterDiff(
-          existing.authorIds,
-          authorIds,
+          prevProfileIds,
+          nextProfileIds,
           existing.researchAreaIds,
           fields.researchAreaIds,
         );
       } else if (wasPublished) {
-        await adjustCounters(existing.authorIds, existing.researchAreaIds, -1);
+        await adjustCounters(prevProfileIds, existing.researchAreaIds, -1);
       } else if (wantsPublish) {
-        await adjustCounters(authorIds, fields.researchAreaIds, 1);
+        await adjustCounters(nextProfileIds, fields.researchAreaIds, 1);
       }
       const merged: Paper = {
         ...existing,
@@ -261,6 +313,26 @@ export async function savePaperAction(raw: unknown) {
         diff: { status: [existing.status, input.status] },
         ...(await requestMeta()),
       });
+      // Notify newly tagged co-authors (skip while still in draft; notify once submitted or published).
+      if (input.status !== "draft") {
+        const newlyTaggedIds =
+          existing.status === "draft"
+            ? authorIds.filter((id) => id !== user.personId)
+            : authorIds.filter((id) => !existing.authorIds.includes(id) && id !== user.personId);
+        if (newlyTaggedIds.length > 0) {
+          await emitDirectToPeople({
+            personIds: newlyTaggedIds,
+            excludeUid: user.uid,
+            type: "paper.tagged",
+            category: "paper",
+            title: "Tagged as co-author",
+            body: `${user.displayName} tagged you as an author on "${merged.title}" (${merged.year}). Open My Papers to add it to your profile.`,
+            href: "/portal/papers",
+            actorName: user.displayName,
+            dedupeKey: `paper:tagged:${existing.id}`,
+          });
+        }
+      }
       if (wantsPublish && !wasPublished && authorIds.length > 0) {
         await emitDirectToPeople({
           personIds: authorIds,
@@ -296,6 +368,14 @@ export async function savePaperAction(raw: unknown) {
     }
 
     if (!can(user.role, "papers:create")) throw new AppError("forbidden");
+    // Submitter automatically shows the paper on their own profile; tagged co-authors opt in via My Papers.
+    // When staff adds a paper on behalf of lab members (without being an author themselves), default to showing on tagged profiles.
+    const submitterIsAuthor = Boolean(user.personId && authorIds.includes(user.personId));
+    const initialProfileAuthorIds = submitterIsAuthor
+      ? [user.personId!]
+      : can(user.role, "papers:edit-any")
+        ? authorIds
+        : [];
     const paper: Paper = {
       id: newId(),
       tenantId: "eee",
@@ -303,12 +383,13 @@ export async function savePaperAction(raw: unknown) {
       updatedAt: now,
       createdBy: user.uid,
       ...fields,
+      profileAuthorIds: initialProfileAuthorIds,
       pdfPath: null,
       citationCount: null,
       publishedAt: wantsPublish ? now : null,
     };
     await savePaper(paper);
-    if (wantsPublish) await adjustCounters(authorIds, paper.researchAreaIds, 1);
+    if (wantsPublish) await adjustCounters(initialProfileAuthorIds, paper.researchAreaIds, 1);
     await upsertSearchDoc(paperToSearchDoc(paper, now));
     await writeAudit({
       actor: user,
@@ -318,6 +399,22 @@ export async function savePaperAction(raw: unknown) {
       targetLabel: paper.title,
       ...(await requestMeta()),
     });
+    if (input.status !== "draft") {
+      const taggedIds = authorIds.filter((id) => id !== user.personId);
+      if (taggedIds.length > 0) {
+        await emitDirectToPeople({
+          personIds: taggedIds,
+          excludeUid: user.uid,
+          type: "paper.tagged",
+          category: "paper",
+          title: "Tagged as co-author",
+          body: `${user.displayName} tagged you as an author on "${paper.title}" (${paper.year}). Open My Papers to add it to your profile.`,
+          href: "/portal/papers",
+          actorName: user.displayName,
+          dedupeKey: `paper:tagged:${paper.id}`,
+        });
+      }
+    }
     if (wantsPublish && authorIds.length > 0) {
       await emitDirectToPeople({
         personIds: authorIds,
@@ -374,7 +471,7 @@ export async function approvePaperAction(id: string) {
     if (txResult.alreadyPublished) return { id: txResult.paper.id };
 
     const { paper, previousStatus, now } = txResult;
-    await adjustCounters(paper.authorIds, paper.researchAreaIds, 1);
+    await adjustCounters(effectiveProfileAuthorIds(paper), paper.researchAreaIds, 1);
     await upsertSearchDoc(paperToSearchDoc(paper, now), `paper_${paper.id}`);
     await writeAudit({
       actor: user,
@@ -428,7 +525,7 @@ export async function deletePaperAction(id: string) {
     const papersCol = db.collection<Paper>(COLLECTIONS.papers);
     const peopleCol = db.collection<Person>(COLLECTIONS.people);
     const areasCol = db.collection<ResearchArea>(COLLECTIONS.researchAreas);
-    const uniqueAuthors = [...new Set(paper.authorIds)];
+    const uniqueAuthors = [...new Set(effectiveProfileAuthorIds(paper))];
     const uniqueAreas = [...new Set(paper.researchAreaIds)];
     const [existingPeople, existingAreas] =
       paper.status === "published"
@@ -466,5 +563,67 @@ export async function deletePaperAction(id: string) {
       affectsYears: paper.status === "published",
       statusChanged: paper.status === "published" || paper.status === "review",
     });
+  });
+}
+
+/**
+ * Lets a tagged MRSL co-author opt in or out of showing a paper on their own public profile.
+ * Atomic single transaction (paper + paperCount) + single-person cache revalidation.
+ */
+export async function togglePaperOnMyProfileAction(raw: unknown) {
+  return safeAction("papers.toggleProfile", async () => {
+    const user = await requireMember();
+    if (!user.personId) {
+      throw new AppError("forbidden", "Your account is not linked to a directory profile yet.");
+    }
+    const { paperId, show } = toggleProfileInput.parse(raw);
+    const personId = user.personId;
+    const db = await getDb();
+    const papersCol = db.collection<Paper>(COLLECTIONS.papers);
+    const peopleCol = db.collection<Person>(COLLECTIONS.people);
+
+    const txResult = await db.transaction(async (tx) => {
+      const paper = await tx.get(papersCol, paperId);
+      if (!paper) throw new AppError("not-found", "Paper");
+      if (!paper.authorIds.includes(personId)) {
+        throw new AppError("forbidden", "You are not tagged as an author on this paper.");
+      }
+      const current = effectiveProfileAuthorIds(paper);
+      const alreadyShown = current.includes(personId);
+      if (alreadyShown === show) {
+        return {
+          changed: false as const,
+          published: paper.status === "published",
+          title: paper.title,
+        };
+      }
+      const next = show
+        ? [...new Set([...current, personId])]
+        : current.filter((id) => id !== personId);
+      const personDoc = paper.status === "published" ? await tx.get(peopleCol, personId) : null;
+      const now = db.now();
+      tx.update(papersCol, paper.id, { profileAuthorIds: next, updatedAt: now });
+      if (personDoc) {
+        tx.update(peopleCol, personId, { paperCount: inc(show ? 1 : -1) });
+      }
+      return {
+        changed: true as const,
+        published: paper.status === "published",
+        title: paper.title,
+      };
+    });
+
+    if (txResult.changed) {
+      revalidatePath("/portal/papers");
+      revalidatePath("/portal/teach/papers");
+      revalidatePath("/portal/profile");
+      if (txResult.published) {
+        revalidateTag(entityTag.papersByAuthor(personId));
+        const person = await getPersonById(personId);
+        if (person?.slug) revalidatePath(`/people/${person.slug}`);
+      }
+    }
+
+    return { paperId, show, changed: txResult.changed };
   });
 }

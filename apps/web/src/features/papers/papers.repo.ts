@@ -3,6 +3,8 @@ import "server-only";
 import { queryTokens } from "@eee/search";
 import {
   COLLECTIONS,
+  isPaperOnAuthorProfile,
+  normalizeDoi,
   type Page,
   type Paper,
   type PaperPublic,
@@ -41,7 +43,16 @@ async function col() {
 }
 
 export function toPaperPublic(p: Paper): PaperPublic {
-  const { searchTokens: _s, titleLower: _t, tenantId: _te, createdBy: _c, pdfPath, ...rest } = p;
+  const {
+    searchTokens: _s,
+    titleLower: _t,
+    tenantId: _te,
+    createdBy: _c,
+    doiNormalized: _dn,
+    profileAuthorIds: _pa,
+    pdfPath,
+    ...rest
+  } = p;
   return { ...rest, hasPdf: !!pdfPath };
 }
 
@@ -209,6 +220,18 @@ export async function listRecentPapers(limit = 6): Promise<PaperPublic[]> {
   return listRecentPapersCached(limit);
 }
 
+/** Single-field equality check (0 composite indexes, 1 read) to prevent duplicate DOIs. */
+export async function findPaperByNormalizedDoi(rawDoi: string): Promise<Paper | null> {
+  const norm = normalizeDoi(rawDoi);
+  if (!norm) return null;
+  const c = await col();
+  const rows = await c.query({
+    where: [["doiNormalized", "==", norm]],
+    limit: 1,
+  });
+  return rows[0] ?? null;
+}
+
 const listPapersByAuthorCached = cachedRead(
   ["papers-by-author"],
   async (personId: string, limit: number): Promise<PaperPublic[]> => {
@@ -219,9 +242,12 @@ const listPapersByAuthorCached = cachedRead(
         ["authorIds", "array-contains", personId],
       ],
       orderBy: ORDER,
-      limit,
+      limit: Math.min(Math.max(limit * 2, 50), 200),
     });
-    return rows.map(toPaperPublic);
+    return rows
+      .filter((p) => isPaperOnAuthorProfile(p, personId))
+      .slice(0, limit)
+      .map(toPaperPublic);
   },
   {
     tags: (personId) => [CACHE_TAGS.papers, entityTag.papersByAuthor(personId)],
@@ -256,6 +282,67 @@ const listPaperYearsCached = cachedRead(
 /** Distinct years present among published papers (bounded scan, cached across requests). */
 export async function listPaperYears(): Promise<number[]> {
   return listPaperYearsCached();
+}
+
+export type HeroPublicationMetrics = {
+  totalPapers: number;
+  year: number;
+  yearPapers: number;
+  q1: number;
+  q2: number;
+  q3: number;
+  q4: number;
+  scopus: number;
+};
+
+/**
+ * Historical MRSL publication baseline as of 2026-12-16 00:04 (+06:00).
+ * Published MRSL-affiliated papers added on or after `cutoffIso` increment live on top of these totals.
+ */
+const HERO_PAPER_BASELINE = {
+  cutoffIso: "2026-12-15T18:04:00.000Z",
+  totalPapers: 80,
+  year: 2026,
+  yearPapers: 32,
+  q1: 15,
+  q2: 17,
+} as const;
+
+const getHeroPublicationStatsCached = cachedRead(
+  ["papers-hero-stats"],
+  async (year: number): Promise<HeroPublicationMetrics> => {
+    const c = await col();
+    const rows = await c.query({
+      where: [["status", "==", "published"]],
+      limit: 1000,
+    });
+    let totalPapers: number = HERO_PAPER_BASELINE.totalPapers;
+    let yearPapers: number = year === HERO_PAPER_BASELINE.year ? HERO_PAPER_BASELINE.yearPapers : 0;
+    let q1: number = HERO_PAPER_BASELINE.q1;
+    let q2: number = HERO_PAPER_BASELINE.q2;
+    let q3 = 0;
+    let q4 = 0;
+    let scopus = 0;
+    for (const r of rows) {
+      if (!isMrslPaper(r)) continue;
+      const effectiveAt = r.publishedAt ?? r.createdAt;
+      if (effectiveAt < HERO_PAPER_BASELINE.cutoffIso) continue;
+      totalPapers += 1;
+      if (r.year === year) yearPapers += 1;
+      if (r.quartile === "Q1") q1 += 1;
+      else if (r.quartile === "Q2") q2 += 1;
+      else if (r.quartile === "Q3") q3 += 1;
+      else if (r.quartile === "Q4") q4 += 1;
+      else if (r.quartile === "scopus") scopus += 1;
+    }
+    return { totalPapers, year, yearPapers, q1, q2, q3, q4, scopus };
+  },
+  { tags: [CACHE_TAGS.papers, CACHE_TAGS.stats], revalidate: CACHE_TTL.catalog },
+);
+
+/** Live published MRSL publication totals & quartile breakdown (cached; 0 new indexes). */
+export async function getHeroPublicationStats(year: number): Promise<HeroPublicationMetrics> {
+  return getHeroPublicationStatsCached(year);
 }
 
 /** Cheap aggregate for the Papers sidebar badge (submitted for admin review). */

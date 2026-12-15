@@ -7,6 +7,7 @@ import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
 import { PAPER_TYPE_LABEL } from "@eee/schemas";
 
 import { PersonChip } from "@/components/cards/person-card";
+import { QuartileBadge } from "@/components/cards/quartile-badge";
 import { JsonLd } from "@/components/shared/json-ld";
 import { Container } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -94,6 +95,7 @@ export default async function PaperPage({ params }: Props) {
           <Badge variant="outline" className="num text-[10px] uppercase tracking-wider">
             {PAPER_TYPE_LABEL[paper.type]}
           </Badge>
+          <QuartileBadge quartile={paper.quartile} />
           <span className="num text-muted-foreground text-sm">{paper.year}</span>
           {paper.venue ? (
             <span className="text-muted-foreground text-sm italic">· {paper.venue}</span>

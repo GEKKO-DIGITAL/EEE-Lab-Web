@@ -31,12 +31,47 @@ export const PAPER_TYPE_LABEL: Record<PaperType, string> = {
   patent: "Patent",
 };
 
+export const paperQuartile = z.enum(["Q1", "Q2", "Q3", "Q4", "scopus"]);
+export type PaperQuartile = z.infer<typeof paperQuartile>;
+
+export const PAPER_QUARTILE_LABEL: Record<PaperQuartile, string> = {
+  Q1: "ISI Q1",
+  Q2: "ISI Q2",
+  Q3: "ISI Q3",
+  Q4: "ISI Q4",
+  scopus: "Scopus",
+};
+
 export const paperAuthor = personRef.partial({ personId: true, slug: true }).extend({
   order: z.number().int().min(0),
   external: z.boolean().default(false),
   corresponding: z.boolean().default(false),
 });
 export type PaperAuthor = z.infer<typeof paperAuthor>;
+
+/** Normalize a DOI or DOI URL (e.g. `https://doi.org/10.1016/...`) to lowercase canonical form. */
+export function normalizeDoi(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
+    .replace(/^doi:\s*/i, "")
+    .replace(/[.,;)\]]+$/, "")
+    .trim();
+  if (!cleaned || cleaned.length > 120) return null;
+  if (!/^10\.\d{4,9}\/[^\s]+$/i.test(cleaned)) return null;
+  return cleaned.toLowerCase();
+}
+
+/** Whether a paper should be shown on `personId`'s public profile (legacy docs default to true). */
+export function isPaperOnAuthorProfile(
+  paper: Pick<Paper, "authorIds" | "profileAuthorIds">,
+  personId: string,
+): boolean {
+  if (!paper.authorIds.includes(personId)) return false;
+  if (paper.profileAuthorIds === undefined) return true;
+  return paper.profileAuthorIds.includes(personId);
+}
 
 /** `papers/{id}` */
 export const paperSchema = baseDoc.extend({
@@ -46,11 +81,17 @@ export const paperSchema = baseDoc.extend({
   year: yearSchema,
   venue: z.string().trim().max(200).nullable().default(null),
   type: paperType,
+  /** Optional ISI journal quartile / indexing classification (Q1–Q4, Scopus). */
+  quartile: paperQuartile.nullable().optional(),
   doi: z.string().trim().max(120).nullable().default(null),
+  /** Lowercased canonical DOI (`10.xxxx/...`) for single-field duplicate checks. */
+  doiNormalized: z.string().trim().max(120).nullable().optional(),
   externalUrl: url.nullable().default(null),
   pdfPath: storagePath.nullable().default(null),
   authors: z.array(paperAuthor).min(1).max(30),
   authorIds: z.array(docId).default([]),
+  /** Subset of `authorIds` who chose to show this paper on their public profile. Undefined = legacy (all `authorIds`). */
+  profileAuthorIds: z.array(docId).optional(),
   authorNames: z.array(z.string()).default([]),
   researchAreaIds: z.array(docId).default([]),
   tags: z.array(z.string().trim().max(40)).max(12).default([]),
@@ -72,6 +113,7 @@ export const paperInput = z.object({
   year: yearSchema,
   venue: z.string().trim().max(200).optional().or(z.literal("")),
   type: paperType,
+  quartile: paperQuartile.nullable().optional(),
   doi: z.string().trim().max(120).optional().or(z.literal("")),
   externalUrl: url.optional().or(z.literal("")),
   authors: z
@@ -98,5 +140,7 @@ export const paperPublicSchema = paperSchema.omit({
   tenantId: true,
   createdBy: true,
   pdfPath: true,
+  doiNormalized: true,
+  profileAuthorIds: true,
 });
 export type PaperPublic = z.infer<typeof paperPublicSchema> & { hasPdf: boolean };
