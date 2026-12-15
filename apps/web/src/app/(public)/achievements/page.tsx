@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { listAchievements } from "@/features/achievements/achievements.repo";
 import { AchievementsBrowser } from "@/features/achievements/components/achievements-browser";
+import { PrerenderedQueryList } from "@/components/shared/prerendered-query-list";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -12,7 +13,7 @@ export const metadata: Metadata = buildPageMetadata({
     "Academic awards, Top 2% Scientist recognitions, grants, fellowships, and competition wins earned by faculty, students, and alumni of MRSL, IIUC.",
   path: "/achievements",
 });
-export const revalidate = 1800;
+export const revalidate = 3600;
 
 export default async function AchievementsPage() {
   const initialPage = await listAchievements({ limit: DEFAULT_PAGE_SIZE });
@@ -23,7 +24,9 @@ export default async function AchievementsPage() {
         title="Achievements"
         description="Awards, grants, scholarships and competition results earned by students, alumni and faculty."
       />
-      <AchievementsBrowser initialPage={initialPage} />
+      <PrerenderedQueryList>
+        <AchievementsBrowser initialPage={initialPage} />
+      </PrerenderedQueryList>
     </Container>
   );
 }

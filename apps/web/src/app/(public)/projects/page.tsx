@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Container, PageHeader } from "@/components/shared/page-header";
 import { ProjectsBrowser } from "@/features/projects/components/projects-browser";
 import { listProjects } from "@/features/projects/projects.repo";
+import { PrerenderedQueryList } from "@/components/shared/prerendered-query-list";
 import { listResearchAreas } from "@/features/research/research.repo";
 
 export const metadata: Metadata = {
@@ -26,7 +27,9 @@ export default async function ProjectsPage() {
         title="Projects and theses"
         description="Work built in our labs by undergraduates and graduate students, reviewed by faculty before it appears here."
       />
-      <ProjectsBrowser initialPage={initialPage} areas={areas} years={years} />
+      <PrerenderedQueryList>
+        <ProjectsBrowser initialPage={initialPage} areas={areas} years={years} />
+      </PrerenderedQueryList>
     </Container>
   );
 }

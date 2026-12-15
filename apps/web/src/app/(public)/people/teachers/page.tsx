@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { PeoplePage } from "@/features/people/components/people-page";
 import { buildPageMetadata } from "@/lib/seo";
 
-export const revalidate = 1800;
+export const revalidate = 3600;
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Supervisors",

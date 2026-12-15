@@ -404,14 +404,19 @@ export function LatticeCanvas({ className, bond = 17, reach = 110 }: Props) {
       ctx!.stroke();
     }
 
+    // The first-visit intro covers the hero until it starts docking; drawing under it only steals
+    // main-thread time from the intro animation, so the loop waits for the page to show through.
+    const covered = () =>
+      html.classList.contains("intro-play") && !html.classList.contains("intro-docking");
+
     function loop(now: number) {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || covered()) return;
       frame(now, true);
       raf = requestAnimationFrame(loop);
     }
     const wake = () => {
-      if (!raf && !reduce && visible && !document.hidden) {
+      if (!raf && !reduce && visible && !document.hidden && !covered()) {
         last = performance.now();
         raf = requestAnimationFrame(loop);
       }
@@ -436,6 +441,14 @@ export function LatticeCanvas({ className, bond = 17, reach = 110 }: Props) {
       if (phonons.length > 4) phonons.shift();
     };
 
+    const uncover = new MutationObserver(() => {
+      if (!covered()) {
+        uncover.disconnect();
+        wake();
+      }
+    });
+    if (covered()) uncover.observe(html, { attributes: true, attributeFilter: ["class"] });
+
     resize();
     const ro = new ResizeObserver(() => resize());
     ro.observe(host);
@@ -456,6 +469,7 @@ export function LatticeCanvas({ className, bond = 17, reach = 110 }: Props) {
     return () => {
       if (raf) cancelAnimationFrame(raf);
       watch?.disconnect();
+      uncover.disconnect();
       ro.disconnect();
       io.disconnect();
       host.removeEventListener("pointermove", track);

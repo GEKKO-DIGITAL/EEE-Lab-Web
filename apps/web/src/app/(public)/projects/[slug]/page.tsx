@@ -8,6 +8,11 @@ import { getResearchAreasByIds, toResearchPublic } from "@/features/research/res
 
 export const revalidate = 600;
 
+// Rendered on first visit, then served from the ISR cache (no build-time Firestore reads).
+export function generateStaticParams() {
+  return [];
+}
+
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
