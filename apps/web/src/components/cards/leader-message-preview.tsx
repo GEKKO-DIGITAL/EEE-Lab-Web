@@ -31,7 +31,8 @@ export function LeaderMessagePreview({
   seat,
   size,
 }: {
-  person: PersonPublic;
+  /** Only the fields the dialog shows; keeps full profiles out of the client payload. */
+  person: Pick<PersonPublic, "message" | "fullName" | "designation" | "staffId" | "slug">;
   seat?: string;
   size: "xl" | "lg" | "md";
 }) {
