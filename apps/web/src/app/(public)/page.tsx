@@ -22,7 +22,11 @@ import { LeaderCard } from "@/components/cards/leader-card";
 import { NewsCard } from "@/components/cards/news-card";
 import { PaperRow } from "@/components/cards/paper-row";
 import { ResearchCard } from "@/components/cards/research-card";
-import { HeroStatsDeck, type HeroStatItem } from "@/components/eee/hero-stats-deck";
+import {
+  HeroStatsDeck,
+  type HeroPublicationStats,
+  type HeroStatItem,
+} from "@/components/eee/hero-stats-deck";
 import { LatticeCanvas } from "@/components/eee/lattice-canvas";
 import { MaterialsWatermark } from "@/components/eee/materials-watermark";
 import { MoleculeField } from "@/components/eee/molecule-field";
@@ -136,6 +140,20 @@ async function Hero() {
     { id: "alumni", label: "Alumni", value: alumni.length, href: "/people/alumni" },
     { id: "countries", label: "Countries reached", value: countries, href: "/people/alumni" },
   ];
+  // Publication summary metrics — ISI / Scopus / quartile counts can be updated directly here once finalized.
+  const publicationStats: HeroPublicationStats = {
+    totalPapers: 80,
+    year: 2026,
+    yearPapers: 32,
+    quartiles: { q1: 15, q2: 17 },
+    categories: [
+      { label: "ISI", count: null, tone: "blue" },
+      { label: "Scopus", count: null, tone: "emerald" },
+      { label: "Q1", count: 15, tone: "amber" },
+      { label: "Q2", count: 17, tone: "violet" },
+    ],
+    href: "/papers",
+  };
   return (
     <section
       data-hero
@@ -170,7 +188,7 @@ async function Hero() {
             </Button>
           </div>
         </div>
-        <HeroStatsDeck items={stats} />
+        <HeroStatsDeck items={stats} publications={publicationStats} />
       </Container>
     </section>
   );
