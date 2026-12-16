@@ -391,7 +391,9 @@ export function parseElsevierScopusQuartile(raw: unknown): QuartileLookupResult 
   const list = Array.isArray(entries) ? entries : entries ? [entries] : [];
   if (list.length === 0) return null;
 
-  let maxPercentile = -1;
+  // Best subject percentile per CiteScore year. The quartile comes from the latest *complete* year
+  // (falling back to the latest in-progress one), never the best year in the journal's history.
+  const byYear = new Map<number, { pct: number; complete: boolean }>();
   let foundEntry = false;
 
   for (const entry of list) {
@@ -409,7 +411,11 @@ export function parseElsevierScopusQuartile(raw: unknown): QuartileLookupResult 
 
     for (const yi of yearInfos) {
       if (!yi || typeof yi !== "object") continue;
-      const infoList = (yi as Record<string, unknown>).citeScoreInformationList;
+      const yiRec = yi as Record<string, unknown>;
+      const yearNum = Number(yiRec["@year"]);
+      const year = Number.isFinite(yearNum) ? yearNum : 0;
+      const complete = String(yiRec["@status"] ?? "Complete").toLowerCase() === "complete";
+      const infoList = yiRec.citeScoreInformationList;
       const infos = Array.isArray(infoList) ? infoList : infoList ? [infoList] : [];
       for (const info of infos) {
         if (!info || typeof info !== "object") continue;
@@ -422,9 +428,9 @@ export function parseElsevierScopusQuartile(raw: unknown): QuartileLookupResult 
           for (const r of rankArr) {
             if (!r || typeof r !== "object") continue;
             const pct = Number((r as Record<string, unknown>).percentile);
-            if (Number.isFinite(pct) && pct >= 0 && pct <= 100 && pct > maxPercentile) {
-              maxPercentile = pct;
-            }
+            if (!Number.isFinite(pct) || pct < 0 || pct > 100) continue;
+            const prev = byYear.get(year);
+            if (!prev || pct > prev.pct) byYear.set(year, { pct, complete });
           }
         }
       }
@@ -432,11 +438,15 @@ export function parseElsevierScopusQuartile(raw: unknown): QuartileLookupResult 
   }
 
   if (!foundEntry) return null;
-  if (maxPercentile >= 0) {
-    const q = percentileToQuartile(maxPercentile);
+  const years = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
+  const chosen = years.find(([, v]) => v.complete) ?? years[0];
+  if (chosen) {
+    const [year, { pct }] = chosen;
+    const q = percentileToQuartile(pct);
+    const yearLabel = year > 0 ? ` ${year}` : "";
     return {
       quartile: q,
-      source: `Scopus CiteScore (${Math.round(maxPercentile)}th percentile → ${q})`,
+      source: `Scopus CiteScore${yearLabel} (${Math.round(pct)}th percentile → ${q})`,
     };
   }
   return { quartile: "scopus", source: "Scopus indexed" };

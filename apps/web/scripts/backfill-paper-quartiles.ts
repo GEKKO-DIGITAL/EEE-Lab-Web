@@ -152,9 +152,12 @@ async function main() {
   const apply = hasFlag("yes") && !hasFlag("dry-run");
   const overwrite = hasFlag("overwrite");
 
-  if (!CLARIVATE_API_KEY && !ELSEVIER_API_KEY) {
-    console.error("Neither CLARIVATE_API_KEY nor ELSEVIER_API_KEY is set in the environment.");
-    process.exit(1);
+  // Without a quartile API key, still backfill `doiNormalized` (needed by the duplicate-DOI check).
+  const quartileEnabled = Boolean(CLARIVATE_API_KEY || ELSEVIER_API_KEY);
+  if (!quartileEnabled) {
+    console.warn(
+      "Neither CLARIVATE_API_KEY nor ELSEVIER_API_KEY is set: only `doiNormalized` will be backfilled.",
+    );
   }
 
   const saPath = arg("service-account");
@@ -182,12 +185,11 @@ async function main() {
   }
 
   console.info(
-    `[backfill-quartiles] project=${project} mode=${apply ? "APPLY" : "DRY-RUN"} overwrite=${overwrite} providers=${[
-      CLARIVATE_API_KEY ? "clarivate" : null,
-      ELSEVIER_API_KEY ? "elsevier-scopus" : null,
-    ]
-      .filter(Boolean)
-      .join("+")}`,
+    `[backfill-quartiles] project=${project} mode=${apply ? "APPLY" : "DRY-RUN"} overwrite=${overwrite} providers=${
+      [CLARIVATE_API_KEY ? "clarivate" : null, ELSEVIER_API_KEY ? "elsevier-scopus" : null]
+        .filter(Boolean)
+        .join("+") || "none (doiNormalized only)"
+    }`,
   );
 
   const snap = await firestore.collection(COLLECTIONS.papers).get();
@@ -237,16 +239,16 @@ async function main() {
       };
     }
 
-    if (!doiNormalized) {
+    if (!doiNormalized || !quartileEnabled) {
       return {
         paper,
-        doiNormalized: null,
+        doiNormalized,
         issns: [],
         resolved: null,
         nextQuartile: paper.quartile ?? null,
         needsQuartileWrite: false,
-        needsDoiNormWrite: false,
-        reason: "no-doi",
+        needsDoiNormWrite,
+        reason: doiNormalized ? "quartile-skipped" : "no-doi",
       };
     }
 
@@ -302,6 +304,7 @@ async function main() {
     noDoi: 0,
     noIssn: 0,
     notIndexed: 0,
+    quartileSkipped: 0,
     quartileWrites: 0,
     doiNormWrites: 0,
   };
@@ -311,6 +314,7 @@ async function main() {
     else if (item.reason === "no-doi") counts.noDoi++;
     else if (item.reason === "no-issn") counts.noIssn++;
     else if (item.reason === "not-indexed") counts.notIndexed++;
+    else if (item.reason === "quartile-skipped") counts.quartileSkipped++;
 
     if (item.resolved) {
       counts[item.resolved.quartile]++;
