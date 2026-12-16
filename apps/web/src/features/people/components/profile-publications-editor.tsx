@@ -5,10 +5,13 @@ import Link from "next/link";
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 
 import {
+  PAPER_QUARTILE_LABEL,
   PAPER_TYPE_LABEL,
+  paperQuartile,
   PROFILE_PUBLICATION_TYPE_LABEL,
   profilePublicationType,
   type PaperPublic,
+  type PaperQuartile,
   type ProfilePublication,
   type ProfilePublicationType,
 } from "@eee/schemas";
@@ -47,6 +50,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { DoiLookupBar } from "@/features/papers/components/doi-lookup-bar";
 import { StringListField } from "@/features/people/components/string-list-field";
 import { useClientTablePage } from "@/features/people/components/use-client-table-page";
 
@@ -55,6 +59,7 @@ export type PublicationDraft = {
   title: string;
   year: string;
   type: ProfilePublicationType;
+  quartile: PaperQuartile | "";
   venue: string;
   doi: string;
   authors: string[];
@@ -80,6 +85,7 @@ function emptyDraft(): PublicationDraft {
     title: "",
     year: String(new Date().getFullYear()),
     type: "journal",
+    quartile: "",
     venue: "",
     doi: "",
     authors: [],
@@ -98,6 +104,7 @@ export function toPublicationDrafts(items: ProfilePublication[] | undefined): Pu
     title: p.title,
     year: String(p.year),
     type: p.type,
+    quartile: p.quartile ?? "",
     venue: p.venue ?? "",
     doi: p.doi ?? "",
     authors: Array.isArray(p.authors)
@@ -168,6 +175,7 @@ export function serializePublicationDrafts(
       title,
       year,
       type: d.type,
+      quartile: d.quartile || null,
       venue,
       doi,
       authors,
@@ -588,6 +596,24 @@ function PublicationFields({
 }) {
   return (
     <div className="flex flex-col gap-4">
+      <DoiLookupBar
+        compact
+        initialValue={draft.doi}
+        disabled={disabled}
+        onApply={(meta) => {
+          onChange({
+            ...(meta.title ? { title: meta.title } : {}),
+            ...(meta.year ? { year: String(meta.year) } : {}),
+            ...(meta.venue ? { venue: meta.venue } : {}),
+            ...(meta.type ? { type: meta.type } : {}),
+            ...(meta.quartile ? { quartile: meta.quartile } : {}),
+            ...(meta.doi ? { doi: meta.doi } : {}),
+            ...(meta.externalUrl ? { url: meta.externalUrl } : {}),
+            ...(meta.abstract ? { abstract: meta.abstract } : {}),
+            ...(meta.authors.length > 0 ? { authors: meta.authors } : {}),
+          });
+        }}
+      />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`pub-title-${draft.id}`}>Title</Label>
         <Input
@@ -600,7 +626,7 @@ function PublicationFields({
         />
       </div>
 
-      <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,9.5rem)_minmax(0,6.5rem)_minmax(0,1fr)]">
+      <div className="grid items-end gap-3 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`pub-type-${draft.id}`}>Type</Label>
           <Select
@@ -620,6 +646,29 @@ function PublicationFields({
             </SelectContent>
           </Select>
         </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={`pub-quartile-${draft.id}`}>Scopus quartile (optional)</Label>
+          <Select
+            value={draft.quartile || "none"}
+            disabled={disabled}
+            onValueChange={(v) => onChange({ quartile: v === "none" ? "" : (v as PaperQuartile) })}
+          >
+            <SelectTrigger id={`pub-quartile-${draft.id}`} className="w-full">
+              <SelectValue placeholder="None" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">None / Not indexed</SelectItem>
+              {paperQuartile.options.map((q) => (
+                <SelectItem key={q} value={q}>
+                  {PAPER_QUARTILE_LABEL[q]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`pub-year-${draft.id}`}>Year</Label>
           <Input

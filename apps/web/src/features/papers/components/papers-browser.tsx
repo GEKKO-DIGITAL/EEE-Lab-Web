@@ -14,7 +14,9 @@ import {
 } from "@eee/schemas";
 
 import type { ColumnDef } from "@/components/admin/data-table";
+import { PaperAuthorList } from "@/components/cards/paper-author-list";
 import { PaperRow } from "@/components/cards/paper-row";
+import { QuartileBadge } from "@/components/cards/quartile-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterChips } from "@/components/shared/filter-chips";
 import { PagedList } from "@/components/shared/paged-list";
@@ -28,7 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { joinNames } from "@/lib/format";
 import { keys } from "@/lib/query/keys";
 
 const hrefFor = (p: PaperPublic) => `/papers/${p.id}`;
@@ -50,8 +51,12 @@ const columns: ColumnDef<PaperPublic, unknown>[] = [
         >
           {row.original.title}
         </Link>
-        <p className="text-muted-foreground line-clamp-1 break-words text-xs md:hidden">
-          {joinNames(row.original.authorNames, 3)}
+        <p className="line-clamp-1 break-words text-xs md:hidden">
+          <PaperAuthorList
+            authors={row.original.authors}
+            authorNames={row.original.authorNames}
+            maxVisible={3}
+          />
         </p>
       </div>
     ),
@@ -60,9 +65,13 @@ const columns: ColumnDef<PaperPublic, unknown>[] = [
     id: "authors",
     header: "Authors",
     cell: ({ row }) => (
-      <span className="text-muted-foreground block max-w-[16rem] truncate">
-        {joinNames(row.original.authorNames, 3)}
-      </span>
+      <div className="max-w-[16rem] whitespace-normal text-xs">
+        <PaperAuthorList
+          authors={row.original.authors}
+          authorNames={row.original.authorNames}
+          maxVisible={3}
+        />
+      </div>
     ),
     meta: { className: "hidden md:table-cell" },
   },
@@ -80,12 +89,15 @@ const columns: ColumnDef<PaperPublic, unknown>[] = [
     id: "type",
     header: "Type",
     cell: ({ row }) => (
-      <Badge
-        variant="outline"
-        className="num h-5 rounded px-1.5 text-[10px] uppercase tracking-wider"
-      >
-        {PAPER_TYPE_LABEL[row.original.type]}
-      </Badge>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge
+          variant="outline"
+          className="num h-5 rounded px-1.5 text-[10px] uppercase tracking-wider"
+        >
+          {PAPER_TYPE_LABEL[row.original.type]}
+        </Badge>
+        <QuartileBadge quartile={row.original.quartile} />
+      </div>
     ),
     meta: { className: "hidden sm:table-cell" },
   },

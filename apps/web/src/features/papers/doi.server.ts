@@ -1,0 +1,214 @@
+import "server-only";
+
+import { normalizeDoi } from "@eee/schemas";
+
+import { env } from "@/env";
+import { cachedRead } from "@/lib/cache";
+
+import {
+  mergeDoiMetadata,
+  normalizeIssn,
+  parseClarivateQuartile,
+  parseDoiWork,
+  parseElsevierScopusQuartile,
+  parseOpenAlexWork,
+  type DoiLookupMetadata,
+  type QuartileLookupResult,
+} from "./doi-parser";
+
+const FETCH_TIMEOUT_MS = 5_000;
+const MAILTO = "mrsl.eee@iiuc.ac.bd";
+const USER_AGENT = `MRSL-Portal/1.0 (https://mrsl.iiuc.ac.bd; mailto:${MAILTO})`;
+/** Journal quartiles only update once per year; 30-day per-ISSN caching minimizes API calls. */
+const ISSN_CACHE_SECONDS = 30 * 24 * 60 * 60;
+
+class DoiNotFoundError extends Error {
+  constructor() {
+    super("DOI metadata not found");
+  }
+}
+
+class IssnQuartileMissError extends Error {
+  constructor() {
+    super("ISSN quartile not resolved");
+  }
+}
+
+async function fetchFromCrossref(doi: string): Promise<DoiLookupMetadata | null> {
+  const res = await fetch(`https://api.crossref.org/works/${encodeURIComponent(doi)}`, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": USER_AGENT,
+    },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const json = (await res.json()) as { message?: unknown };
+  return parseDoiWork(json?.message, doi);
+}
+
+async function fetchFromOpenAlex(doi: string): Promise<DoiLookupMetadata | null> {
+  const url = `https://api.openalex.org/works/https://doi.org/${encodeURIComponent(doi)}?mailto=${encodeURIComponent(MAILTO)}`;
+  const res = await fetch(url, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": USER_AGENT,
+    },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const json = (await res.json()) as unknown;
+  return parseOpenAlexWork(json, doi);
+}
+
+async function fetchFromDoiOrg(doi: string): Promise<DoiLookupMetadata | null> {
+  const res = await fetch(`https://doi.org/${encodeURIComponent(doi)}`, {
+    headers: {
+      Accept: "application/vnd.citationstyles.csl+json",
+      "User-Agent": USER_AGENT,
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const json = (await res.json()) as unknown;
+  return parseDoiWork(json, doi);
+}
+
+async function fetchClarivateByIssn(issn: string): Promise<QuartileLookupResult | null> {
+  if (!env.CLARIVATE_API_KEY) return null;
+  const res = await fetch(
+    `https://api.clarivate.com/apis/wos-journals/v1/journals?q=${encodeURIComponent(issn)}`,
+    {
+      headers: {
+        Accept: "application/json",
+        "X-ApiKey": env.CLARIVATE_API_KEY,
+      },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) return null;
+  return parseClarivateQuartile((await res.json()) as unknown);
+}
+
+async function fetchElsevierScopusByIssn(issn: string): Promise<QuartileLookupResult | null> {
+  if (!env.ELSEVIER_API_KEY) return null;
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-ELS-APIKey": env.ELSEVIER_API_KEY,
+  };
+  if (env.ELSEVIER_INSTTOKEN) headers["X-ELS-Insttoken"] = env.ELSEVIER_INSTTOKEN;
+
+  const res = await fetch(
+    `https://api.elsevier.com/content/serial/title/issn/${encodeURIComponent(issn)}?view=CITESCORE`,
+    {
+      headers,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) return null;
+  return parseElsevierScopusQuartile((await res.json()) as unknown);
+}
+
+/**
+ * Resolves official journal quartile by ISSN with 30-day caching:
+ * Priority 1: Clarivate Web of Science Journals API (ISI JIF Q1–Q4)
+ * Priority 2: Elsevier Scopus Serial Title API (CiteScore percentile -> Q1–Q4 / Scopus)
+ * Throws on miss so temporary errors or missing keys are never negative-cached.
+ */
+const lookupIssnQuartileCached = cachedRead(
+  ["issn-quartile"],
+  async (issn: string): Promise<QuartileLookupResult> => {
+    try {
+      const clarivate = await fetchClarivateByIssn(issn);
+      if (clarivate) return clarivate;
+    } catch {
+      // fall through to Elsevier Scopus
+    }
+    try {
+      const scopus = await fetchElsevierScopusByIssn(issn);
+      if (scopus) return scopus;
+    } catch {
+      // fall through to miss
+    }
+    throw new IssnQuartileMissError();
+  },
+  { tags: ["issn-quartile"], revalidate: ISSN_CACHE_SECONDS },
+);
+
+async function resolveQuartileForIssns(
+  issns: readonly string[],
+): Promise<QuartileLookupResult | null> {
+  // Fast zero-cost exit when no official API keys are configured.
+  if (!env.CLARIVATE_API_KEY && !env.ELSEVIER_API_KEY) return null;
+  for (const raw of issns.slice(0, 2)) {
+    const issn = normalizeIssn(raw);
+    if (!issn) continue;
+    try {
+      return await lookupIssnQuartileCached(issn);
+    } catch {
+      // try next ISSN (e.g. electronic vs print)
+    }
+  }
+  return null;
+}
+
+/**
+ * Queries Crossref and OpenAlex in parallel (same latency as a single lookup, higher abstract fill
+ * rate for IEEE/Elsevier), falling back to doi.org CSL-JSON only if both miss.
+ * Throws on total miss so `unstable_cache` never caches temporary failures for 24h.
+ */
+const lookupDoiCached = cachedRead(
+  ["doi-metadata"],
+  async (normalizedDoi: string): Promise<DoiLookupMetadata> => {
+    const [crossrefRes, openAlexRes] = await Promise.allSettled([
+      fetchFromCrossref(normalizedDoi),
+      fetchFromOpenAlex(normalizedDoi),
+    ]);
+    const crossref = crossrefRes.status === "fulfilled" ? crossrefRes.value : null;
+    const openAlex = openAlexRes.status === "fulfilled" ? openAlexRes.value : null;
+
+    const merged = mergeDoiMetadata(crossref, openAlex);
+    if (merged) return merged;
+
+    try {
+      const doiOrg = await fetchFromDoiOrg(normalizedDoi);
+      if (doiOrg) return doiOrg;
+    } catch {
+      // ignore and throw sentinel below
+    }
+
+    throw new DoiNotFoundError();
+  },
+  { tags: ["doi-metadata"], revalidate: 86_400 },
+);
+
+/** Fetch bibliographic metadata for a validated DOI (+ 30d-cached ISSN quartile when keys are configured). */
+export async function lookupDoiMetadata(rawDoi: string): Promise<DoiLookupMetadata | null> {
+  const normalized = normalizeDoi(rawDoi);
+  if (!normalized) return null;
+  let metadata: DoiLookupMetadata;
+  try {
+    metadata = await lookupDoiCached(normalized);
+  } catch (err) {
+    if (err instanceof DoiNotFoundError) return null;
+    return null;
+  }
+
+  if (metadata.issns.length > 0 && !metadata.quartile) {
+    const resolved = await resolveQuartileForIssns(metadata.issns);
+    if (resolved) {
+      return {
+        ...metadata,
+        quartile: resolved.quartile,
+        quartileSource: resolved.source,
+      };
+    }
+  }
+  return metadata;
+}

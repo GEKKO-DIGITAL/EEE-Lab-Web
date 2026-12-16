@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, Pencil, Plus } from "lucide-react";
+import { BookOpen, Plus } from "lucide-react";
 
-import { PAPER_TYPE_LABEL } from "@eee/schemas";
+import { can } from "@eee/rbac";
+import { isPaperOnAuthorProfile, PAPER_TYPE_LABEL } from "@eee/schemas";
 
+import { QuartileBadge } from "@/components/cards/quartile-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PortalPageHeader } from "@/components/shared/portal-page";
 import { StatusPill } from "@/components/shared/status-pill";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { MyPaperRowActions } from "@/features/papers/components/my-paper-row-actions";
 import { listPapers, listPapersForAuthorAll } from "@/features/papers/papers.repo";
 import { requirePermission } from "@/lib/auth/guards";
 import { joinNames } from "@/lib/format";
@@ -24,31 +28,50 @@ export default async function TeachPapersPage() {
   const seen = new Set(authored.map((p) => p.id));
   const extra = created.items.filter((p) => !seen.has(p.id));
   const rows = [
-    ...authored.map((p) => ({
-      id: p.id,
-      title: p.title,
-      year: p.year,
-      type: p.type,
-      venue: p.venue,
-      status: p.status,
-      authorNames: p.authorNames,
-    })),
+    ...authored.map((p) => {
+      const isSubmitter = p.createdBy === user.uid;
+      const onMyProfile = user.personId ? isPaperOnAuthorProfile(p, user.personId) : false;
+      const canDelete = isSubmitter || can(user.role, "papers:delete");
+      return {
+        id: p.id,
+        title: p.title,
+        year: p.year,
+        createdAt: p.createdAt,
+        type: p.type,
+        quartile: p.quartile ?? null,
+        venue: p.venue,
+        status: p.status,
+        authorNames: p.authorNames,
+        isTaggedAuthor: true,
+        isSubmitter,
+        onMyProfile,
+        canEdit: true,
+        canDelete,
+      };
+    }),
     ...extra.map((p) => ({
       id: p.id,
       title: p.title,
       year: p.year,
+      createdAt: p.createdAt,
       type: p.type,
+      quartile: p.quartile ?? null,
       venue: p.venue,
       status: p.status,
       authorNames: p.authorNames,
+      isTaggedAuthor: false,
+      isSubmitter: true,
+      onMyProfile: false,
+      canEdit: true,
+      canDelete: true,
     })),
-  ];
+  ].sort((a, b) => b.year - a.year || b.createdAt.localeCompare(a.createdAt));
 
   return (
     <div className="flex flex-col gap-6">
       <PortalPageHeader
         title="My papers"
-        description="Publications you've authored or added. Published papers appear on the public site and on each author's profile."
+        description="Publications you've authored, added, or been tagged on. Use the three-dot menu to add or remove any tagged paper from your public profile."
         action={
           <Button asChild size="sm" className="press">
             <Link href="/portal/teach/papers/new">
@@ -78,16 +101,35 @@ export default async function TeachPapersPage() {
               >
                 <span className="num text-muted-foreground w-12 shrink-0 text-sm">{p.year}</span>
                 <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-auto">
-                  <Link
-                    href={
-                      p.status === "published"
-                        ? `/papers/${p.id}`
-                        : `/portal/teach/papers/${p.id}/edit`
-                    }
-                    className="hover:text-primary line-clamp-1 text-[15px] font-medium"
-                  >
-                    {p.title}
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Link
+                      href={
+                        p.status === "published"
+                          ? `/papers/${p.id}`
+                          : `/portal/teach/papers/${p.id}/edit`
+                      }
+                      className="hover:text-primary line-clamp-1 text-[15px] font-medium"
+                    >
+                      {p.title}
+                    </Link>
+                    <QuartileBadge quartile={p.quartile} />
+                    {p.isTaggedAuthor && !p.onMyProfile ? (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-500/40 bg-amber-500/10 text-[10px] font-medium text-amber-800 dark:text-amber-300"
+                      >
+                        Tagged · Not on profile
+                      </Badge>
+                    ) : null}
+                    {p.isTaggedAuthor && p.onMyProfile && !p.isSubmitter ? (
+                      <Badge
+                        variant="secondary"
+                        className="bg-emerald-500/10 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+                      >
+                        On your profile
+                      </Badge>
+                    ) : null}
+                  </div>
                   <p className="text-muted-foreground truncate text-xs">
                     {joinNames(p.authorNames, 4)}
                     {p.venue ? ` · ${p.venue}` : ""} · {PAPER_TYPE_LABEL[p.type]}
@@ -95,11 +137,16 @@ export default async function TeachPapersPage() {
                 </div>
                 <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
                   <StatusPill status={p.status} />
-                  <Button variant="ghost" size="icon" asChild aria-label="Edit">
-                    <Link href={`/portal/teach/papers/${p.id}/edit`}>
-                      <Pencil className="size-4" />
-                    </Link>
-                  </Button>
+                  <MyPaperRowActions
+                    paperId={p.id}
+                    title={p.title}
+                    status={p.status}
+                    editHref={`/portal/teach/papers/${p.id}/edit`}
+                    isTaggedAuthor={p.isTaggedAuthor}
+                    onMyProfile={p.onMyProfile}
+                    canEdit={p.canEdit}
+                    canDelete={p.canDelete}
+                  />
                 </div>
               </div>
             ))}

@@ -5,6 +5,7 @@ import {
   COLLECTIONS,
   computePositionRank,
   labRole,
+  paperQuartile,
   profilePublicationType,
   type LabRole,
   type LeadershipGroup,
@@ -84,6 +85,7 @@ function asPublications(value: unknown): NonNullable<PersonPublic["researchPubli
     }
     const raw = item as Record<string, unknown>;
     const parsedType = profilePublicationType.safeParse(raw.type);
+    const parsedQuartile = paperQuartile.safeParse(raw.quartile);
     const rawUrl = typeof raw.url === "string" ? raw.url.trim() : "";
     const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
     const authors = Array.isArray(raw.authors)
@@ -101,6 +103,7 @@ function asPublications(value: unknown): NonNullable<PersonPublic["researchPubli
       title: (raw.title as string).trim(),
       year: raw.year as number,
       type: parsedType.success ? parsedType.data : "other",
+      quartile: parsedQuartile.success ? parsedQuartile.data : null,
       venue: typeof raw.venue === "string" ? raw.venue.trim() : "",
       doi: typeof raw.doi === "string" ? raw.doi.trim() : "",
       authors,
@@ -837,4 +840,65 @@ export async function listPeopleAdmin(params: {
   );
   const page = toPage(rows, params.limit, ORDER_BY_NAME);
   return { ...page, items: page.items.map(hydratePersonDefaults) };
+}
+
+export type PortalMemberSearchHit = {
+  id: string;
+  fullName: string;
+  slug: string;
+  type: PersonType;
+  mentor: boolean;
+  batch: string | null;
+  studentId: string | null;
+  designation: string | null;
+};
+
+/**
+ * Fast, single-query search across all MRSL members (Students, Alumni, Mentors,
+ * Supervisors, Advisors) using the deployed `people(searchTokens, sortName)` index.
+ */
+export async function searchPortalMembers(q: string, limit = 8): Promise<PortalMemberSearchHit[]> {
+  const trimmed = q.trim();
+  const capped = Math.min(Math.max(limit, 1), 15);
+  const col = await peopleCol();
+
+  const toHit = (raw: Person): PortalMemberSearchHit => {
+    const p = hydratePersonDefaults(raw);
+    return {
+      id: p.id,
+      fullName: p.fullName,
+      slug: p.slug,
+      type: p.type,
+      mentor: p.type === "alumni" && Boolean(p.mentor),
+      batch: p.batch ?? null,
+      studentId: p.studentId ?? null,
+      designation: p.designation ?? null,
+    };
+  };
+
+  if (!trimmed) {
+    const rows = await col.query({ orderBy: ORDER_BY_NAME, limit: capped * 2 });
+    return rows
+      .filter((r) => r.visibility !== "hidden")
+      .slice(0, capped)
+      .map(toHit);
+  }
+
+  const { primary, fallback } = queryTokens(trimmed);
+  let rows = await col.query({
+    where: [["searchTokens", "array-contains", primary]],
+    orderBy: ORDER_BY_NAME,
+    limit: capped * 2,
+  });
+  if (rows.length === 0 && fallback) {
+    rows = await col.query({
+      where: [["searchTokens", "array-contains", fallback]],
+      orderBy: ORDER_BY_NAME,
+      limit: capped * 2,
+    });
+  }
+  return rows
+    .filter((r) => r.visibility !== "hidden")
+    .slice(0, capped)
+    .map(toHit);
 }

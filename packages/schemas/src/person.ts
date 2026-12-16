@@ -14,6 +14,7 @@ import {
   yearSchema,
 } from "./common";
 import { mediaIdSchema } from "./media";
+import { paperQuartile } from "./paper";
 
 export const personType = z.enum(["student", "alumni", "teacher", "staff"]);
 export type PersonType = z.infer<typeof personType>;
@@ -255,6 +256,7 @@ export const profilePublicationSchema = z.object({
   title: z.string().trim().min(1, "Enter a publication title").max(400),
   year: z.coerce.number().int().min(1950).max(2100),
   type: profilePublicationType.default("journal"),
+  quartile: paperQuartile.nullable().optional(),
   venue: z.string().trim().max(240).optional().or(z.literal("")),
   doi: z.string().trim().max(120).optional().or(z.literal("")),
   authors: z.array(z.string().trim().min(1).max(120)).max(30).optional(),

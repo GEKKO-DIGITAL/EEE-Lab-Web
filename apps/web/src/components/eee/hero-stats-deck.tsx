@@ -17,7 +17,7 @@ export type HeroStatItem = {
 export type HeroPublicationCategory = {
   label: string;
   count?: number | null;
-  tone: "blue" | "emerald" | "amber" | "violet";
+  tone: "blue" | "emerald" | "amber" | "violet" | "cyan" | "slate";
 };
 
 export type HeroPublicationStats = {
@@ -27,6 +27,8 @@ export type HeroPublicationStats = {
   quartiles: {
     q1: number;
     q2: number;
+    q3?: number;
+    q4?: number;
   };
   categories: HeroPublicationCategory[];
   href: string;
@@ -48,6 +50,14 @@ const CATEGORY_TONES: Record<HeroPublicationCategory["tone"], { pill: string; do
   violet: {
     pill: "border-violet-300/35 bg-violet-400/15 text-violet-100",
     dot: "bg-violet-300",
+  },
+  cyan: {
+    pill: "border-cyan-300/35 bg-cyan-400/15 text-cyan-100",
+    dot: "bg-cyan-300",
+  },
+  slate: {
+    pill: "border-slate-300/30 bg-slate-300/10 text-slate-200",
+    dot: "bg-slate-300",
   },
 };
 
@@ -89,12 +99,41 @@ export function HeroStatsDeck({
   items: HeroStatItem[];
   publications?: HeroPublicationStats;
 }) {
-  const quartileTotal = publications ? publications.quartiles.q1 + publications.quartiles.q2 : 0;
-  const q1Pct =
-    publications && quartileTotal > 0
-      ? Number(((publications.quartiles.q1 / quartileTotal) * 100).toFixed(1))
-      : 0;
-  const q2Pct = publications && quartileTotal > 0 ? Number((100 - q1Pct).toFixed(1)) : 0;
+  const q1 = publications?.quartiles.q1 ?? 0;
+  const q2 = publications?.quartiles.q2 ?? 0;
+  const q3 = publications?.quartiles.q3 ?? 0;
+  const q4 = publications?.quartiles.q4 ?? 0;
+  const quartileTotal = q1 + q2 + q3 + q4;
+  const pct = (n: number) =>
+    quartileTotal > 0 ? Number(((n / quartileTotal) * 100).toFixed(1)) : 0;
+  const q1Pct = pct(q1);
+  const q2Pct = pct(q2);
+  const q3Pct = pct(q3);
+  const q4Pct = pct(q4);
+  const quartileSegments = [
+    {
+      key: "Q1",
+      count: q1,
+      pct: q1Pct,
+      text: "text-amber-200",
+      bar: "from-amber-400 to-orange-400",
+    },
+    {
+      key: "Q2",
+      count: q2,
+      pct: q2Pct,
+      text: "text-violet-200",
+      bar: "from-violet-400 to-indigo-400",
+    },
+    { key: "Q3", count: q3, pct: q3Pct, text: "text-cyan-200", bar: "from-cyan-400 to-sky-400" },
+    {
+      key: "Q4",
+      count: q4,
+      pct: q4Pct,
+      text: "text-slate-200",
+      bar: "from-slate-300 to-slate-400",
+    },
+  ] as const;
 
   return (
     <Spotlight
@@ -209,7 +248,7 @@ export function HeroStatsDeck({
                       Research Publications
                     </span>
                     <span className="text-[11px] text-sky-200/70">
-                      Indexed journals &amp; {publications.year} quartile mix
+                      Indexed journals &amp; quartile mix
                     </span>
                   </div>
                 </div>
@@ -247,33 +286,42 @@ export function HeroStatsDeck({
               {quartileTotal > 0 ? (
                 <div className="flex flex-col gap-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px]">
-                    <span className="font-medium text-amber-200">
-                      Q1: {publications.quartiles.q1}{" "}
-                      <span className="text-sky-200/70">({q1Pct}%)</span>
-                    </span>
-                    <span className="font-medium text-violet-200">
-                      Q2: {publications.quartiles.q2}{" "}
-                      <span className="text-sky-200/70">({q2Pct}%)</span>
-                    </span>
+                    {quartileSegments.map((seg) => (
+                      <span key={seg.key} className={cn("font-medium", seg.text)}>
+                        {seg.key}: {seg.count}
+                        {seg.count > 0 ? (
+                          <>
+                            {" "}
+                            <span className="text-sky-200/70">({seg.pct}%)</span>
+                          </>
+                        ) : null}
+                      </span>
+                    ))}
                   </div>
                   <div
                     className="flex h-2 w-full overflow-hidden rounded-full bg-white/10"
                     role="img"
-                    aria-label={`${publications.year} quartile distribution: Q1 ${publications.quartiles.q1} (${q1Pct}%), Q2 ${publications.quartiles.q2} (${q2Pct}%)`}
+                    aria-label={`${publications.year} quartile distribution: ${quartileSegments
+                      .map((seg) => `${seg.key} ${seg.count} (${seg.pct}%)`)
+                      .join(", ")}`}
                   >
-                    <span
-                      className="h-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-500"
-                      style={{ width: `${q1Pct}%` }}
-                    />
-                    <span
-                      className="h-full bg-gradient-to-r from-violet-400 to-indigo-400 transition-all duration-500"
-                      style={{ width: `${q2Pct}%` }}
-                    />
+                    {quartileSegments.map((seg) =>
+                      seg.count > 0 ? (
+                        <span
+                          key={seg.key}
+                          className={cn(
+                            "h-full bg-gradient-to-r transition-all duration-500",
+                            seg.bar,
+                          )}
+                          style={{ width: `${seg.pct}%` }}
+                        />
+                      ) : null,
+                    )}
                   </div>
                 </div>
               ) : null}
 
-              {/* Category / Indexing badges (ISI, Scopus, Q1, Q2) */}
+              {/* Category / Indexing badges (ISI, Scopus, Q1–Q4) */}
               {publications.categories.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   {publications.categories.map((cat) => {

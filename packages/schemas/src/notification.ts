@@ -64,6 +64,7 @@ export const notificationEventType = z.enum([
   "opportunity.moderated",
   "opportunity.application_received",
   "paper.published",
+  "paper.tagged",
   "achievement.awarded",
   "research.head_assigned",
   "account.approved",
