@@ -234,6 +234,35 @@ describe("ISSN -> Clarivate ISI & Elsevier Scopus quartile parsers", () => {
     });
     expect(indexedOnly).toEqual({ quartile: "scopus", source: "Scopus indexed" });
   });
+
+  it("uses the latest complete CiteScore year, not the best historical year", () => {
+    const year = (y: string, status: string, pct: string) => ({
+      "@year": y,
+      "@status": status,
+      citeScoreInformationList: [
+        { citeScoreInfo: [{ citeScoreSubjectRank: [{ percentile: pct }] }] },
+      ],
+    });
+    const res = parseElsevierScopusQuartile({
+      "serial-metadata-response": {
+        entry: [
+          {
+            citeScoreYearInfoList: {
+              citeScoreYearInfo: [
+                year("2025", "In-Progress", "91"),
+                year("2024", "Complete", "55"),
+                year("2019", "Complete", "95"),
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(res).toEqual({
+      quartile: "Q2",
+      source: "Scopus CiteScore 2024 (55th percentile → Q2)",
+    });
+  });
 });
 
 describe("matchesAuthorName", () => {
