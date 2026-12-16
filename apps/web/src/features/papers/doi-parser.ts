@@ -458,7 +458,7 @@ export function parseElsevierScopusQuartile(raw: unknown): QuartileLookupResult 
     const yearLabel = year > 0 ? ` ${year}` : "";
     return {
       quartile: q,
-      source: `Scopus CiteScore${yearLabel} (${Math.round(pct)}th percentile → ${q})`,
+      source: `Scopus CiteScore${yearLabel} (percentile ${Math.round(pct)} → ${q})`,
     };
   }
   return { quartile: "scopus", source: "Scopus indexed" };
