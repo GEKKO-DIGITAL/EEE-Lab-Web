@@ -17,7 +17,7 @@ export type HeroStatItem = {
 export type HeroPublicationCategory = {
   label: string;
   count?: number | null;
-  tone: "blue" | "emerald" | "amber" | "violet" | "cyan" | "slate";
+  tone: "blue" | "emerald" | "amber" | "violet" | "cyan" | "slate" | "orange";
 };
 
 export type HeroQuartileBar = {
@@ -58,6 +58,10 @@ const CATEGORY_TONES: Record<HeroPublicationCategory["tone"], { pill: string; do
   cyan: {
     pill: "border-cyan-300/35 bg-cyan-400/15 text-cyan-100",
     dot: "bg-cyan-300",
+  },
+  orange: {
+    pill: "border-orange-300/35 bg-orange-400/15 text-orange-100",
+    dot: "bg-orange-300",
   },
   slate: {
     pill: "border-slate-300/30 bg-slate-300/10 text-slate-200",

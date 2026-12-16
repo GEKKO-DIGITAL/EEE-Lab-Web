@@ -1,7 +1,7 @@
 /**
  * Backfill journal quartiles for existing papers (DOI -> Crossref/OpenAlex ISSN), each index separately:
  *   - `isiQuartile` from Clarivate JCR (needs CLARIVATE_API_KEY)
- *   - `quartile` (Scopus) from Elsevier CiteScore (needs ELSEVIER_API_KEY)
+ *   - `quartile` (Scopus) from Elsevier CiteScore of the paper's publication year (needs ELSEVIER_API_KEY)
  * plus `doiNormalized` (always) and `searchTokens`.
  *
  * Preview (0 writes):
@@ -30,8 +30,10 @@ import {
   normalizeIssn,
   parseClarivateQuartile,
   parseDoiWork,
-  parseElsevierScopusQuartile,
+  parseElsevierCiteScoreYears,
   parseOpenAlexWork,
+  pickScopusQuartile,
+  type CiteScoreYear,
   type DoiLookupMetadata,
   type IsiQuartileLookupResult,
   type QuartileLookupResult,
@@ -101,7 +103,7 @@ async function fetchClarivateByIssn(issn: string): Promise<IsiQuartileLookupResu
   }
 }
 
-async function fetchElsevierByIssn(issn: string): Promise<QuartileLookupResult | null> {
+async function fetchElsevierByIssn(issn: string): Promise<CiteScoreYear[] | null> {
   if (!ELSEVIER_API_KEY) return null;
   try {
     const headers: Record<string, string> = {
@@ -117,7 +119,7 @@ async function fetchElsevierByIssn(issn: string): Promise<QuartileLookupResult |
       },
     );
     if (!res.ok) return null;
-    return parseElsevierScopusQuartile((await res.json()) as unknown);
+    return parseElsevierCiteScoreYears((await res.json()) as unknown);
   } catch {
     return null;
   }
@@ -199,7 +201,7 @@ async function main() {
 
   // Each unique (index, ISSN) pair is queried once across all papers.
   const isiCache = new Map<string, Promise<IsiQuartileLookupResult | null>>();
-  const scopusCache = new Map<string, Promise<QuartileLookupResult | null>>();
+  const scopusCache = new Map<string, Promise<CiteScoreYear[] | null>>();
   function once<T>(
     cache: Map<string, Promise<T | null>>,
     issn: string,
@@ -239,12 +241,14 @@ async function main() {
     const issns = await fetchIssnsForDoi(doiNormalized);
     if (issns.length === 0) return { ...base, reason: "no-issn" };
 
-    const [isi, scopus] = await Promise.all([
+    const [isi, scopusYears] = await Promise.all([
       wantIsi ? firstHit(issns, (i) => once(isiCache, i, () => fetchClarivateByIssn(i))) : null,
       wantScopus
         ? firstHit(issns, (i) => once(scopusCache, i, () => fetchElsevierByIssn(i)))
         : null,
     ]);
+    // Scopus quartile of the paper's publication year (nearest complete year when not ranked yet).
+    const scopus = scopusYears ? pickScopusQuartile(scopusYears, paper.year) : null;
     const entry: PlanEntry = { ...base, reason: "not-indexed" };
     if (isi && isi.quartile !== paper.isiQuartile) entry.isi = isi;
     if (scopus && scopus.quartile !== paper.quartile) entry.scopus = scopus;

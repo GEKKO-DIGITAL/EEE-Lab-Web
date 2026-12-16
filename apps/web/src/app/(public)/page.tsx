@@ -156,7 +156,7 @@ async function Hero() {
     ],
     categories: [
       { label: "ISI", count: pubMetrics.isi.total, tone: "blue" },
-      { label: "Scopus", count: pubMetrics.scopus.total, tone: "emerald" },
+      { label: "Scopus", count: pubMetrics.scopus.total, tone: "orange" },
     ],
     href: "/papers",
   };

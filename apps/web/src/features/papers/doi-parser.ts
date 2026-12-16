@@ -391,11 +391,15 @@ export function parseClarivateQuartile(raw: unknown): IsiQuartileLookupResult | 
   return { quartile: best, source: `Clarivate JCR (${best})` };
 }
 
+/** Best subject CiteScore percentile of a journal in one CiteScore year. */
+export type CiteScoreYear = { year: number; pct: number; complete: boolean };
+
 /**
- * Parses Elsevier Scopus Serial Title API (`/content/serial/title/issn/{ISSN}?view=CITESCORE`).
- * Maps highest subject CiteScore percentile (75–99 = Q1, 50–74 = Q2, 25–49 = Q3, 0–24 = Q4).
+ * Parses Elsevier Scopus Serial Title API (`/content/serial/title/issn/{ISSN}?view=CITESCORE`)
+ * into the journal's best subject percentile per CiteScore year (newest first).
+ * Returns null when the journal is not in Scopus; an empty list means indexed without CiteScore.
  */
-export function parseElsevierScopusQuartile(raw: unknown): QuartileLookupResult | null {
+export function parseElsevierCiteScoreYears(raw: unknown): CiteScoreYear[] | null {
   if (!raw || typeof raw !== "object") return null;
   const root = (raw as Record<string, unknown>)["serial-metadata-response"];
   if (!root || typeof root !== "object") return null;
@@ -403,8 +407,6 @@ export function parseElsevierScopusQuartile(raw: unknown): QuartileLookupResult 
   const list = Array.isArray(entries) ? entries : entries ? [entries] : [];
   if (list.length === 0) return null;
 
-  // Best subject percentile per CiteScore year. The quartile comes from the latest *complete* year
-  // (falling back to the latest in-progress one), never the best year in the journal's history.
   const byYear = new Map<number, { pct: number; complete: boolean }>();
   let foundEntry = false;
 
@@ -450,18 +452,47 @@ export function parseElsevierScopusQuartile(raw: unknown): QuartileLookupResult 
   }
 
   if (!foundEntry) return null;
-  const years = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
-  const chosen = years.find(([, v]) => v.complete) ?? years[0];
-  if (chosen) {
-    const [year, { pct }] = chosen;
-    const q = percentileToQuartile(pct);
-    const yearLabel = year > 0 ? ` ${year}` : "";
-    return {
-      quartile: q,
-      source: `Scopus CiteScore${yearLabel} (percentile ${Math.round(pct)} → ${q})`,
-    };
+  return [...byYear.entries()].map(([year, v]) => ({ year, ...v })).sort((a, b) => b.year - a.year);
+}
+
+/**
+ * Scopus quartile for a paper: the journal's CiteScore ranking in the paper's publication year,
+ * as academic reporting expects. When that year has no complete ranking (the current year, or a
+ * year outside the journal's coverage) the nearest complete year is used; without a publication
+ * year, the latest complete year. Percentile 75–99 = Q1, 50–74 = Q2, 25–49 = Q3, 0–24 = Q4.
+ */
+export function pickScopusQuartile(
+  years: readonly CiteScoreYear[],
+  pubYear?: number | null,
+): QuartileLookupResult {
+  const complete = years.filter((y) => y.complete);
+  const pool = complete.length > 0 ? complete : years;
+  if (pool.length === 0) return { quartile: "scopus", source: "Scopus indexed" };
+
+  let chosen = pool[0]!; // newest
+  if (pubYear) {
+    for (const y of pool) {
+      const d = Math.abs(y.year - pubYear);
+      const best = Math.abs(chosen.year - pubYear);
+      // Closest year wins; on a tie prefer the earlier one (the ranking known at publication).
+      if (d < best || (d === best && y.year < chosen.year)) chosen = y;
+    }
   }
-  return { quartile: "scopus", source: "Scopus indexed" };
+  const q = percentileToQuartile(chosen.pct);
+  const yearLabel = chosen.year > 0 ? ` ${chosen.year}` : "";
+  return {
+    quartile: q,
+    source: `Scopus CiteScore${yearLabel} (percentile ${Math.round(chosen.pct)} → ${q})`,
+  };
+}
+
+/** Convenience: parse a Serial Title response and pick the quartile for `pubYear`. */
+export function parseElsevierScopusQuartile(
+  raw: unknown,
+  pubYear?: number | null,
+): QuartileLookupResult | null {
+  const years = parseElsevierCiteScoreYears(raw);
+  return years ? pickScopusQuartile(years, pubYear) : null;
 }
 
 const ACADEMIC_TITLES = new Set(["dr", "prof", "professor", "engr", "mr", "ms", "mrs", "miss"]);
