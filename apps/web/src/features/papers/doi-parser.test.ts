@@ -9,6 +9,7 @@ import {
   parseClarivateQuartile,
   parseDoiWork,
   parseElsevierScopusQuartile,
+  pickScopusQuartile,
   parseOpenAlexWork,
   percentileToQuartile,
   reconstructOpenAlexAbstract,
@@ -235,7 +236,7 @@ describe("ISSN -> Clarivate ISI & Elsevier Scopus quartile parsers", () => {
     expect(indexedOnly).toEqual({ quartile: "scopus", source: "Scopus indexed" });
   });
 
-  it("uses the latest complete CiteScore year, not the best historical year", () => {
+  it("without a publication year, uses the latest complete CiteScore year", () => {
     const year = (y: string, status: string, pct: string) => ({
       "@year": y,
       "@status": status,
@@ -262,6 +263,33 @@ describe("ISSN -> Clarivate ISI & Elsevier Scopus quartile parsers", () => {
       quartile: "Q2",
       source: "Scopus CiteScore 2024 (percentile 55 → Q2)",
     });
+  });
+
+  it("uses the CiteScore of the paper's publication year, falling back to the nearest complete year", () => {
+    // Materials Today Communications-like history: Q2 until 2024, Q1 from 2025.
+    const years = [
+      { year: 2026, pct: 85, complete: false },
+      { year: 2025, pct: 80, complete: true },
+      { year: 2024, pct: 72, complete: true },
+      { year: 2021, pct: 58, complete: true },
+      { year: 2016, pct: 39, complete: true },
+    ];
+    // Exact publication year.
+    expect(pickScopusQuartile(years, 2024).quartile).toBe("Q2");
+    expect(pickScopusQuartile(years, 2025).quartile).toBe("Q1");
+    expect(pickScopusQuartile(years, 2021)).toEqual({
+      quartile: "Q2",
+      source: "Scopus CiteScore 2021 (percentile 58 → Q2)",
+    });
+    // Current year is still in progress: latest complete year.
+    expect(pickScopusQuartile(years, 2026).source).toContain("2025");
+    // Missing year: nearest complete year, the earlier one on a tie.
+    expect(pickScopusQuartile(years, 2023).source).toContain("2024");
+    expect(pickScopusQuartile(years, 2022).source).toContain("2021");
+    // Before the journal's coverage: earliest year.
+    expect(pickScopusQuartile(years, 2010).source).toContain("2016");
+    // Indexed without any CiteScore.
+    expect(pickScopusQuartile([], 2024)).toEqual({ quartile: "scopus", source: "Scopus indexed" });
   });
 });
 
