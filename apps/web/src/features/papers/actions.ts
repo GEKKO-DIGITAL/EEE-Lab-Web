@@ -223,6 +223,7 @@ export async function savePaperAction(raw: unknown) {
       venue: d.venue?.trim() || null,
       type: d.type,
       quartile: d.quartile ?? null,
+      isiQuartile: d.isiQuartile ?? null,
       doi: doiTrimmed,
       doiNormalized,
       externalUrl: d.externalUrl?.trim() || null,
@@ -237,6 +238,7 @@ export async function savePaperAction(raw: unknown) {
       searchTokens: buildTextTokens(d.title, [
         d.venue ?? "",
         d.quartile ? `scopus ${d.quartile}` : "",
+        d.isiQuartile ? `isi ${d.isiQuartile}` : "",
         ...authorNames,
         ...d.tags,
       ]),

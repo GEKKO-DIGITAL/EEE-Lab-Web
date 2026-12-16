@@ -20,16 +20,20 @@ export type HeroPublicationCategory = {
   tone: "blue" | "emerald" | "amber" | "violet" | "cyan" | "slate";
 };
 
+export type HeroQuartileBar = {
+  label: string;
+  q1: number;
+  q2: number;
+  q3: number;
+  q4: number;
+};
+
 export type HeroPublicationStats = {
   totalPapers: number;
   year: number;
   yearPapers: number;
-  quartiles: {
-    q1: number;
-    q2: number;
-    q3?: number;
-    q4?: number;
-  };
+  /** One Q1–Q4 split bar per index (e.g. ISI, Scopus). */
+  quartileBars: HeroQuartileBar[];
   categories: HeroPublicationCategory[];
   href: string;
 };
@@ -99,42 +103,6 @@ export function HeroStatsDeck({
   items: HeroStatItem[];
   publications?: HeroPublicationStats;
 }) {
-  const q1 = publications?.quartiles.q1 ?? 0;
-  const q2 = publications?.quartiles.q2 ?? 0;
-  const q3 = publications?.quartiles.q3 ?? 0;
-  const q4 = publications?.quartiles.q4 ?? 0;
-  const quartileTotal = q1 + q2 + q3 + q4;
-  const pct = (n: number) =>
-    quartileTotal > 0 ? Number(((n / quartileTotal) * 100).toFixed(1)) : 0;
-  const q1Pct = pct(q1);
-  const q2Pct = pct(q2);
-  const q3Pct = pct(q3);
-  const q4Pct = pct(q4);
-  const quartileSegments = [
-    {
-      key: "Q1",
-      count: q1,
-      pct: q1Pct,
-      text: "text-amber-200",
-      bar: "from-amber-400 to-orange-400",
-    },
-    {
-      key: "Q2",
-      count: q2,
-      pct: q2Pct,
-      text: "text-violet-200",
-      bar: "from-violet-400 to-indigo-400",
-    },
-    { key: "Q3", count: q3, pct: q3Pct, text: "text-cyan-200", bar: "from-cyan-400 to-sky-400" },
-    {
-      key: "Q4",
-      count: q4,
-      pct: q4Pct,
-      text: "text-slate-200",
-      bar: "from-slate-300 to-slate-400",
-    },
-  ] as const;
-
   return (
     <Spotlight
       variant="card"
@@ -282,46 +250,12 @@ export function HeroStatsDeck({
                 </div>
               </dl>
 
-              {/* Quartile split bar */}
-              {quartileTotal > 0 ? (
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px]">
-                    {quartileSegments.map((seg) => (
-                      <span key={seg.key} className={cn("font-medium", seg.text)}>
-                        {seg.key}: {seg.count}
-                        {seg.count > 0 ? (
-                          <>
-                            {" "}
-                            <span className="text-sky-200/70">({seg.pct}%)</span>
-                          </>
-                        ) : null}
-                      </span>
-                    ))}
-                  </div>
-                  <div
-                    className="flex h-2 w-full overflow-hidden rounded-full bg-white/10"
-                    role="img"
-                    aria-label={`${publications.year} quartile distribution: ${quartileSegments
-                      .map((seg) => `${seg.key} ${seg.count} (${seg.pct}%)`)
-                      .join(", ")}`}
-                  >
-                    {quartileSegments.map((seg) =>
-                      seg.count > 0 ? (
-                        <span
-                          key={seg.key}
-                          className={cn(
-                            "h-full bg-gradient-to-r transition-all duration-500",
-                            seg.bar,
-                          )}
-                          style={{ width: `${seg.pct}%` }}
-                        />
-                      ) : null,
-                    )}
-                  </div>
-                </div>
-              ) : null}
+              {/* Quartile split bars, one per index */}
+              {publications.quartileBars.map((bar) => (
+                <QuartileSplitBar key={bar.label} bar={bar} />
+              ))}
 
-              {/* Category / Indexing badges (ISI, Scopus, Q1–Q4) */}
+              {/* Indexing badges (ISI, Scopus) */}
               {publications.categories.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   {publications.categories.map((cat) => {
@@ -358,5 +292,53 @@ export function HeroStatsDeck({
         ) : null}
       </div>
     </Spotlight>
+  );
+}
+
+const SEGMENT_STYLE = {
+  Q1: { text: "text-amber-200", bar: "from-amber-400 to-orange-400" },
+  Q2: { text: "text-violet-200", bar: "from-violet-400 to-indigo-400" },
+  Q3: { text: "text-cyan-200", bar: "from-cyan-400 to-sky-400" },
+  Q4: { text: "text-slate-200", bar: "from-slate-300 to-slate-400" },
+} as const;
+
+function QuartileSplitBar({ bar }: { bar: HeroQuartileBar }) {
+  const total = bar.q1 + bar.q2 + bar.q3 + bar.q4;
+  if (total === 0) return null;
+  const segments = (["Q1", "Q2", "Q3", "Q4"] as const).map((key) => {
+    const count = bar[key.toLowerCase() as "q1" | "q2" | "q3" | "q4"];
+    return { key, count, pct: Number(((count / total) * 100).toFixed(1)), ...SEGMENT_STYLE[key] };
+  });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+        <span className="w-12 shrink-0 font-semibold uppercase tracking-wider text-sky-100">
+          {bar.label}
+        </span>
+        {segments.map((seg) => (
+          <span key={seg.key} className={cn("font-medium", seg.text)}>
+            {seg.key}: {seg.count}
+            {seg.count > 0 ? <span className="text-sky-200/70"> ({seg.pct}%)</span> : null}
+          </span>
+        ))}
+      </div>
+      <div
+        className="flex h-2 w-full overflow-hidden rounded-full bg-white/10"
+        role="img"
+        aria-label={`${bar.label} quartile distribution: ${segments
+          .map((seg) => `${seg.key} ${seg.count} (${seg.pct}%)`)
+          .join(", ")}`}
+      >
+        {segments.map((seg) =>
+          seg.count > 0 ? (
+            <span
+              key={seg.key}
+              className={cn("h-full bg-gradient-to-r transition-all duration-500", seg.bar)}
+              style={{ width: `${seg.pct}%` }}
+            />
+          ) : null,
+        )}
+      </div>
+    </div>
   );
 }

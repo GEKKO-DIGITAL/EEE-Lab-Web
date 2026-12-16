@@ -51,7 +51,7 @@ export function PaperRow({
           >
             {PAPER_TYPE_LABEL[paper.type]}
           </Badge>
-          <QuartileBadge quartile={paper.quartile} />
+          <QuartileBadge quartile={paper.quartile} isiQuartile={paper.isiQuartile} />
           {paper.hasPdf ? (
             <span className="inline-flex items-center gap-1">
               <FileText className="size-3" /> PDF

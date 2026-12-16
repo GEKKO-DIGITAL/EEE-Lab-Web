@@ -1,4 +1,4 @@
-import { normalizeDoi, type PaperQuartile, type PaperType } from "@eee/schemas";
+import { normalizeDoi, type IsiQuartile, type PaperQuartile, type PaperType } from "@eee/schemas";
 
 export type DoiLookupMetadata = {
   doi: string;
@@ -11,12 +11,23 @@ export type DoiLookupMetadata = {
   externalUrl: string;
   authors: string[];
   issns: string[];
+  /** Scopus quartile (CiteScore), or `scopus` for indexed without a quartile. */
   quartile?: PaperQuartile | null;
   quartileSource?: string | null;
+  /** ISI / Web of Science quartile (Clarivate JCR). */
+  isiQuartile?: IsiQuartile | null;
+  isiQuartileSource?: string | null;
 };
 
+/** Scopus lookup result (Elsevier Serial Title API). */
 export type QuartileLookupResult = {
   quartile: PaperQuartile;
+  source: string;
+};
+
+/** ISI lookup result (Clarivate Web of Science Journals API). */
+export type IsiQuartileLookupResult = {
+  quartile: IsiQuartile;
   source: string;
 };
 
@@ -311,26 +322,27 @@ export function mergeDoiMetadata(
     issns,
     quartile: primary.quartile ?? secondary.quartile ?? null,
     quartileSource: primary.quartileSource ?? secondary.quartileSource ?? null,
+    isiQuartile: primary.isiQuartile ?? secondary.isiQuartile ?? null,
+    isiQuartileSource: primary.isiQuartileSource ?? secondary.isiQuartileSource ?? null,
   };
 }
 
-const QUARTILE_RANK: Record<PaperQuartile, number> = {
+const QUARTILE_RANK: Record<IsiQuartile, number> = {
   Q1: 1,
   Q2: 2,
   Q3: 3,
   Q4: 4,
-  scopus: 5,
 };
 
 /** Maps a 0–99 CiteScore subject percentile directly to Scopus quartiles. */
-export function percentileToQuartile(percentile: number): PaperQuartile {
+export function percentileToQuartile(percentile: number): IsiQuartile {
   if (percentile >= 75) return "Q1";
   if (percentile >= 50) return "Q2";
   if (percentile >= 25) return "Q3";
   return "Q4";
 }
 
-function parseQuartileToken(raw: unknown): PaperQuartile | null {
+function parseQuartileToken(raw: unknown): IsiQuartile | null {
   if (typeof raw !== "string") return null;
   const norm = raw.trim().toUpperCase();
   if (norm === "Q1" || norm === "Q2" || norm === "Q3" || norm === "Q4") return norm;
@@ -341,11 +353,11 @@ function parseQuartileToken(raw: unknown): PaperQuartile | null {
  * Parses Clarivate Web of Science Journals API (`/apis/wos-journals/v1/journals`) responses.
  * Returns the highest (best) JIF quartile across all journal categories.
  */
-export function parseClarivateQuartile(raw: unknown): QuartileLookupResult | null {
+export function parseClarivateQuartile(raw: unknown): IsiQuartileLookupResult | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
   const hits = Array.isArray(obj.hits) ? obj.hits : [obj];
-  let best: PaperQuartile | null = null;
+  let best: IsiQuartile | null = null;
 
   const consider = (candidate: unknown) => {
     const q = parseQuartileToken(candidate);
@@ -446,7 +458,7 @@ export function parseElsevierScopusQuartile(raw: unknown): QuartileLookupResult 
     const yearLabel = year > 0 ? ` ${year}` : "";
     return {
       quartile: q,
-      source: `Scopus CiteScore${yearLabel} (${Math.round(pct)}th percentile → ${q})`,
+      source: `Scopus CiteScore${yearLabel} (percentile ${Math.round(pct)} → ${q})`,
     };
   }
   return { quartile: "scopus", source: "Scopus indexed" };

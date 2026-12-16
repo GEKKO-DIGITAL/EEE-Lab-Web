@@ -225,7 +225,7 @@ describe("ISSN -> Clarivate ISI & Elsevier Scopus quartile parsers", () => {
     });
     expect(res).toEqual({
       quartile: "Q1",
-      source: "Scopus CiteScore (89th percentile → Q1)",
+      source: "Scopus CiteScore (percentile 89 → Q1)",
     });
 
     // Indexed in Scopus without percentile falls back cleanly to "scopus".
@@ -260,7 +260,7 @@ describe("ISSN -> Clarivate ISI & Elsevier Scopus quartile parsers", () => {
     });
     expect(res).toEqual({
       quartile: "Q2",
-      source: "Scopus CiteScore 2024 (55th percentile → Q2)",
+      source: "Scopus CiteScore 2024 (percentile 55 → Q2)",
     });
   });
 });

@@ -1,6 +1,8 @@
 /**
- * Backfill `quartile` (via DOI -> Crossref/OpenAlex ISSN -> Clarivate JCR / Elsevier Scopus CiteScore),
- * `doiNormalized`, and `searchTokens` for existing papers in Firestore.
+ * Backfill journal quartiles for existing papers (DOI -> Crossref/OpenAlex ISSN), each index separately:
+ *   - `isiQuartile` from Clarivate JCR (needs CLARIVATE_API_KEY)
+ *   - `quartile` (Scopus) from Elsevier CiteScore (needs ELSEVIER_API_KEY)
+ * plus `doiNormalized` (always) and `searchTokens`.
  *
  * Preview (0 writes):
  *   tsx --conditions=react-server --env-file-if-exists=.env.local scripts/backfill-paper-quartiles.ts --dry-run
@@ -11,14 +13,14 @@
  * Options:
  *   --dry-run    Inspect resolved quartiles without modifying Firestore (default when --yes is omitted)
  *   --yes        Commit batched updates to Firestore
- *   --overwrite  Also re-resolve papers that already have `quartile` set
+ *   --overwrite  Also re-resolve quartiles that are already set
  *
  * Safe for homepage baseline stats: never alters `createdAt` or `publishedAt`.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { COLLECTIONS, normalizeDoi, type Paper, type PaperQuartile } from "@eee/schemas";
+import { COLLECTIONS, normalizeDoi, type Paper } from "@eee/schemas";
 import { buildTextTokens } from "@eee/search";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -31,6 +33,7 @@ import {
   parseElsevierScopusQuartile,
   parseOpenAlexWork,
   type DoiLookupMetadata,
+  type IsiQuartileLookupResult,
   type QuartileLookupResult,
 } from "../src/features/papers/doi-parser";
 import { arg, hasFlag, initAdmin } from "./_admin";
@@ -81,7 +84,7 @@ async function fetchIssnsForDoi(doi: string): Promise<string[]> {
   return merged?.issns ?? [];
 }
 
-async function fetchClarivateByIssn(issn: string): Promise<QuartileLookupResult | null> {
+async function fetchClarivateByIssn(issn: string): Promise<IsiQuartileLookupResult | null> {
   if (!CLARIVATE_API_KEY) return null;
   try {
     const res = await fetch(
@@ -140,12 +143,11 @@ async function mapConcurrent<T, R>(
 type PlanEntry = {
   paper: Paper;
   doiNormalized: string | null;
-  issns: string[];
-  resolved: QuartileLookupResult | null;
-  nextQuartile: PaperQuartile | null;
-  needsQuartileWrite: boolean;
   needsDoiNormWrite: boolean;
-  reason: string;
+  /** New value to write, or undefined to leave the field alone. */
+  isi?: IsiQuartileLookupResult;
+  scopus?: QuartileLookupResult;
+  reason: "no-doi" | "no-issn" | "already-set" | "resolved" | "not-indexed" | "quartile-skipped";
 };
 
 async function main() {
@@ -195,28 +197,29 @@ async function main() {
   const snap = await firestore.collection(COLLECTIONS.papers).get();
   const papers = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Paper);
 
-  // Deduplicate ISSN quartile calls across all papers (each unique journal ISSN is queried once).
-  const issnCache = new Map<string, Promise<QuartileLookupResult | null>>();
-  let uniqueIssnApiCalls = 0;
-
-  function resolveIssnOnce(issn: string): Promise<QuartileLookupResult | null> {
-    const existing = issnCache.get(issn);
-    if (existing) return existing;
-    uniqueIssnApiCalls++;
-    const promise = (async () => {
-      const clarivate = await fetchClarivateByIssn(issn);
-      if (clarivate) return clarivate;
-      return fetchElsevierByIssn(issn);
-    })();
-    issnCache.set(issn, promise);
-    return promise;
+  // Each unique (index, ISSN) pair is queried once across all papers.
+  const isiCache = new Map<string, Promise<IsiQuartileLookupResult | null>>();
+  const scopusCache = new Map<string, Promise<QuartileLookupResult | null>>();
+  function once<T>(
+    cache: Map<string, Promise<T | null>>,
+    issn: string,
+    fn: () => Promise<T | null>,
+  ) {
+    let hit = cache.get(issn);
+    if (!hit) {
+      hit = fn();
+      cache.set(issn, hit);
+    }
+    return hit;
   }
-
-  async function resolveQuartileForIssns(issns: string[]): Promise<QuartileLookupResult | null> {
+  async function firstHit<T>(
+    issns: string[],
+    lookup: (issn: string) => Promise<T | null>,
+  ): Promise<T | null> {
     for (const raw of issns.slice(0, 2)) {
       const issn = normalizeIssn(raw);
       if (!issn) continue;
-      const hit = await resolveIssnOnce(issn);
+      const hit = await lookup(issn);
       if (hit) return hit;
     }
     return null;
@@ -225,111 +228,64 @@ async function main() {
   const plan = await mapConcurrent(papers, CONCURRENCY, async (paper): Promise<PlanEntry> => {
     const doiNormalized = normalizeDoi(paper.doi);
     const needsDoiNormWrite = !!doiNormalized && paper.doiNormalized !== doiNormalized;
+    const base = { paper, doiNormalized, needsDoiNormWrite };
+    if (!doiNormalized) return { ...base, reason: "no-doi" };
+    if (!quartileEnabled) return { ...base, reason: "quartile-skipped" };
 
-    if (paper.quartile && !overwrite) {
-      return {
-        paper,
-        doiNormalized,
-        issns: [],
-        resolved: null,
-        nextQuartile: paper.quartile,
-        needsQuartileWrite: false,
-        needsDoiNormWrite,
-        reason: "already-set",
-      };
-    }
-
-    if (!doiNormalized || !quartileEnabled) {
-      return {
-        paper,
-        doiNormalized,
-        issns: [],
-        resolved: null,
-        nextQuartile: paper.quartile ?? null,
-        needsQuartileWrite: false,
-        needsDoiNormWrite,
-        reason: doiNormalized ? "quartile-skipped" : "no-doi",
-      };
-    }
+    const wantIsi = Boolean(CLARIVATE_API_KEY) && (overwrite || !paper.isiQuartile);
+    const wantScopus = Boolean(ELSEVIER_API_KEY) && (overwrite || !paper.quartile);
+    if (!wantIsi && !wantScopus) return { ...base, reason: "already-set" };
 
     const issns = await fetchIssnsForDoi(doiNormalized);
-    if (issns.length === 0) {
-      return {
-        paper,
-        doiNormalized,
-        issns,
-        resolved: null,
-        nextQuartile: paper.quartile ?? null,
-        needsQuartileWrite: false,
-        needsDoiNormWrite,
-        reason: "no-issn",
-      };
-    }
+    if (issns.length === 0) return { ...base, reason: "no-issn" };
 
-    const resolved = await resolveQuartileForIssns(issns);
-    if (!resolved) {
-      return {
-        paper,
-        doiNormalized,
-        issns,
-        resolved: null,
-        nextQuartile: paper.quartile ?? null,
-        needsQuartileWrite: false,
-        needsDoiNormWrite,
-        reason: "not-indexed",
-      };
-    }
-
-    const needsQuartileWrite = paper.quartile !== resolved.quartile;
-    return {
-      paper,
-      doiNormalized,
-      issns,
-      resolved,
-      nextQuartile: resolved.quartile,
-      needsQuartileWrite,
-      needsDoiNormWrite,
-      reason: needsQuartileWrite ? "resolved" : "unchanged",
-    };
+    const [isi, scopus] = await Promise.all([
+      wantIsi ? firstHit(issns, (i) => once(isiCache, i, () => fetchClarivateByIssn(i))) : null,
+      wantScopus
+        ? firstHit(issns, (i) => once(scopusCache, i, () => fetchElsevierByIssn(i)))
+        : null,
+    ]);
+    const entry: PlanEntry = { ...base, reason: "not-indexed" };
+    if (isi && isi.quartile !== paper.isiQuartile) entry.isi = isi;
+    if (scopus && scopus.quartile !== paper.quartile) entry.scopus = scopus;
+    if (isi || scopus) entry.reason = "resolved";
+    return entry;
   });
 
   const counts = {
     total: plan.length,
-    Q1: 0,
-    Q2: 0,
-    Q3: 0,
-    Q4: 0,
-    scopus: 0,
+    isi: { Q1: 0, Q2: 0, Q3: 0, Q4: 0 },
+    scopus: { Q1: 0, Q2: 0, Q3: 0, Q4: 0, scopus: 0 },
     alreadySet: 0,
     noDoi: 0,
     noIssn: 0,
     notIndexed: 0,
     quartileSkipped: 0,
-    quartileWrites: 0,
+    isiWrites: 0,
+    scopusWrites: 0,
     doiNormWrites: 0,
   };
-
   for (const item of plan) {
     if (item.reason === "already-set") counts.alreadySet++;
     else if (item.reason === "no-doi") counts.noDoi++;
     else if (item.reason === "no-issn") counts.noIssn++;
     else if (item.reason === "not-indexed") counts.notIndexed++;
     else if (item.reason === "quartile-skipped") counts.quartileSkipped++;
-
-    if (item.resolved) {
-      counts[item.resolved.quartile]++;
+    if (item.isi) {
+      counts.isi[item.isi.quartile]++;
+      counts.isiWrites++;
     }
-    if (item.needsQuartileWrite) counts.quartileWrites++;
+    if (item.scopus) {
+      counts.scopus[item.scopus.quartile]++;
+      counts.scopusWrites++;
+    }
     if (item.needsDoiNormWrite) counts.doiNormWrites++;
   }
 
   console.info("\n--- Summary ---");
   console.info(
     JSON.stringify(
-      {
-        ...counts,
-        uniqueIssnsQueried: uniqueIssnApiCalls,
-      },
+      { ...counts, uniqueIssnsQueried: { isi: isiCache.size, scopus: scopusCache.size } },
       null,
       2,
     ),
@@ -345,23 +301,24 @@ async function main() {
     }
   }
 
-  const sampleResolved = plan.filter((p) => p.needsQuartileWrite).slice(0, 12);
+  const sampleResolved = plan.filter((p) => p.isi || p.scopus).slice(0, 12);
   if (sampleResolved.length > 0) {
-    console.info(
-      `\n--- Sample resolved (first ${sampleResolved.length} of ${counts.quartileWrites}) ---`,
-    );
+    console.info(`\n--- Sample resolved (first ${sampleResolved.length}) ---`);
     for (const r of sampleResolved) {
-      const src = r.resolved?.source ? ` (${r.resolved.source})` : "";
+      const parts = [
+        r.isi ? `ISI ${r.isi.quartile} (${r.isi.source})` : null,
+        r.scopus ? `Scopus ${r.scopus.quartile} (${r.scopus.source})` : null,
+      ].filter(Boolean);
       console.info(
-        `  [${r.nextQuartile}${src}] (${r.paper.year}) ${r.paper.venue ?? "—"} | "${r.paper.title.slice(0, 65)}"`,
+        `  [${parts.join(" | ")}] (${r.paper.year}) ${r.paper.venue ?? "—"} | "${r.paper.title.slice(0, 65)}"`,
       );
     }
   }
 
-  const toWrite = plan.filter((p) => p.needsQuartileWrite || p.needsDoiNormWrite);
+  const toWrite = plan.filter((p) => p.needsDoiNormWrite || p.isi || p.scopus);
   if (!apply) {
     console.info(
-      `\n[DRY-RUN] ${toWrite.length} paper docs would be updated (${counts.quartileWrites} quartiles, ${counts.doiNormWrites} doiNormalized). Re-run with --yes to apply.`,
+      `\n[DRY-RUN] ${toWrite.length} paper docs would be updated (${counts.isiWrites} ISI, ${counts.scopusWrites} Scopus, ${counts.doiNormWrites} doiNormalized). Re-run with --yes to apply.`,
     );
     return;
   }
@@ -376,11 +333,12 @@ async function main() {
     const ref = firestore.collection(COLLECTIONS.papers).doc(p.id);
     const update: Record<string, unknown> = { updatedAt: now };
 
-    if (item.needsDoiNormWrite && item.doiNormalized) {
-      update.doiNormalized = item.doiNormalized;
-    }
-    if (item.needsQuartileWrite && item.nextQuartile) {
-      update.quartile = item.nextQuartile;
+    if (item.needsDoiNormWrite && item.doiNormalized) update.doiNormalized = item.doiNormalized;
+    if (item.isi) update.isiQuartile = item.isi.quartile;
+    if (item.scopus) update.quartile = item.scopus.quartile;
+    if (item.isi || item.scopus) {
+      const scopusQ = item.scopus?.quartile ?? p.quartile ?? null;
+      const isiQ = item.isi?.quartile ?? p.isiQuartile ?? null;
       const authorNames = Array.isArray(p.authorNames)
         ? p.authorNames
         : Array.isArray(p.authors)
@@ -389,7 +347,8 @@ async function main() {
       const tags = Array.isArray(p.tags) ? p.tags : [];
       update.searchTokens = buildTextTokens(p.title, [
         p.venue ?? "",
-        `scopus ${item.nextQuartile}`,
+        scopusQ ? `scopus ${scopusQ}` : "",
+        isiQ ? `isi ${isiQ}` : "",
         ...authorNames,
         ...tags,
       ]);
@@ -406,7 +365,7 @@ async function main() {
   if (ops > 0) await batch.commit();
 
   console.info(
-    `\n[APPLIED] Updated ${written} papers (${counts.quartileWrites} quartiles, ${counts.doiNormWrites} doiNormalized) in ${project}.`,
+    `\n[APPLIED] Updated ${written} papers (${counts.isiWrites} ISI, ${counts.scopusWrites} Scopus, ${counts.doiNormWrites} doiNormalized) in ${project}.`,
   );
 }
 
