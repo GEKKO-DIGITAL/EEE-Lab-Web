@@ -39,6 +39,7 @@ export default async function TeachPapersPage() {
         createdAt: p.createdAt,
         type: p.type,
         quartile: p.quartile ?? null,
+        isiQuartile: p.isiQuartile ?? null,
         venue: p.venue,
         status: p.status,
         authorNames: p.authorNames,
@@ -56,6 +57,7 @@ export default async function TeachPapersPage() {
       createdAt: p.createdAt,
       type: p.type,
       quartile: p.quartile ?? null,
+      isiQuartile: p.isiQuartile ?? null,
       venue: p.venue,
       status: p.status,
       authorNames: p.authorNames,
@@ -112,7 +114,7 @@ export default async function TeachPapersPage() {
                     >
                       {p.title}
                     </Link>
-                    <QuartileBadge quartile={p.quartile} />
+                    <QuartileBadge quartile={p.quartile} isiQuartile={p.isiQuartile} />
                     {p.isTaggedAuthor && !p.onMyProfile ? (
                       <Badge
                         variant="outline"

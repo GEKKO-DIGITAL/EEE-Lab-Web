@@ -710,7 +710,7 @@ function ProfilePublicationRow({
           >
             {PROFILE_PUBLICATION_TYPE_LABEL[pub.type] ?? PROFILE_PUBLICATION_TYPE_LABEL.other}
           </Badge>
-          <QuartileBadge quartile={pub.quartile} />
+          <QuartileBadge quartile={pub.quartile} isiQuartile={pub.isiQuartile} />
           {pub.mrslAffiliated ? (
             <Badge
               variant="secondary"

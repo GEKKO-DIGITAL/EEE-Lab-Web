@@ -45,6 +45,7 @@ export default async function PortalPapersPage() {
         createdAt: p.createdAt,
         type: p.type,
         quartile: p.quartile ?? null,
+        isiQuartile: p.isiQuartile ?? null,
         venue: p.venue,
         status: p.status,
         authorNames: p.authorNames,
@@ -62,6 +63,7 @@ export default async function PortalPapersPage() {
       createdAt: p.createdAt,
       type: p.type,
       quartile: p.quartile ?? null,
+      isiQuartile: p.isiQuartile ?? null,
       venue: p.venue,
       status: p.status,
       authorNames: p.authorNames,
@@ -123,7 +125,7 @@ export default async function PortalPapersPage() {
                     >
                       {p.title}
                     </Link>
-                    <QuartileBadge quartile={p.quartile} />
+                    <QuartileBadge quartile={p.quartile} isiQuartile={p.isiQuartile} />
                     {p.isTaggedAuthor && !p.onMyProfile ? (
                       <Badge
                         variant="outline"

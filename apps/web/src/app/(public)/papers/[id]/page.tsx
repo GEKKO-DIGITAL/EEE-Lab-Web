@@ -95,7 +95,7 @@ export default async function PaperPage({ params }: Props) {
           <Badge variant="outline" className="num text-[10px] uppercase tracking-wider">
             {PAPER_TYPE_LABEL[paper.type]}
           </Badge>
-          <QuartileBadge quartile={paper.quartile} />
+          <QuartileBadge quartile={paper.quartile} isiQuartile={paper.isiQuartile} />
           <span className="num text-muted-foreground text-sm">{paper.year}</span>
           {paper.venue ? (
             <span className="text-muted-foreground text-sm italic">· {paper.venue}</span>

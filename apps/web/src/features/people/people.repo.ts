@@ -5,6 +5,7 @@ import {
   COLLECTIONS,
   computePositionRank,
   labRole,
+  isiQuartile,
   paperQuartile,
   profilePublicationType,
   type LabRole,
@@ -86,6 +87,7 @@ function asPublications(value: unknown): NonNullable<PersonPublic["researchPubli
     const raw = item as Record<string, unknown>;
     const parsedType = profilePublicationType.safeParse(raw.type);
     const parsedQuartile = paperQuartile.safeParse(raw.quartile);
+    const parsedIsiQuartile = isiQuartile.safeParse(raw.isiQuartile);
     const rawUrl = typeof raw.url === "string" ? raw.url.trim() : "";
     const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
     const authors = Array.isArray(raw.authors)
@@ -104,6 +106,7 @@ function asPublications(value: unknown): NonNullable<PersonPublic["researchPubli
       year: raw.year as number,
       type: parsedType.success ? parsedType.data : "other",
       quartile: parsedQuartile.success ? parsedQuartile.data : null,
+      isiQuartile: parsedIsiQuartile.success ? parsedIsiQuartile.data : null,
       venue: typeof raw.venue === "string" ? raw.venue.trim() : "",
       doi: typeof raw.doi === "string" ? raw.doi.trim() : "",
       authors,

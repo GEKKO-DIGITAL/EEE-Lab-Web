@@ -13,6 +13,7 @@ import {
   parseElsevierScopusQuartile,
   parseOpenAlexWork,
   type DoiLookupMetadata,
+  type IsiQuartileLookupResult,
   type QuartileLookupResult,
 } from "./doi-parser";
 
@@ -78,7 +79,7 @@ async function fetchFromDoiOrg(doi: string): Promise<DoiLookupMetadata | null> {
   return parseDoiWork(json, doi);
 }
 
-async function fetchClarivateByIssn(issn: string): Promise<QuartileLookupResult | null> {
+async function fetchClarivateByIssn(issn: string): Promise<IsiQuartileLookupResult | null> {
   if (!env.CLARIVATE_API_KEY) return null;
   const res = await fetch(
     `https://api.clarivate.com/apis/wos-journals/v1/journals?q=${encodeURIComponent(issn)}`,
@@ -116,43 +117,44 @@ async function fetchElsevierScopusByIssn(issn: string): Promise<QuartileLookupRe
 }
 
 /**
- * Resolves official journal quartile by ISSN with 30-day caching:
- * Priority 1: Clarivate Web of Science Journals API (ISI JIF Q1–Q4)
- * Priority 2: Elsevier Scopus Serial Title API (CiteScore percentile -> Q1–Q4 / Scopus)
- * Throws on miss so temporary errors or missing keys are never negative-cached.
+ * Resolves journal quartiles by ISSN, one cache per index (30 days; quartiles change yearly).
+ * ISI and Scopus are separate rankings, so each is looked up independently:
+ * - ISI: Clarivate Web of Science Journals API (JCR JIF quartile)
+ * - Scopus: Elsevier Serial Title API (CiteScore percentile -> Q1–Q4, or indexed only)
+ * Both throw on a miss so temporary errors or missing keys are never negative-cached.
  */
-const lookupIssnQuartileCached = cachedRead(
-  ["issn-quartile"],
-  async (issn: string): Promise<QuartileLookupResult> => {
-    try {
-      const clarivate = await fetchClarivateByIssn(issn);
-      if (clarivate) return clarivate;
-    } catch {
-      // fall through to Elsevier Scopus
-    }
-    try {
-      const scopus = await fetchElsevierScopusByIssn(issn);
-      if (scopus) return scopus;
-    } catch {
-      // fall through to miss
-    }
-    throw new IssnQuartileMissError();
+const lookupIsiQuartileCached = cachedRead(
+  ["issn-quartile-isi"],
+  async (issn: string): Promise<IsiQuartileLookupResult> => {
+    const hit = await fetchClarivateByIssn(issn);
+    if (!hit) throw new IssnQuartileMissError();
+    return hit;
   },
   { tags: ["issn-quartile"], revalidate: ISSN_CACHE_SECONDS },
 );
 
-async function resolveQuartileForIssns(
+const lookupScopusQuartileCached = cachedRead(
+  ["issn-quartile-scopus"],
+  async (issn: string): Promise<QuartileLookupResult> => {
+    const hit = await fetchElsevierScopusByIssn(issn);
+    if (!hit) throw new IssnQuartileMissError();
+    return hit;
+  },
+  { tags: ["issn-quartile"], revalidate: ISSN_CACHE_SECONDS },
+);
+
+/** First ISSN (print or electronic) that resolves wins; null when none does. */
+async function firstIssnHit<T>(
   issns: readonly string[],
-): Promise<QuartileLookupResult | null> {
-  // Fast zero-cost exit when no official API keys are configured.
-  if (!env.CLARIVATE_API_KEY && !env.ELSEVIER_API_KEY) return null;
+  lookup: (issn: string) => Promise<T>,
+): Promise<T | null> {
   for (const raw of issns.slice(0, 2)) {
     const issn = normalizeIssn(raw);
     if (!issn) continue;
     try {
-      return await lookupIssnQuartileCached(issn);
+      return await lookup(issn);
     } catch {
-      // try next ISSN (e.g. electronic vs print)
+      // try next ISSN
     }
   }
   return null;
@@ -200,15 +202,18 @@ export async function lookupDoiMetadata(rawDoi: string): Promise<DoiLookupMetada
     return null;
   }
 
-  if (metadata.issns.length > 0 && !metadata.quartile) {
-    const resolved = await resolveQuartileForIssns(metadata.issns);
-    if (resolved) {
-      return {
-        ...metadata,
-        quartile: resolved.quartile,
-        quartileSource: resolved.source,
-      };
-    }
-  }
-  return metadata;
+  if (metadata.issns.length === 0) return metadata;
+  const [isi, scopus] = await Promise.all([
+    env.CLARIVATE_API_KEY && !metadata.isiQuartile
+      ? firstIssnHit(metadata.issns, lookupIsiQuartileCached)
+      : null,
+    env.ELSEVIER_API_KEY && !metadata.quartile
+      ? firstIssnHit(metadata.issns, lookupScopusQuartileCached)
+      : null,
+  ]);
+  return {
+    ...metadata,
+    ...(isi ? { isiQuartile: isi.quartile, isiQuartileSource: isi.source } : {}),
+    ...(scopus ? { quartile: scopus.quartile, quartileSource: scopus.source } : {}),
+  };
 }

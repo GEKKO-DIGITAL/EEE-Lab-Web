@@ -17,6 +17,8 @@ vi.mock("@/env", () => ({
 }));
 
 import {
+  getHeroPublicationStats,
+  getPaper,
   listPapers,
   listPapersByAuthor,
   listRecentPapers,
@@ -247,6 +249,107 @@ describe("MRSL-affiliated publication sync and filtering", () => {
       canPublish: true,
     });
     expect(edited).toEqual({ synced: 1, removed: 0 });
+  });
+});
+
+describe("ISI / Scopus quartiles and profile opt-in on synced papers", () => {
+  beforeEach(() => {
+    resetMemoryDb();
+  });
+
+  const pub = {
+    title: "Quartile-tagged MRSL study on chalcogenide perovskites",
+    year: 2026,
+    type: "journal" as const,
+    venue: "Materials Today Communications",
+    doi: "https://doi.org/10.1016/J.MTCOMM.2026.000123",
+    authors: ["Md. Zahid Hasan", "Md. Rasheduzzaman"],
+    abstract: "",
+    tags: [],
+    url: "",
+    mrslAffiliated: true,
+    quartile: "Q1" as const,
+    isiQuartile: "Q2" as const,
+  };
+
+  it("keeps co-author opt-outs, doiNormalized and both quartiles when a profile re-syncs", async () => {
+    await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [],
+      next: [pub],
+      actorUid: "uid-dmzh",
+      canPublish: true,
+    });
+    await syncProfileMrslPublications({
+      person: MRZ,
+      previous: [],
+      next: [pub],
+      actorUid: "uid-mrz",
+      canPublish: true,
+    });
+    const id = profilePaperIdFor(pub);
+    const synced = await getPaper(id);
+    expect(synced).toMatchObject({
+      quartile: "Q1",
+      isiQuartile: "Q2",
+      doiNormalized: "10.1016/j.mtcomm.2026.000123",
+    });
+
+    // MRZ removes it from their profile, then DMZH edits the venue (a full re-sync of the doc).
+    await savePaper({ ...synced!, profileAuthorIds: [DMZH.id] });
+    await syncProfileMrslPublications({
+      person: DMZH,
+      previous: [pub],
+      next: [{ ...pub, venue: "Journal of Alloys and Compounds" }],
+      actorUid: "uid-dmzh",
+      canPublish: true,
+    });
+    const after = await getPaper(id);
+    expect(after?.venue).toBe("Journal of Alloys and Compounds");
+    expect(after?.profileAuthorIds).toEqual([DMZH.id]);
+    expect(after).toMatchObject({
+      quartile: "Q1",
+      isiQuartile: "Q2",
+      doiNormalized: "10.1016/j.mtcomm.2026.000123",
+    });
+
+    // The opt-out holds on MRZ's profile and on the public author-filtered list.
+    expect((await listPapersByAuthor(MRZ.id)).map((p) => p.id)).not.toContain(id);
+    expect(
+      (await listPapers({ limit: 20, authorId: MRZ.id })).items.map((p) => p.id),
+    ).not.toContain(id);
+    expect((await listPapers({ limit: 20, authorId: DMZH.id })).items.map((p) => p.id)).toContain(
+      id,
+    );
+  });
+
+  it("tallies ISI and Scopus quartiles separately on top of the shared baseline", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-20T00:00:00.000Z"));
+    try {
+      await syncProfileMrslPublications({
+        person: DMZH,
+        previous: [],
+        next: [
+          { ...pub, quartile: "Q3", isiQuartile: "Q1" },
+          {
+            ...pub,
+            title: "Scopus-indexed MRSL note without a quartile",
+            doi: "10.1016/j.mtcomm.2026.000124",
+            quartile: "scopus",
+            isiQuartile: null,
+          },
+        ],
+        actorUid: "uid-dmzh",
+        canPublish: true,
+      });
+      const stats = await getHeroPublicationStats(2026);
+      expect(stats.isi).toEqual({ q1: 16, q2: 17, q3: 0, q4: 0, total: 33 });
+      expect(stats.scopus).toEqual({ q1: 15, q2: 17, q3: 1, q4: 0, total: 34, indexedOnly: 1 });
+      expect(stats.totalPapers).toBe(82);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

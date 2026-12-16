@@ -6,6 +6,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { buildTextTokens, paperToSearchDoc } from "@eee/search";
 import {
   COLLECTIONS,
+  normalizeDoi,
   type Paper,
   type PaperAuthor,
   type PaperType,
@@ -173,6 +174,8 @@ function hasSyncedFieldsChanged(
   if (!listsEqual(normList(prev.authors), normList(next.authors))) return true;
   if (!listsEqual(normList(prev.tags), normList(next.tags))) return true;
   if (!sameAreaSet(prev.researchAreaIds, next.researchAreaIds)) return true;
+  if ((prev.quartile ?? null) !== (next.quartile ?? null)) return true;
+  if ((prev.isiQuartile ?? null) !== (next.isiQuartile ?? null)) return true;
   return false;
 }
 
@@ -249,6 +252,10 @@ export async function syncProfileMrslPublications(opts: {
       await papersCol.update(id, {
         authors,
         authorIds: [...existing.authorIds, person.id],
+        // Linked from their own profile, so it shows there (legacy docs already show all authors).
+        ...(existing.profileAuthorIds !== undefined
+          ? { profileAuthorIds: [...new Set([...existing.profileAuthorIds, person.id])] }
+          : {}),
         updatedAt: now,
       });
       touchedIds.push(id);
@@ -277,6 +284,8 @@ export async function syncProfileMrslPublications(opts: {
       .slice(0, 12);
     const venue = pub.venue?.trim().slice(0, 200) || null;
     const abstract = pub.abstract?.trim() || null;
+    const scopusQuartile = pub.quartile ?? existing?.quartile ?? null;
+    const isiQuartile = pub.isiQuartile ?? existing?.isiQuartile ?? null;
     // The author's area choice applies only when they changed it on this publication, so a
     // profile save never wipes areas staff set on the paper in the Papers form.
     const authorAreas = (pub.researchAreaIds ?? []).filter((a) => knownAreaIds.has(a));
@@ -299,11 +308,26 @@ export async function syncProfileMrslPublications(opts: {
       venue: venue ?? existing?.venue ?? null,
       type: mapPaperType(pub.type),
       doi: cleanDoi || existing?.doi || null,
+      doiNormalized: normalizeDoi(cleanDoi || existing?.doi || null),
+      quartile: scopusQuartile,
+      isiQuartile,
       externalUrl: externalUrl ?? existing?.externalUrl ?? null,
       pdfPath: existing?.pdfPath ?? null,
       authors,
       authorIds,
       authorNames,
+      // `set` replaces the doc: keep co-authors' profile opt-in choices, and make sure the
+      // person syncing it from their own profile is shown.
+      ...(existing?.profileAuthorIds !== undefined
+        ? {
+            profileAuthorIds: [
+              ...new Set([
+                ...existing.profileAuthorIds.filter((aid) => authorIds.includes(aid)),
+                person.id,
+              ]),
+            ],
+          }
+        : {}),
       researchAreaIds,
       tags: tags.length > 0 ? tags : (existing?.tags ?? []),
       status,
@@ -312,7 +336,13 @@ export async function syncProfileMrslPublications(opts: {
       profileSourceKey: profilePublicationKey(pub),
       citationCount: existing?.citationCount ?? null,
       publishedAt: existing?.publishedAt ?? (status === "published" ? now : null),
-      searchTokens: buildTextTokens(cleanTitle, [venue ?? "", ...authorNames, ...tags]),
+      searchTokens: buildTextTokens(cleanTitle, [
+        venue ?? "",
+        scopusQuartile ? `scopus ${scopusQuartile}` : "",
+        isiQuartile ? `isi ${isiQuartile}` : "",
+        ...authorNames,
+        ...tags,
+      ]),
     };
 
     await papersCol.set(id, paperDoc);

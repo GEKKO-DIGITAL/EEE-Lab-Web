@@ -150,19 +150,13 @@ async function Hero() {
     totalPapers: pubMetrics.totalPapers,
     year: pubMetrics.year,
     yearPapers: pubMetrics.yearPapers,
-    quartiles: {
-      q1: pubMetrics.q1,
-      q2: pubMetrics.q2,
-      q3: pubMetrics.q3,
-      q4: pubMetrics.q4,
-    },
+    quartileBars: [
+      { label: "ISI", ...pubMetrics.isi },
+      { label: "Scopus", ...pubMetrics.scopus },
+    ],
     categories: [
-      { label: "ISI", count: null, tone: "blue" },
-      { label: "Scopus", count: pubMetrics.scopus > 0 ? pubMetrics.scopus : null, tone: "emerald" },
-      { label: "Q1", count: pubMetrics.q1, tone: "amber" },
-      { label: "Q2", count: pubMetrics.q2, tone: "violet" },
-      { label: "Q3", count: pubMetrics.q3, tone: "cyan" },
-      { label: "Q4", count: pubMetrics.q4, tone: "slate" },
+      { label: "ISI", count: pubMetrics.isi.total, tone: "blue" },
+      { label: "Scopus", count: pubMetrics.scopus.total, tone: "emerald" },
     ],
     href: "/papers",
   };
