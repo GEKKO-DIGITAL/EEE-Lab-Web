@@ -60,6 +60,11 @@ export const env = createEnv({
     SMTP_PASS: z.string().min(1).optional(),
     /** Optional From header, e.g. `MRSL Portal <no-reply@example.org>`. */
     SMTP_FROM: z.string().min(3).max(200).optional(),
+
+    /** Optional bibliographic API keys for automatic ISSN -> ISI/Scopus quartile resolution. */
+    CLARIVATE_API_KEY: z.string().min(1).optional(),
+    ELSEVIER_API_KEY: z.string().min(1).optional(),
+    ELSEVIER_INSTTOKEN: z.string().min(1).optional(),
   },
   client: {
     NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
@@ -103,6 +108,9 @@ export const env = createEnv({
     SMTP_USER: process.env.SMTP_USER,
     SMTP_FROM: process.env.SMTP_FROM || undefined,
     SMTP_PASS: process.env.SMTP_PASS,
+    CLARIVATE_API_KEY: process.env.CLARIVATE_API_KEY,
+    ELSEVIER_API_KEY: process.env.ELSEVIER_API_KEY,
+    ELSEVIER_INSTTOKEN: process.env.ELSEVIER_INSTTOKEN,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_AUTH_MODE: process.env.NEXT_PUBLIC_AUTH_MODE,
     NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,

@@ -14,7 +14,9 @@ import {
 } from "@eee/schemas";
 
 import { AchievementItem } from "@/components/cards/achievement-item";
+import { PaperAuthorList } from "@/components/cards/paper-author-list";
 import { PaperRow } from "@/components/cards/paper-row";
+import { QuartileBadge } from "@/components/cards/quartile-badge";
 import { ProjectCard } from "@/components/cards/project-card";
 import { personRole, personSubtitle } from "@/components/cards/person-card";
 import { EmailLink } from "@/components/shared/email-link";
@@ -269,7 +271,12 @@ export async function renderPersonPage({ params }: Props, loadViewer: LoadViewer
                       {linkedPapers
                         .filter((p) => p.year === year)
                         .map((p) => (
-                          <PaperRow key={p.id} paper={p} />
+                          <PaperRow
+                            key={p.id}
+                            paper={p}
+                            highlightPersonId={person.id}
+                            highlightName={person.fullName}
+                          />
                         ))}
                     </div>
                   </div>
@@ -292,7 +299,11 @@ export async function renderPersonPage({ params }: Props, loadViewer: LoadViewer
                       {manualPublications
                         .filter((p) => p.year === year)
                         .map((pub, idx) => (
-                          <ProfilePublicationRow key={`${year}-${idx}`} pub={pub} />
+                          <ProfilePublicationRow
+                            key={`${year}-${idx}`}
+                            pub={pub}
+                            highlightName={person.fullName}
+                          />
                         ))}
                     </div>
                   </div>
@@ -554,7 +565,12 @@ export async function renderPersonPage({ params }: Props, loadViewer: LoadViewer
                       {papers
                         .filter((p) => p.year === year)
                         .map((p) => (
-                          <PaperRow key={p.id} paper={p} />
+                          <PaperRow
+                            key={p.id}
+                            paper={p}
+                            highlightPersonId={person.id}
+                            highlightName={person.fullName}
+                          />
                         ))}
                     </div>
                   </div>
@@ -636,7 +652,13 @@ function BulletList({ items }: { items: string[] }) {
   );
 }
 
-function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
+function ProfilePublicationRow({
+  pub,
+  highlightName,
+}: {
+  pub: ProfilePublication;
+  highlightName?: string | null;
+}) {
   const cleanDoi = pub.doi
     ? pub.doi
         .trim()
@@ -648,7 +670,14 @@ function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
   const safeUrl = pub.url && /^https?:\/\//i.test(pub.url) ? pub.url : null;
   const href = safeUrl || doiHref;
   const tags = pub.tags ?? [];
-  const authorsText = Array.isArray(pub.authors) ? pub.authors.join(", ") : (pub.authors ?? "");
+  const authorNames = Array.isArray(pub.authors)
+    ? pub.authors
+    : typeof pub.authors === "string" && (pub.authors as string).trim()
+      ? (pub.authors as string)
+          .split(",")
+          .map((a) => a.trim())
+          .filter(Boolean)
+      : [];
 
   return (
     <article className="flex flex-col gap-2 py-4">
@@ -666,7 +695,13 @@ function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
         ) : (
           <h4 className="text-[15px] font-medium leading-snug">{pub.title}</h4>
         )}
-        {authorsText ? <p className="text-muted-foreground text-xs">{authorsText}</p> : null}
+        {authorNames.length > 0 ? (
+          <PaperAuthorList
+            authorNames={authorNames}
+            highlightName={highlightName}
+            className="text-xs"
+          />
+        ) : null}
         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
           {pub.venue ? <span className="text-muted-foreground italic">{pub.venue}</span> : null}
           <Badge
@@ -675,6 +710,7 @@ function ProfilePublicationRow({ pub }: { pub: ProfilePublication }) {
           >
             {PROFILE_PUBLICATION_TYPE_LABEL[pub.type] ?? PROFILE_PUBLICATION_TYPE_LABEL.other}
           </Badge>
+          <QuartileBadge quartile={pub.quartile} />
           {pub.mrslAffiliated ? (
             <Badge
               variant="secondary"

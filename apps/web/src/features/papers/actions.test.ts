@@ -37,7 +37,12 @@ vi.mock("@/features/notifications/emit", () => ({
 import { getDb } from "@/lib/db";
 import type { Db } from "@/lib/db/types";
 
-import { approvePaperAction, deletePaperAction, savePaperAction } from "./actions";
+import {
+  approvePaperAction,
+  deletePaperAction,
+  savePaperAction,
+  togglePaperOnMyProfileAction,
+} from "./actions";
 
 function resetMemoryDb() {
   globalThis.__eeeMemoryDb = undefined;
@@ -428,5 +433,75 @@ describe("admin papers actions", () => {
     const archivedApprove = await approvePaperAction(submitted.data.id);
     expect(archivedApprove.ok).toBe(false);
     if (!archivedApprove.ok) expect(archivedApprove.error.code).toBe("conflict");
+  });
+
+  it("blocks duplicate normalized DOIs and lets tagged co-authors toggle profile visibility atomically", async () => {
+    currentActor = mkUser({ uid: "stu-1", role: "student", personId: "p-1" });
+    const created = await savePaperAction({
+      status: "review",
+      data: {
+        title: "Halide Double Perovskite Absorbers",
+        year: 2026,
+        venue: "RSC Advances",
+        type: "journal",
+        doi: "https://doi.org/10.1039/D6RA00001A",
+        authors: [
+          { personId: "p-1", name: "Dr A", external: false, corresponding: false },
+          { personId: "p-2", name: "Dr B", external: false, corresponding: true },
+        ],
+        researchAreaIds: ["area-1"],
+        tags: ["perovskite"],
+        featured: false,
+      },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    // Duplicate DOI with different casing/prefix must be rejected.
+    currentActor = mkUser({ uid: "stu-2", role: "student", personId: "p-2" });
+    const dup = await savePaperAction({
+      status: "review",
+      data: {
+        title: "Halide Double Perovskite Absorbers (Duplicate)",
+        year: 2026,
+        type: "journal",
+        doi: "10.1039/d6ra00001a",
+        authors: [{ personId: "p-2", name: "Dr B", external: false, corresponding: true }],
+        researchAreaIds: [],
+        tags: [],
+        featured: false,
+      },
+    });
+    expect(dup.ok).toBe(false);
+    if (!dup.ok) expect(dup.error.code).toBe("conflict");
+
+    // Admin publishes: submitter (p-1) is on profile immediately, tagged co-author (p-2) opts in.
+    currentActor = mkUser({ uid: "admin-1", role: "admin" });
+    const approved = await approvePaperAction(created.data.id);
+    expect(approved.ok).toBe(true);
+    expect((await db.collection<Person>(COLLECTIONS.people).get("p-1"))?.paperCount).toBe(1);
+    expect((await db.collection<Person>(COLLECTIONS.people).get("p-2"))?.paperCount).toBe(0);
+
+    // Non-tagged user cannot toggle profile visibility (IDOR protection).
+    currentActor = mkUser({ uid: "other-1", role: "student", personId: "p-other" });
+    const forbidden = await togglePaperOnMyProfileAction({ paperId: created.data.id, show: true });
+    expect(forbidden.ok).toBe(false);
+    if (!forbidden.ok) expect(forbidden.error.code).toBe("forbidden");
+
+    // Tagged co-author (p-2) opts in -> paperCount increments to 1.
+    currentActor = mkUser({ uid: "stu-2", role: "student", personId: "p-2" });
+    const optedIn = await togglePaperOnMyProfileAction({ paperId: created.data.id, show: true });
+    expect(optedIn.ok).toBe(true);
+    expect((await db.collection<Person>(COLLECTIONS.people).get("p-2"))?.paperCount).toBe(1);
+    const afterOptIn = await db.collection<Paper>(COLLECTIONS.papers).get(created.data.id);
+    expect(afterOptIn?.profileAuthorIds).toContain("p-2");
+
+    // Tagged co-author (p-2) removes from profile -> paperCount decrements back to 0, still tagged in authorIds.
+    const optedOut = await togglePaperOnMyProfileAction({ paperId: created.data.id, show: false });
+    expect(optedOut.ok).toBe(true);
+    expect((await db.collection<Person>(COLLECTIONS.people).get("p-2"))?.paperCount).toBe(0);
+    const afterOptOut = await db.collection<Paper>(COLLECTIONS.papers).get(created.data.id);
+    expect(afterOptOut?.profileAuthorIds).not.toContain("p-2");
+    expect(afterOptOut?.authorIds).toContain("p-2");
   });
 });

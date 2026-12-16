@@ -13,7 +13,7 @@ import {
 import { JsonLd } from "@/components/shared/json-ld";
 import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
 
-import { advisorySeatOf, EVENT_TYPE_LABEL, type PersonPublic } from "@eee/schemas";
+import { advisorySeatOf, EVENT_TYPE_LABEL, getDhakaYear, type PersonPublic } from "@eee/schemas";
 import { isPublicRouteDisabled } from "@eee/rbac";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/astryx/reveal";
@@ -41,7 +41,11 @@ import { listFeaturedAchievements } from "@/features/achievements/achievements.r
 import { listFeaturedEvents } from "@/features/events/events.repo";
 import { listLandingGallerySlides } from "@/features/gallery/gallery.repo";
 import { listNews, listPinnedNews } from "@/features/news/news.repo";
-import { listFeaturedPapers, listRecentPapers } from "@/features/papers/papers.repo";
+import {
+  getHeroPublicationStats,
+  listFeaturedPapers,
+  listRecentPapers,
+} from "@/features/papers/papers.repo";
 import {
   listAllAlumni,
   listLabStudents,
@@ -129,10 +133,12 @@ export default async function HomePage() {
 }
 
 async function Hero() {
-  const [settings, students, alumni] = await Promise.all([
+  const currentYear = getDhakaYear();
+  const [settings, students, alumni, pubMetrics] = await Promise.all([
     getSiteSettings(),
     listLabStudents(),
     listAllAlumni(),
+    getHeroPublicationStats(currentYear),
   ]);
   const countries = new Set(alumni.map((a) => a.country?.trim()).filter(Boolean)).size;
   const stats: HeroStatItem[] = [
@@ -140,17 +146,23 @@ async function Hero() {
     { id: "alumni", label: "Alumni", value: alumni.length, href: "/people/alumni" },
     { id: "countries", label: "Countries reached", value: countries, href: "/people/alumni" },
   ];
-  // Publication summary metrics — ISI / Scopus / quartile counts can be updated directly here once finalized.
   const publicationStats: HeroPublicationStats = {
-    totalPapers: 80,
-    year: 2026,
-    yearPapers: 32,
-    quartiles: { q1: 15, q2: 17 },
+    totalPapers: pubMetrics.totalPapers,
+    year: pubMetrics.year,
+    yearPapers: pubMetrics.yearPapers,
+    quartiles: {
+      q1: pubMetrics.q1,
+      q2: pubMetrics.q2,
+      q3: pubMetrics.q3,
+      q4: pubMetrics.q4,
+    },
     categories: [
       { label: "ISI", count: null, tone: "blue" },
-      { label: "Scopus", count: null, tone: "emerald" },
-      { label: "Q1", count: 15, tone: "amber" },
-      { label: "Q2", count: 17, tone: "violet" },
+      { label: "Scopus", count: pubMetrics.scopus > 0 ? pubMetrics.scopus : null, tone: "emerald" },
+      { label: "Q1", count: pubMetrics.q1, tone: "amber" },
+      { label: "Q2", count: pubMetrics.q2, tone: "violet" },
+      { label: "Q3", count: pubMetrics.q3, tone: "cyan" },
+      { label: "Q4", count: pubMetrics.q4, tone: "slate" },
     ],
     href: "/papers",
   };
