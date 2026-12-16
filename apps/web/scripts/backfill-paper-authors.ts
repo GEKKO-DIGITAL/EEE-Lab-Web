@@ -265,7 +265,7 @@ async function main() {
     const tags = Array.isArray(paper.tags) ? paper.tags : [];
     const nextSearchTokens = buildTextTokens(paper.title, [
       paper.venue ?? "",
-      paper.quartile ? `isi ${paper.quartile}` : "",
+      paper.quartile ? `scopus ${paper.quartile}` : "",
       ...nextAuthorNames,
       ...tags,
     ]);

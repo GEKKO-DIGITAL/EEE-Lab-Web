@@ -35,10 +35,10 @@ export const paperQuartile = z.enum(["Q1", "Q2", "Q3", "Q4", "scopus"]);
 export type PaperQuartile = z.infer<typeof paperQuartile>;
 
 export const PAPER_QUARTILE_LABEL: Record<PaperQuartile, string> = {
-  Q1: "ISI Q1",
-  Q2: "ISI Q2",
-  Q3: "ISI Q3",
-  Q4: "ISI Q4",
+  Q1: "Scopus Q1",
+  Q2: "Scopus Q2",
+  Q3: "Scopus Q3",
+  Q4: "Scopus Q4",
   scopus: "Scopus",
 };
 
@@ -81,7 +81,7 @@ export const paperSchema = baseDoc.extend({
   year: yearSchema,
   venue: z.string().trim().max(200).nullable().default(null),
   type: paperType,
-  /** Optional ISI journal quartile / indexing classification (Q1–Q4, Scopus). */
+  /** Optional Scopus journal quartile (Q1–Q4) or plain Scopus indexing. */
   quartile: paperQuartile.nullable().optional(),
   doi: z.string().trim().max(120).nullable().default(null),
   /** Lowercased canonical DOI (`10.xxxx/...`) for single-field duplicate checks. */
