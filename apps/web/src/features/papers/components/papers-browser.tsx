@@ -96,7 +96,7 @@ const columns: ColumnDef<PaperPublic, unknown>[] = [
         >
           {PAPER_TYPE_LABEL[row.original.type]}
         </Badge>
-        <QuartileBadge quartile={row.original.quartile} />
+        <QuartileBadge quartile={row.original.quartile} isiQuartile={row.original.isiQuartile} />
       </div>
     ),
     meta: { className: "hidden sm:table-cell" },

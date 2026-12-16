@@ -291,19 +291,28 @@ export async function listPaperYears(): Promise<number[]> {
   return listPaperYearsCached();
 }
 
-export type HeroPublicationMetrics = {
-  totalPapers: number;
-  year: number;
-  yearPapers: number;
+export type QuartileTally = {
   q1: number;
   q2: number;
   q3: number;
   q4: number;
-  scopus: number;
+  /** Papers counted in this index (all quartiles, plus Scopus indexed-only). */
+  total: number;
+};
+
+export type HeroPublicationMetrics = {
+  totalPapers: number;
+  year: number;
+  yearPapers: number;
+  /** ISI / Web of Science (`isiQuartile`). */
+  isi: QuartileTally;
+  /** Scopus (`quartile`); `indexedOnly` = in Scopus without a quartile. */
+  scopus: QuartileTally & { indexedOnly: number };
 };
 
 /**
  * Historical MRSL publication baseline as of 2026-12-16 00:04 (+06:00).
+ * The Q1/Q2 split was recorded once and holds for both ISI and Scopus, so it seeds both tallies.
  * Published MRSL-affiliated papers added on or after `cutoffIso` increment live on top of these totals.
  */
 const HERO_PAPER_BASELINE = {
@@ -315,8 +324,21 @@ const HERO_PAPER_BASELINE = {
   q2: 17,
 } as const;
 
+function baselineTally(): QuartileTally {
+  const { q1, q2 } = HERO_PAPER_BASELINE;
+  return { q1, q2, q3: 0, q4: 0, total: q1 + q2 };
+}
+
+function countQuartile(t: QuartileTally, q: "Q1" | "Q2" | "Q3" | "Q4") {
+  if (q === "Q1") t.q1 += 1;
+  else if (q === "Q2") t.q2 += 1;
+  else if (q === "Q3") t.q3 += 1;
+  else t.q4 += 1;
+  t.total += 1;
+}
+
 const getHeroPublicationStatsCached = cachedRead(
-  ["papers-hero-stats"],
+  ["papers-hero-stats-v2"],
   async (year: number): Promise<HeroPublicationMetrics> => {
     const c = await col();
     const rows = await c.query({
@@ -325,24 +347,23 @@ const getHeroPublicationStatsCached = cachedRead(
     });
     let totalPapers: number = HERO_PAPER_BASELINE.totalPapers;
     let yearPapers: number = year === HERO_PAPER_BASELINE.year ? HERO_PAPER_BASELINE.yearPapers : 0;
-    let q1: number = HERO_PAPER_BASELINE.q1;
-    let q2: number = HERO_PAPER_BASELINE.q2;
-    let q3 = 0;
-    let q4 = 0;
-    let scopus = 0;
+    const isi = baselineTally();
+    const scopus = { ...baselineTally(), indexedOnly: 0 };
     for (const r of rows) {
       if (!isMrslPaper(r)) continue;
       const effectiveAt = r.publishedAt ?? r.createdAt;
       if (effectiveAt < HERO_PAPER_BASELINE.cutoffIso) continue;
       totalPapers += 1;
       if (r.year === year) yearPapers += 1;
-      if (r.quartile === "Q1") q1 += 1;
-      else if (r.quartile === "Q2") q2 += 1;
-      else if (r.quartile === "Q3") q3 += 1;
-      else if (r.quartile === "Q4") q4 += 1;
-      else if (r.quartile === "scopus") scopus += 1;
+      if (r.isiQuartile) countQuartile(isi, r.isiQuartile);
+      if (r.quartile === "scopus") {
+        scopus.indexedOnly += 1;
+        scopus.total += 1;
+      } else if (r.quartile) {
+        countQuartile(scopus, r.quartile);
+      }
     }
-    return { totalPapers, year, yearPapers, q1, q2, q3, q4, scopus };
+    return { totalPapers, year, yearPapers, isi, scopus };
   },
   { tags: [CACHE_TAGS.papers, CACHE_TAGS.stats], revalidate: CACHE_TTL.catalog },
 );

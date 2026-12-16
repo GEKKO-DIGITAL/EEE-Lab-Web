@@ -68,9 +68,11 @@ export function DoiLookupBar({
 
       if (json.data.metadata) {
         onApply(json.data.metadata);
-        const quartileNote = json.data.metadata.quartileSource
-          ? ` Auto-detected ${json.data.metadata.quartileSource}.`
-          : "";
+        const sources = [
+          json.data.metadata.isiQuartileSource,
+          json.data.metadata.quartileSource,
+        ].filter(Boolean);
+        const quartileNote = sources.length > 0 ? ` Auto-detected ${sources.join(" and ")}.` : "";
         toast.success("Imported details from DOI", {
           description: json.data.existingPaper
             ? "Note: a paper with this DOI already exists in MRSL."

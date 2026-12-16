@@ -5,11 +5,14 @@ import Link from "next/link";
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 
 import {
+  ISI_QUARTILE_LABEL,
+  isiQuartile,
   PAPER_QUARTILE_LABEL,
   PAPER_TYPE_LABEL,
   paperQuartile,
   PROFILE_PUBLICATION_TYPE_LABEL,
   profilePublicationType,
+  type IsiQuartile,
   type PaperPublic,
   type PaperQuartile,
   type ProfilePublication,
@@ -60,6 +63,7 @@ export type PublicationDraft = {
   year: string;
   type: ProfilePublicationType;
   quartile: PaperQuartile | "";
+  isiQuartile: IsiQuartile | "";
   venue: string;
   doi: string;
   authors: string[];
@@ -86,6 +90,7 @@ function emptyDraft(): PublicationDraft {
     year: String(new Date().getFullYear()),
     type: "journal",
     quartile: "",
+    isiQuartile: "",
     venue: "",
     doi: "",
     authors: [],
@@ -105,6 +110,7 @@ export function toPublicationDrafts(items: ProfilePublication[] | undefined): Pu
     year: String(p.year),
     type: p.type,
     quartile: p.quartile ?? "",
+    isiQuartile: p.isiQuartile ?? "",
     venue: p.venue ?? "",
     doi: p.doi ?? "",
     authors: Array.isArray(p.authors)
@@ -176,6 +182,7 @@ export function serializePublicationDrafts(
       year,
       type: d.type,
       quartile: d.quartile || null,
+      isiQuartile: d.isiQuartile || null,
       venue,
       doi,
       authors,
@@ -607,6 +614,7 @@ function PublicationFields({
             ...(meta.venue ? { venue: meta.venue } : {}),
             ...(meta.type ? { type: meta.type } : {}),
             ...(meta.quartile ? { quartile: meta.quartile } : {}),
+            ...(meta.isiQuartile ? { isiQuartile: meta.isiQuartile } : {}),
             ...(meta.doi ? { doi: meta.doi } : {}),
             ...(meta.externalUrl ? { url: meta.externalUrl } : {}),
             ...(meta.abstract ? { abstract: meta.abstract } : {}),
@@ -626,7 +634,7 @@ function PublicationFields({
         />
       </div>
 
-      <div className="grid items-end gap-3 sm:grid-cols-2">
+      <div className="grid items-end gap-3 sm:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`pub-type-${draft.id}`}>Type</Label>
           <Select
@@ -647,6 +655,26 @@ function PublicationFields({
           </Select>
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={`pub-isi-${draft.id}`}>ISI quartile (optional)</Label>
+          <Select
+            value={draft.isiQuartile || "none"}
+            disabled={disabled}
+            onValueChange={(v) => onChange({ isiQuartile: v === "none" ? "" : (v as IsiQuartile) })}
+          >
+            <SelectTrigger id={`pub-isi-${draft.id}`} className="w-full">
+              <SelectValue placeholder="None" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">None / Not in ISI</SelectItem>
+              {isiQuartile.options.map((q) => (
+                <SelectItem key={q} value={q}>
+                  {ISI_QUARTILE_LABEL[q]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`pub-quartile-${draft.id}`}>Scopus quartile (optional)</Label>
           <Select
             value={draft.quartile || "none"}
@@ -657,7 +685,7 @@ function PublicationFields({
               <SelectValue placeholder="None" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">None / Not indexed</SelectItem>
+              <SelectItem value="none">None / Not in Scopus</SelectItem>
               {paperQuartile.options.map((q) => (
                 <SelectItem key={q} value={q}>
                   {PAPER_QUARTILE_LABEL[q]}

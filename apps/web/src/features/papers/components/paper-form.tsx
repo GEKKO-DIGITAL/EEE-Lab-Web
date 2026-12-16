@@ -11,10 +11,13 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
+  ISI_QUARTILE_LABEL,
+  isiQuartile,
   PAPER_QUARTILE_LABEL,
   PAPER_TYPE_LABEL,
   paperQuartile,
   paperType,
+  type IsiQuartile,
   type Paper,
   type PaperQuartile,
   type ResearchAreaPublic,
@@ -76,6 +79,7 @@ const schema = z.object({
   venue: z.string().trim().max(200),
   type: paperType,
   quartile: z.enum(["none", ...paperQuartile.options]),
+  isiQuartile: z.enum(["none", ...isiQuartile.options]),
   doi: z.string().trim().max(120),
   externalUrl: z.string().trim().url("Enter a full URL").max(500).or(z.literal("")),
   abstract: z.string().trim().max(20_000),
@@ -124,6 +128,7 @@ export function PaperForm({
       venue: paper?.venue ?? "",
       type: paper?.type ?? "journal",
       quartile: paper?.quartile ?? "none",
+      isiQuartile: paper?.isiQuartile ?? "none",
       doi: paper?.doi ?? "",
       externalUrl: paper?.externalUrl ?? "",
       abstract: paper?.abstract ?? "",
@@ -141,6 +146,7 @@ export function PaperForm({
     if (meta.venue) form.setValue("venue", meta.venue, { shouldDirty: true });
     if (meta.type) form.setValue("type", meta.type, { shouldDirty: true });
     if (meta.quartile) form.setValue("quartile", meta.quartile, { shouldDirty: true });
+    if (meta.isiQuartile) form.setValue("isiQuartile", meta.isiQuartile, { shouldDirty: true });
     if (meta.doi) form.setValue("doi", meta.doi, { shouldDirty: true });
     if (meta.externalUrl) form.setValue("externalUrl", meta.externalUrl, { shouldDirty: true });
     if (meta.abstract) form.setValue("abstract", meta.abstract, { shouldDirty: true });
@@ -176,6 +182,7 @@ export function PaperForm({
               venue: v.venue,
               type: v.type,
               quartile: v.quartile === "none" ? null : (v.quartile as PaperQuartile),
+              isiQuartile: v.isiQuartile === "none" ? null : (v.isiQuartile as IsiQuartile),
               doi: v.doi,
               externalUrl: v.externalUrl,
               abstract: v.abstract,
@@ -273,6 +280,31 @@ export function PaperForm({
             />
             <FormField
               control={form.control}
+              name="isiQuartile"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>ISI quartile</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="none">None / Not in ISI</SelectItem>
+                      {isiQuartile.options.map((q) => (
+                        <SelectItem key={q} value={q}>
+                          {ISI_QUARTILE_LABEL[q]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
               name="quartile"
               render={({ field }) => (
                 <FormItem>
@@ -284,7 +316,7 @@ export function PaperForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="none">None / Not indexed</SelectItem>
+                      <SelectItem value="none">None / Not in Scopus</SelectItem>
                       {paperQuartile.options.map((q) => (
                         <SelectItem key={q} value={q}>
                           {PAPER_QUARTILE_LABEL[q]}
@@ -313,7 +345,7 @@ export function PaperForm({
               control={form.control}
               name="venue"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="sm:col-span-2 lg:col-span-4">
                   <FormLabel>Venue</FormLabel>
                   <FormControl>
                     <Input placeholder="IEEE Transactions on …" {...field} />

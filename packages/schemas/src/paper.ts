@@ -31,8 +31,23 @@ export const PAPER_TYPE_LABEL: Record<PaperType, string> = {
   patent: "Patent",
 };
 
+/**
+ * Scopus journal quartile (CiteScore / SJR), or `scopus` for indexed without a quartile.
+ * Stored in the `quartile` field of papers and profile publications.
+ */
 export const paperQuartile = z.enum(["Q1", "Q2", "Q3", "Q4", "scopus"]);
 export type PaperQuartile = z.infer<typeof paperQuartile>;
+
+/** ISI / Web of Science (Clarivate JCR) journal quartile. Stored in `isiQuartile`. */
+export const isiQuartile = z.enum(["Q1", "Q2", "Q3", "Q4"]);
+export type IsiQuartile = z.infer<typeof isiQuartile>;
+
+export const ISI_QUARTILE_LABEL: Record<IsiQuartile, string> = {
+  Q1: "ISI Q1",
+  Q2: "ISI Q2",
+  Q3: "ISI Q3",
+  Q4: "ISI Q4",
+};
 
 export const PAPER_QUARTILE_LABEL: Record<PaperQuartile, string> = {
   Q1: "Scopus Q1",
@@ -83,6 +98,8 @@ export const paperSchema = baseDoc.extend({
   type: paperType,
   /** Optional Scopus journal quartile (Q1–Q4) or plain Scopus indexing. */
   quartile: paperQuartile.nullable().optional(),
+  /** Optional ISI / Web of Science journal quartile (Q1–Q4). Independent of `quartile`. */
+  isiQuartile: isiQuartile.nullable().optional(),
   doi: z.string().trim().max(120).nullable().default(null),
   /** Lowercased canonical DOI (`10.xxxx/...`) for single-field duplicate checks. */
   doiNormalized: z.string().trim().max(120).nullable().optional(),
@@ -114,6 +131,7 @@ export const paperInput = z.object({
   venue: z.string().trim().max(200).optional().or(z.literal("")),
   type: paperType,
   quartile: paperQuartile.nullable().optional(),
+  isiQuartile: isiQuartile.nullable().optional(),
   doi: z.string().trim().max(120).optional().or(z.literal("")),
   externalUrl: url.optional().or(z.literal("")),
   authors: z
