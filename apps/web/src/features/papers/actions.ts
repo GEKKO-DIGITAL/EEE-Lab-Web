@@ -236,7 +236,7 @@ export async function savePaperAction(raw: unknown) {
       status: input.status,
       searchTokens: buildTextTokens(d.title, [
         d.venue ?? "",
-        d.quartile ? `isi ${d.quartile}` : "",
+        d.quartile ? `scopus ${d.quartile}` : "",
         ...authorNames,
         ...d.tags,
       ]),

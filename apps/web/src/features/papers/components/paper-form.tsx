@@ -276,7 +276,7 @@ export function PaperForm({
               name="quartile"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>ISI / Quartile</FormLabel>
+                  <FormLabel>Scopus quartile</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger>

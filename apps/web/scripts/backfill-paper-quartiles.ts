@@ -389,7 +389,7 @@ async function main() {
       const tags = Array.isArray(p.tags) ? p.tags : [];
       update.searchTokens = buildTextTokens(p.title, [
         p.venue ?? "",
-        `isi ${item.nextQuartile}`,
+        `scopus ${item.nextQuartile}`,
         ...authorNames,
         ...tags,
       ]);

@@ -647,7 +647,7 @@ function PublicationFields({
           </Select>
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`pub-quartile-${draft.id}`}>ISI / Quartile (optional)</Label>
+          <Label htmlFor={`pub-quartile-${draft.id}`}>Scopus quartile (optional)</Label>
           <Select
             value={draft.quartile || "none"}
             disabled={disabled}
