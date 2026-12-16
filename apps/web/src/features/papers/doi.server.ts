@@ -10,11 +10,12 @@ import {
   normalizeIssn,
   parseClarivateQuartile,
   parseDoiWork,
-  parseElsevierScopusQuartile,
+  parseElsevierCiteScoreYears,
   parseOpenAlexWork,
+  pickScopusQuartile,
+  type CiteScoreYear,
   type DoiLookupMetadata,
   type IsiQuartileLookupResult,
-  type QuartileLookupResult,
 } from "./doi-parser";
 
 const FETCH_TIMEOUT_MS = 5_000;
@@ -96,7 +97,7 @@ async function fetchClarivateByIssn(issn: string): Promise<IsiQuartileLookupResu
   return parseClarivateQuartile((await res.json()) as unknown);
 }
 
-async function fetchElsevierScopusByIssn(issn: string): Promise<QuartileLookupResult | null> {
+async function fetchElsevierCiteScoreYears(issn: string): Promise<CiteScoreYear[] | null> {
   if (!env.ELSEVIER_API_KEY) return null;
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -113,14 +114,15 @@ async function fetchElsevierScopusByIssn(issn: string): Promise<QuartileLookupRe
     },
   );
   if (!res.ok) return null;
-  return parseElsevierScopusQuartile((await res.json()) as unknown);
+  return parseElsevierCiteScoreYears((await res.json()) as unknown);
 }
 
 /**
  * Resolves journal quartiles by ISSN, one cache per index (30 days; quartiles change yearly).
  * ISI and Scopus are separate rankings, so each is looked up independently:
  * - ISI: Clarivate Web of Science Journals API (JCR JIF quartile)
- * - Scopus: Elsevier Serial Title API (CiteScore percentile -> Q1–Q4, or indexed only)
+ * - Scopus: Elsevier Serial Title API (CiteScore percentile of the paper's publication year -> Q1–Q4,
+ *   or indexed only)
  * Both throw on a miss so temporary errors or missing keys are never negative-cached.
  */
 const lookupIsiQuartileCached = cachedRead(
@@ -133,10 +135,11 @@ const lookupIsiQuartileCached = cachedRead(
   { tags: ["issn-quartile"], revalidate: ISSN_CACHE_SECONDS },
 );
 
-const lookupScopusQuartileCached = cachedRead(
-  ["issn-quartile-scopus"],
-  async (issn: string): Promise<QuartileLookupResult> => {
-    const hit = await fetchElsevierScopusByIssn(issn);
+/** Whole CiteScore history per ISSN; the paper's publication year is picked from it per lookup. */
+const lookupScopusYearsCached = cachedRead(
+  ["issn-citescore-years"],
+  async (issn: string): Promise<CiteScoreYear[]> => {
+    const hit = await fetchElsevierCiteScoreYears(issn);
     if (!hit) throw new IssnQuartileMissError();
     return hit;
   },
@@ -203,14 +206,15 @@ export async function lookupDoiMetadata(rawDoi: string): Promise<DoiLookupMetada
   }
 
   if (metadata.issns.length === 0) return metadata;
-  const [isi, scopus] = await Promise.all([
+  const [isi, scopusYears] = await Promise.all([
     env.CLARIVATE_API_KEY && !metadata.isiQuartile
       ? firstIssnHit(metadata.issns, lookupIsiQuartileCached)
       : null,
     env.ELSEVIER_API_KEY && !metadata.quartile
-      ? firstIssnHit(metadata.issns, lookupScopusQuartileCached)
+      ? firstIssnHit(metadata.issns, lookupScopusYearsCached)
       : null,
   ]);
+  const scopus = scopusYears ? pickScopusQuartile(scopusYears, metadata.year) : null;
   return {
     ...metadata,
     ...(isi ? { isiQuartile: isi.quartile, isiQuartileSource: isi.source } : {}),
