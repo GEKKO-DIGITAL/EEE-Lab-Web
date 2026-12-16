@@ -619,6 +619,7 @@ export async function togglePaperOnMyProfileAction(raw: unknown) {
       revalidatePath("/portal/profile");
       if (txResult.published) {
         revalidateTag(entityTag.papersByAuthor(personId));
+        revalidateTag(CACHE_TAGS.papersList);
         const person = await getPersonById(personId);
         if (person?.slug) revalidatePath(`/people/${person.slug}`);
       }

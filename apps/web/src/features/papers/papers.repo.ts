@@ -71,13 +71,20 @@ async function runListPapers(params: PapersListParams): Promise<Page<PaperPublic
   const order = status === "all" && !params.createdBy ? ORDER_ALL : ORDER;
   const mrslOnly =
     params.mrslOnly ?? (status === "published" && !params.authorId && !params.createdBy);
+  // Author-scoped public listings respect each co-author's profile opt-in (`profileAuthorIds`).
+  // The search path ignores `authorId`, so the opt-in filter only applies without `q`.
+  const profileAuthorId =
+    status === "published" && !params.q?.trim() ? (params.authorId ?? null) : null;
+  const keep = (r: Paper) =>
+    (!mrslOnly || isMrslPaper(r)) &&
+    (!profileAuthorId || isPaperOnAuthorProfile(r, profileAuthorId));
 
   async function queryFiltered(
     baseWhere: Where[],
     limit: number,
     initialCursor?: string | null,
   ): Promise<Paper[]> {
-    if (!mrslOnly) {
+    if (!mrslOnly && !profileAuthorId) {
       return c.query(pageSpec({ where: baseWhere, orderBy: order }, limit, initialCursor));
     }
     const collected: Paper[] = [];
@@ -86,7 +93,7 @@ async function runListPapers(params: PapersListParams): Promise<Page<PaperPublic
     for (let round = 0; round < 5 && collected.length <= limit; round++) {
       const raw = await c.query(pageSpec({ where: baseWhere, orderBy: order }, batchSize, cur));
       for (const r of raw) {
-        if (isMrslPaper(r)) collected.push(r);
+        if (keep(r)) collected.push(r);
         if (collected.length > limit) break;
       }
       if (raw.length <= batchSize) break;
