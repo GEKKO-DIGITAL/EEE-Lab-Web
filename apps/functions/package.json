@@ -29,7 +29,7 @@
     "@eee/config": "workspace:*",
     "@types/node": "^22.18.8",
     "esbuild": "^0.25.10",
-    "eslint": "^9.39.0",
+    "eslint": "^10.17.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
   }
