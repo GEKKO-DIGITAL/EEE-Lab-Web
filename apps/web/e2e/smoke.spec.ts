@@ -11,10 +11,14 @@ const PRIVACY_LEAK_RE =
 const PUBLIC_PAGES = [
   "/",
   "/leadership",
+  "/leadership/advisory-board",
+  "/leadership/board-of-directors",
   "/people/teachers",
-  "/people/students",
+  "/people/mentors",
   "/people/alumni",
+  "/people/students",
   "/research",
+  "/resources",
   "/papers",
   "/news",
   "/contact",
@@ -48,18 +52,23 @@ test.describe("public site", () => {
     await expect(page.getByRole("link", { name: /dr\. md\. zahid hasan/i }).first()).toBeVisible();
   });
 
-  test("leadership shows the four-part structure", async ({ page }) => {
+  test("leadership shows the Advisory Board and Board of Directors structure", async ({ page }) => {
     await page.goto("/leadership");
-    await expect(page.getByRole("heading", { name: "Executive Leadership" })).toBeVisible();
+    await expect(page).toHaveURL(/\/leadership\/advisory-board$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Advisory Board" })).toBeVisible();
+    await expect(page.getByText("Vice-Chancellor", { exact: true })).toBeVisible();
+    // Unnamed seats stay hidden.
+    await expect(page.getByText(/name pending/i)).toHaveCount(0);
+
+    await page.goto("/leadership/board-of-directors");
+    await expect(page.getByRole("heading", { level: 1, name: "Board of Directors" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Joint Directors" })).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Research Management and Coordination" }),
     ).toBeVisible();
     await expect(page.getByRole("heading", { name: "Research Personnel" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Chief Research Coordinator" })).toBeVisible();
     await expect(page.getByText("Md. Rasheduzzaman").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Advisory Board" })).toBeVisible();
-    await expect(page.getByText("Vice-Chancellor", { exact: true })).toBeVisible();
-    // Unnamed seats stay hidden.
     await expect(page.getByText(/name pending/i)).toHaveCount(0);
   });
 
