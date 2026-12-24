@@ -225,7 +225,7 @@ export async function updateMyProfileAction(input: unknown) {
     if (leaderCardChanged) {
       revalidateTag(CACHE_TAGS.peopleLeadership);
       revalidatePath("/");
-      revalidatePath("/leadership");
+      revalidatePath("/leadership", "layout");
     }
     revalidatePath(`/people/${person.slug}`);
     revalidatePath("/portal/profile");
@@ -284,7 +284,7 @@ export async function updateMyProfilePhotoAction(input: unknown) {
     if (person.leadershipGroup !== null) {
       revalidateTag(CACHE_TAGS.peopleLeadership);
       revalidatePath("/");
-      revalidatePath("/leadership");
+      revalidatePath("/leadership", "layout");
     } else if (person.featured || person.mentor) {
       revalidatePath("/");
     }
