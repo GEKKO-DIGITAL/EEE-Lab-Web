@@ -95,6 +95,33 @@ export type PublicStats = z.infer<typeof publicStatsSchema>;
 export const collaborationScope = z.enum(["national", "international"]);
 export type CollaborationScope = z.infer<typeof collaborationScope>;
 
+export const resourceLicenseType = z.enum(["open-source", "licensed", "academic"]);
+export type ResourceLicenseType = z.infer<typeof resourceLicenseType>;
+
+export const softwareResourceSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  category: z.string().trim().max(60).default(""),
+  license: resourceLicenseType.default("open-source"),
+  description: z.string().trim().max(260).default(""),
+  url: url.optional().or(z.literal("")),
+});
+export type SoftwareResource = z.infer<typeof softwareResourceSchema>;
+
+export const hardwareResourceSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  specs: z.string().trim().max(240).default(""),
+  role: z.string().trim().max(160).default(""),
+});
+export type HardwareResource = z.infer<typeof hardwareResourceSchema>;
+
+export const guideResourceSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  category: z.string().trim().max(60).default(""),
+  description: z.string().trim().max(240).default(""),
+  url: url.optional().or(z.literal("")),
+});
+export type GuideResource = z.infer<typeof guideResourceSchema>;
+
 /** `settings/site` */
 export const siteSettingsSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -137,6 +164,25 @@ export const siteSettingsSchema = z.object({
     )
     .max(48)
     .default([]),
+  /** Prospective student onboarding context shown on /people/students and referenced on /sign-up. */
+  onboarding: z
+    .object({
+      enabled: z.boolean().default(true),
+      heading: z.string().trim().max(160).default(""),
+      summary: z.string().trim().max(1000).default(""),
+      steps: z.array(z.string().trim().min(1).max(200)).max(8).default([]),
+      prerequisites: z.array(z.string().trim().min(1).max(80)).max(16).default([]),
+    })
+    .default({ enabled: true, heading: "", summary: "", steps: [], prerequisites: [] }),
+  /** Computational facilities, simulation codes, and shared lab guides shown on /resources. */
+  resources: z
+    .object({
+      intro: z.string().trim().max(600).default(""),
+      software: z.array(softwareResourceSchema).max(32).default([]),
+      hardware: z.array(hardwareResourceSchema).max(16).default([]),
+      guides: z.array(guideResourceSchema).max(24).default([]),
+    })
+    .default({ intro: "", software: [], hardware: [], guides: [] }),
   features: z
     .object({
       publicSignUp: z.boolean().default(true),

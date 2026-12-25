@@ -16,9 +16,9 @@ export type PeopleListQuery = z.infer<typeof peopleListQuery>;
 
 export const PEOPLE_SEGMENTS = {
   teachers: "teacher",
-  students: "student",
-  alumni: "alumni",
   mentors: "alumni",
+  alumni: "alumni",
+  students: "student",
 } as const;
 export type PeopleSegment = keyof typeof PEOPLE_SEGMENTS;
 
@@ -32,10 +32,11 @@ export const PEOPLE_COPY: Record<
     description:
       "The faculty who direct and supervise work in the lab. Each profile lists research areas, publications and supervised theses.",
   },
-  students: {
-    eyebrow: "People · Students",
-    title: "Students",
-    description: "Running lab students, with their batch, supervisor and thesis team.",
+  mentors: {
+    eyebrow: "People · Mentors",
+    title: "Mentors",
+    description:
+      "Senior alumni who guide MRSL students in research, thesis work and graduate pathways.",
   },
   alumni: {
     eyebrow: "People · Alumni",
@@ -43,10 +44,9 @@ export const PEOPLE_COPY: Record<
     description:
       "Lab alumni and where they went next: universities and countries around the world.",
   },
-  mentors: {
-    eyebrow: "People · Mentors",
-    title: "Mentors",
-    description:
-      "Senior alumni who guide MRSL students in research, thesis work and graduate pathways.",
+  students: {
+    eyebrow: "People · Students",
+    title: "Students",
+    description: "Running lab students, with their batch, supervisor and thesis team.",
   },
 };

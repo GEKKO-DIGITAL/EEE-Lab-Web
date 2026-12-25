@@ -30,9 +30,9 @@ export default async function SystemPage() {
       />
       <SystemTabs
         stats={[
-          { label: "Students", value: stats.students },
-          { label: "Alumni", value: stats.alumni },
           { label: "Supervisors", value: stats.teachers },
+          { label: "Alumni", value: stats.alumni },
+          { label: "Students", value: stats.students },
           { label: "Papers", value: stats.papers },
           { label: "Events", value: stats.events },
           { label: "Projects", value: stats.projects },

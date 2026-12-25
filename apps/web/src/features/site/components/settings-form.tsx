@@ -9,7 +9,7 @@ import { siFacebook, siX } from "simple-icons";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import type { SiteSettings } from "@eee/schemas";
+import type { GuideResource, HardwareResource, SiteSettings, SoftwareResource } from "@eee/schemas";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +48,11 @@ import {
   toPartnerDrafts,
   type PartnerDraft,
 } from "@/features/site/components/collaborators-editor";
+import {
+  GuidesEditor,
+  HardwareEditor,
+  SoftwareEditor,
+} from "@/features/site/components/resources-editor";
 import { applyFieldErrors } from "@/lib/forms";
 
 const optionalHttpUrl = z
@@ -83,6 +88,10 @@ const schema = z.object({
   aboutTitle: z.string().trim().max(160),
   aboutBody: z.string().trim().max(2000),
   aboutEstablished: z.string().trim().max(20),
+  onboardingEnabled: z.boolean(),
+  onboardingHeading: z.string().trim().max(160),
+  onboardingSummary: z.string().trim().max(1000),
+  resourcesIntro: z.string().trim().max(600),
   features: z.object({
     publicSignUp: z.boolean(),
     opportunities: z.boolean(),
@@ -92,7 +101,7 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-type SettingsTab = "general" | "about" | "collaborations" | "contact" | "features";
+type SettingsTab = "general" | "about" | "resources" | "collaborations" | "contact" | "features";
 
 const FEATURES: Array<{ key: keyof Values["features"]; label: string; hint: string }> = [
   {
@@ -160,6 +169,7 @@ const SOCIAL_FIELDS: Array<{
 
 function tabForSettingsField(field: string): SettingsTab {
   if (field.startsWith("about")) return "about";
+  if (field.startsWith("onboarding") || field.startsWith("resources")) return "resources";
   if (field.startsWith("partners")) return "collaborations";
   if (
     field === "contactEmail" ||
@@ -213,6 +223,19 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
   const [partners, setPartners] = useState<PartnerDraft[]>(() =>
     toPartnerDrafts(settings.partners),
   );
+  const [onboardingSteps, setOnboardingSteps] = useState<string[]>(
+    settings.onboarding?.steps ?? [],
+  );
+  const [onboardingPrereqs, setOnboardingPrereqs] = useState<string[]>(
+    settings.onboarding?.prerequisites ?? [],
+  );
+  const [softwareItems, setSoftwareItems] = useState<SoftwareResource[]>(
+    settings.resources?.software ?? [],
+  );
+  const [hardwareItems, setHardwareItems] = useState<HardwareResource[]>(
+    settings.resources?.hardware ?? [],
+  );
+  const [guideItems, setGuideItems] = useState<GuideResource[]>(settings.resources?.guides ?? []);
   const [extraDirty, setExtraDirty] = useState(false);
 
   const form = useForm<Values>({
@@ -235,6 +258,10 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
       aboutTitle: settings.about?.title ?? "",
       aboutBody: settings.about?.body ?? "",
       aboutEstablished: settings.about?.established ?? "",
+      onboardingEnabled: settings.onboarding?.enabled ?? true,
+      onboardingHeading: settings.onboarding?.heading ?? "",
+      onboardingSummary: settings.onboarding?.summary ?? "",
+      resourcesIntro: settings.resources?.intro ?? "",
       features: { ...settings.features },
     },
   });
@@ -248,6 +275,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
   const tabOptions: Array<{ value: SettingsTab; label: string; badge?: number }> = [
     { value: "general", label: "General" },
     { value: "about", label: "About" },
+    { value: "resources", label: "Resources & Onboarding" },
     { value: "collaborations", label: "Collaborations", badge: partnerCount || undefined },
     { value: "contact", label: "Contact & Social" },
     { value: "features", label: "Features" },
@@ -257,6 +285,11 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
     form.reset();
     setTools([...(settings.about?.tools ?? [])]);
     setPartners(toPartnerDrafts(settings.partners));
+    setOnboardingSteps([...(settings.onboarding?.steps ?? [])]);
+    setOnboardingPrereqs([...(settings.onboarding?.prerequisites ?? [])]);
+    setSoftwareItems([...(settings.resources?.software ?? [])]);
+    setHardwareItems([...(settings.resources?.hardware ?? [])]);
+    setGuideItems([...(settings.resources?.guides ?? [])]);
     setExtraDirty(false);
     setConfirmOpen(false);
     toast.success("Changes reverted", {
@@ -289,7 +322,25 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
         .filter((p) => p.name.length > 0)
         .slice(0, 48);
 
-      const { aboutTitle, aboutBody, aboutEstablished, ...rest } = v;
+      const cleanSteps = onboardingSteps
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 8);
+      const cleanPrereqs = onboardingPrereqs
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .slice(0, 16);
+
+      const {
+        aboutTitle,
+        aboutBody,
+        aboutEstablished,
+        onboardingEnabled,
+        onboardingHeading,
+        onboardingSummary,
+        resourcesIntro,
+        ...rest
+      } = v;
       const res = await saveSettingsAction({
         ...rest,
         about: {
@@ -299,6 +350,19 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
           tools: cleanTools,
         },
         partners: cleanPartners,
+        onboarding: {
+          enabled: onboardingEnabled,
+          heading: onboardingHeading,
+          summary: onboardingSummary,
+          steps: cleanSteps,
+          prerequisites: cleanPrereqs,
+        },
+        resources: {
+          intro: resourcesIntro,
+          software: softwareItems.slice(0, 32),
+          hardware: hardwareItems.slice(0, 16),
+          guides: guideItems.slice(0, 24),
+        },
       });
       if (res.ok) {
         toast.success("Settings saved", {
@@ -307,6 +371,8 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
         form.reset(v);
         setTools(cleanTools);
         setPartners(toPartnerDrafts(cleanPartners));
+        setOnboardingSteps(cleanSteps);
+        setOnboardingPrereqs(cleanPrereqs);
         setExtraDirty(false);
         router.refresh();
       } else {
@@ -358,6 +424,9 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
             </TabsTrigger>
             <TabsTrigger value="about" className={tabTriggerClass}>
               About
+            </TabsTrigger>
+            <TabsTrigger value="resources" className={tabTriggerClass}>
+              Resources &amp; Onboarding
             </TabsTrigger>
             <TabsTrigger value="collaborations" className={tabTriggerClass}>
               <span>Collaborations</span>
@@ -603,6 +672,143 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
                 addLabel="Add method or tool"
                 max={24}
                 maxLength={40}
+                disabled={pending}
+              />
+            </Fieldset>
+          </TabsContent>
+
+          <TabsContent value="resources" className="mt-0 flex flex-col gap-6">
+            <Fieldset
+              title="Student onboarding callout"
+              description="Shown on /people/students to guide prospective EEE students on how to join a thesis team. Blank fields fall back to MRSL defaults."
+            >
+              <FormField
+                control={form.control}
+                name="onboardingEnabled"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <FormLabel className="cursor-pointer">Show onboarding guide</FormLabel>
+                      <FormDescription className="text-xs">
+                        Display the prospective student guide &amp; prerequisites card on
+                        /people/students.
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="onboardingHeading"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Heading (optional override)</FormLabel>
+                    <FormControl>
+                      <Input
+                        className="w-full"
+                        placeholder="How prospective EEE students join a thesis team"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="onboardingSummary"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Summary (optional override)</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        className="w-full"
+                        rows={3}
+                        placeholder="Brief explanation of how MRSL recruits thesis students."
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <ProfileListTable
+                label="Application steps (optional override)"
+                description="Up to 8 ordered steps. Leave empty to use the built-in MRSL defaults."
+                values={onboardingSteps}
+                onChange={(next) => {
+                  setOnboardingSteps(next);
+                  setExtraDirty(true);
+                }}
+                placeholder="e.g. Review our research areas and contact a supervisor"
+                addLabel="Add step"
+                max={8}
+                maxLength={200}
+                disabled={pending}
+              />
+              <ProfileListTable
+                label="Helpful tools & prerequisites (optional override)"
+                description="Up to 16 recommended skills or simulation tools. Leave empty for defaults."
+                values={onboardingPrereqs}
+                onChange={(next) => {
+                  setOnboardingPrereqs(next);
+                  setExtraDirty(true);
+                }}
+                placeholder="e.g. Density Functional Theory (DFT) basics"
+                addLabel="Add prerequisite"
+                max={16}
+                maxLength={80}
+                disabled={pending}
+              />
+            </Fieldset>
+
+            <Fieldset
+              title="Facilities & resources page (/resources)"
+              description="Introductory copy, simulation codes, compute hardware specs, and shared lab guide links."
+            >
+              <FormField
+                control={form.control}
+                name="resourcesIntro"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Page intro (optional override)</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        className="w-full"
+                        rows={3}
+                        placeholder="Short overview of MRSL's computational infrastructure and shared guides."
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <SoftwareEditor
+                items={softwareItems}
+                onChange={(next) => {
+                  setSoftwareItems(next);
+                  setExtraDirty(true);
+                }}
+                disabled={pending}
+              />
+              <HardwareEditor
+                items={hardwareItems}
+                onChange={(next) => {
+                  setHardwareItems(next);
+                  setExtraDirty(true);
+                }}
+                disabled={pending}
+              />
+              <GuidesEditor
+                items={guideItems}
+                onChange={(next) => {
+                  setGuideItems(next);
+                  setExtraDirty(true);
+                }}
                 disabled={pending}
               />
             </Fieldset>

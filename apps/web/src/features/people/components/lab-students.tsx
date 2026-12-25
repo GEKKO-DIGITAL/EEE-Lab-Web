@@ -4,7 +4,10 @@ import { PERSON_GENDER_LABEL, type PersonGender, type PersonPublic } from "@eee/
 
 import { MemberTile } from "@/components/cards/member-tile";
 import { PeopleUrlFilterControl } from "@/features/people/components/people-filter-control";
+import { ProspectiveStudentCallout } from "@/features/people/components/prospective-student-callout";
 import { listLabStudents, listStudentSupervisors } from "@/features/people/people.repo";
+import { resolveOnboarding } from "@/features/site/resources-defaults";
+import { getSiteSettings } from "@/features/site/site.repo";
 
 function byBatchThenName(a: PersonPublic, b: PersonPublic) {
   return (
@@ -60,7 +63,15 @@ export async function LabStudents({
     .sort(byBatchThenName);
 
   if (all.length === 0)
-    return <p className="text-muted-foreground text-sm">No students listed yet.</p>;
+    return (
+      <div className="flex flex-col gap-6">
+        <p className="text-muted-foreground text-sm">No students listed yet.</p>
+        <ProspectiveStudentCallout />
+      </div>
+    );
+
+  // The callout can be switched off in Site settings; its jump link must go with it.
+  const onboarding = resolveOnboarding(await getSiteSettings().catch(() => null));
 
   const hasFilters = Boolean(activeBatch || activeGender || activeSupervisor);
   const supervisorOptions = supervisorEntries.map((s) => ({ value: s.value, label: s.label }));
@@ -81,6 +92,16 @@ export async function LabStudents({
             Open the searchable list
           </Link>
           .
+          {onboarding.enabled ? (
+            <>
+              {" "}
+              Prospective EEE student?{" "}
+              <a href="#join-mrsl" className="text-primary font-medium underline">
+                How to join a thesis team
+              </a>
+              .
+            </>
+          ) : null}
         </p>
         <PeopleUrlFilterControl
           basePath="/people/students"
@@ -111,6 +132,8 @@ export async function LabStudents({
           ))}
         </div>
       )}
+
+      <ProspectiveStudentCallout />
     </div>
   );
 }

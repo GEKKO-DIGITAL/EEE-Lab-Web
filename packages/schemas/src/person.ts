@@ -34,7 +34,7 @@ export const leadershipGroup = z.enum(["advisory", "joint-director"]);
 export type LeadershipGroup = z.infer<typeof leadershipGroup>;
 export const LEADERSHIP_GROUP_LABEL: Record<LeadershipGroup, string> = {
   advisory: "Advisory Board",
-  "joint-director": "Executive Leadership (Joint Director)",
+  "joint-director": "Board of Directors (Joint Director)",
 };
 
 /**

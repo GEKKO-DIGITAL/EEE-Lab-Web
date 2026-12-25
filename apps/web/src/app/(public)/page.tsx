@@ -289,7 +289,9 @@ async function AboutSection() {
 
           <div className="relative z-10 mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-4">
             <MoreLink href="/research">Research areas</MoreLink>
-            <MoreLink href="/leadership">Leadership</MoreLink>
+            <MoreLink href="/resources">Facilities &amp; resources</MoreLink>
+            <MoreLink href="/leadership/advisory-board">Advisory Board</MoreLink>
+            <MoreLink href="/leadership/board-of-directors">Board of Directors</MoreLink>
             <MoreLink href="/contact">Contact the lab</MoreLink>
           </div>
         </Reveal>
@@ -640,14 +642,22 @@ async function LeadershipSection() {
           eyebrow="Leadership"
           title="Guided by university leadership, directed by two Joint Directors"
           description="An Advisory Board of university leadership guides MRSL's strategic direction, while two Joint Directors lead day-to-day research and thesis supervision."
-          action={<MoreLink href="/leadership">Full leadership &amp; structure</MoreLink>}
+          action={
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+              <MoreLink href="/leadership/advisory-board">Advisory Board</MoreLink>
+              <MoreLink href="/leadership/board-of-directors">Board of Directors</MoreLink>
+            </div>
+          }
         />
       </Reveal>
       {board.length > 0 ? (
         <div className="flex flex-col gap-3">
-          <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            Advisory Board
-          </h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+              Advisory Board
+            </h3>
+            <MoreLink href="/leadership/advisory-board">Full advisory board</MoreLink>
+          </div>
           <RevealGroup className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {board.map((member, i) => {
               const seat = advisorySeatOf(member.designation, i);
@@ -668,9 +678,12 @@ async function LeadershipSection() {
       ) : null}
       {directors.length > 0 ? (
         <div className="flex flex-col gap-3">
-          <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            Executive Leadership · Joint Directors
-          </h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+              Board of Directors · Joint Directors
+            </h3>
+            <MoreLink href="/leadership/board-of-directors">Full board &amp; team</MoreLink>
+          </div>
           <RevealGroup className="grid w-full gap-4 md:grid-cols-2">
             {directors.map((d) => (
               <RevealItem key={d.id} className="h-full min-w-0">
@@ -760,40 +773,43 @@ async function CommunitySection() {
           description="Lab members work in thesis teams under our supervisors, publish in peer-reviewed venues, and continue to graduate programmes and industry worldwide."
         />
       </Reveal>
-      {/* Students | Alumni | Mentors in one row on desktop (stacked below), compact cards. */}
+      {/* Mentors | Alumni | Students in one row on desktop (stacked below), compact cards. */}
       <div className={cn("grid gap-4", mentors.length > 0 ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
-        <Spotlight variant="card" className="h-full rounded-xl">
-          <Reveal className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-5 sm:p-6">
-            <span
-              aria-hidden="true"
-              className="from-primary/45 via-trace/35 pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] bg-gradient-to-r to-transparent"
-            />
-            <MaterialsWatermark className="text-primary/[0.05] pointer-events-none -bottom-6 -right-8 z-0 h-32 w-auto dark:text-sky-200/[0.045]" />
-            <div className="relative z-10 flex min-w-0 items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-1">
-                <h3 className="font-display text-xl font-semibold">Running students</h3>
-                <p className="text-muted-foreground text-pretty text-sm lg:line-clamp-2 lg:min-h-[2lh]">
-                  Active researchers across thesis teams, newest batches first.
-                </p>
-              </div>
-              <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
-                {students.length}
-              </span>
-            </div>
-
-            <div className="relative z-10">
-              <PeopleSpotlightCarousel
-                people={highlightedStudents.map(toPersonListItem)}
-                kind="student"
-                intervalMs={3200}
+        {mentors.length > 0 ? (
+          <Spotlight variant="card" className="h-full rounded-xl">
+            <Reveal className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-5 sm:p-6">
+              <span
+                aria-hidden="true"
+                className="from-primary/45 via-trace/35 pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] bg-gradient-to-r to-transparent"
               />
-            </div>
+              <MaterialsWatermark className="text-primary/[0.05] pointer-events-none -bottom-6 -right-8 z-0 h-32 w-auto dark:text-sky-200/[0.045]" />
+              <div className="relative z-10 flex items-start justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <h3 className="font-display text-xl font-semibold">Mentors</h3>
+                  <p className="text-muted-foreground text-sm lg:line-clamp-2 lg:min-h-[2lh]">
+                    Senior alumni guiding MRSL researchers in thesis work, publications and graduate
+                    study.
+                  </p>
+                </div>
+                <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
+                  {mentors.length}
+                </span>
+              </div>
 
-            <div className="relative z-10 mt-auto pt-1">
-              <MoreLink href="/people/students">See all students</MoreLink>
-            </div>
-          </Reveal>
-        </Spotlight>
+              <div className="relative z-10">
+                <PeopleSpotlightCarousel
+                  people={highlightedMentors.map(toPersonListItem)}
+                  kind="mentor"
+                  intervalMs={3200}
+                />
+              </div>
+
+              <div className="relative z-10 mt-auto pt-1">
+                <MoreLink href="/people/mentors">Meet all mentors</MoreLink>
+              </div>
+            </Reveal>
+          </Spotlight>
+        ) : null}
 
         <Spotlight variant="card" className="h-full rounded-xl">
           <Reveal
@@ -833,44 +849,41 @@ async function CommunitySection() {
           </Reveal>
         </Spotlight>
 
-        {mentors.length > 0 ? (
-          <Spotlight variant="card" className="h-full rounded-xl">
-            <Reveal
-              delay={0.14}
-              className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-5 sm:p-6"
-            >
-              <span
-                aria-hidden="true"
-                className="from-primary/45 via-trace/35 pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] bg-gradient-to-r to-transparent"
+        <Spotlight variant="card" className="h-full rounded-xl">
+          <Reveal
+            delay={0.14}
+            className="glow-card bg-card relative isolate flex h-full min-w-0 flex-col gap-5 overflow-hidden rounded-xl border p-5 sm:p-6"
+          >
+            <span
+              aria-hidden="true"
+              className="from-primary/45 via-trace/35 pointer-events-none absolute inset-x-0 top-0 z-0 h-[2px] bg-gradient-to-r to-transparent"
+            />
+            <MaterialsWatermark className="text-primary/[0.05] pointer-events-none -bottom-6 -right-8 z-0 h-32 w-auto dark:text-sky-200/[0.045]" />
+            <div className="relative z-10 flex min-w-0 items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 className="font-display text-xl font-semibold">Running students</h3>
+                <p className="text-muted-foreground text-pretty text-sm lg:line-clamp-2 lg:min-h-[2lh]">
+                  Active researchers across thesis teams, newest batches first.
+                </p>
+              </div>
+              <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
+                {students.length}
+              </span>
+            </div>
+
+            <div className="relative z-10">
+              <PeopleSpotlightCarousel
+                people={highlightedStudents.map(toPersonListItem)}
+                kind="student"
+                intervalMs={4800}
               />
-              <MaterialsWatermark className="text-primary/[0.05] pointer-events-none -bottom-6 -right-8 z-0 h-32 w-auto dark:text-sky-200/[0.045]" />
-              <div className="relative z-10 flex items-start justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                  <h3 className="font-display text-xl font-semibold">Mentors</h3>
-                  <p className="text-muted-foreground text-sm lg:line-clamp-2 lg:min-h-[2lh]">
-                    Senior alumni guiding MRSL researchers in thesis work, publications and graduate
-                    study.
-                  </p>
-                </div>
-                <span className="font-display text-primary shrink-0 text-3xl font-semibold leading-none sm:text-4xl">
-                  {mentors.length}
-                </span>
-              </div>
+            </div>
 
-              <div className="relative z-10">
-                <PeopleSpotlightCarousel
-                  people={highlightedMentors.map(toPersonListItem)}
-                  kind="mentor"
-                  intervalMs={4800}
-                />
-              </div>
-
-              <div className="relative z-10 mt-auto pt-1">
-                <MoreLink href="/people/mentors">Meet all mentors</MoreLink>
-              </div>
-            </Reveal>
-          </Spotlight>
-        ) : null}
+            <div className="relative z-10 mt-auto pt-1">
+              <MoreLink href="/people/students">See all students</MoreLink>
+            </div>
+          </Reveal>
+        </Spotlight>
       </div>
     </section>
   );

@@ -18,9 +18,9 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Directory" };
 
 const TABS: { type: PersonType; label: string }[] = [
-  { type: "student", label: "Students" },
-  { type: "alumni", label: "Alumni" },
   { type: "teacher", label: "Supervisors" },
+  { type: "alumni", label: "Alumni" },
+  { type: "student", label: "Students" },
 ];
 
 export default async function DirectoryPage({

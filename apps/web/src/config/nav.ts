@@ -10,7 +10,24 @@ export type NavItem = {
 };
 
 export const PUBLIC_NAV: NavItem[] = [
-  { label: "Leadership", href: "/leadership", icon: "landmark" },
+  {
+    label: "Leadership",
+    href: "/leadership",
+    children: [
+      {
+        label: "Advisory Board",
+        href: "/leadership/advisory-board",
+        description: "University governance guiding MRSL's strategic direction",
+        icon: "landmark",
+      },
+      {
+        label: "Board of Directors",
+        href: "/leadership/board-of-directors",
+        description: "Joint Directors, research coordinators and research personnel",
+        icon: "users",
+      },
+    ],
+  },
   {
     label: "People",
     href: "/people",
@@ -22,10 +39,10 @@ export const PUBLIC_NAV: NavItem[] = [
         icon: "graduation-cap",
       },
       {
-        label: "Running students",
-        href: "/people/students",
-        description: "Lab students by supervisor and thesis team",
-        icon: "users",
+        label: "Mentors",
+        href: "/people/mentors",
+        description: "Senior alumni guiding MRSL researchers",
+        icon: "award",
       },
       {
         label: "Alumni",
@@ -34,14 +51,31 @@ export const PUBLIC_NAV: NavItem[] = [
         icon: "briefcase",
       },
       {
-        label: "Mentors",
-        href: "/people/mentors",
-        description: "Senior alumni guiding MRSL researchers",
-        icon: "award",
+        label: "Running students",
+        href: "/people/students",
+        description: "Lab students by supervisor and thesis team",
+        icon: "users",
       },
     ],
   },
-  { label: "Research", href: "/research", icon: "flask-conical" },
+  {
+    label: "Research",
+    href: "/research",
+    children: [
+      {
+        label: "Research areas",
+        href: "/research",
+        description: "Active materials and simulation domains at MRSL",
+        icon: "flask-conical",
+      },
+      {
+        label: "Facilities & resources",
+        href: "/resources",
+        description: "Simulation software, compute hardware, templates and guides",
+        icon: "cpu",
+      },
+    ],
+  },
   { label: "Publications", href: "/papers", icon: "book-open" },
   { label: "Achievements", href: "/achievements", icon: "trophy" },
   { label: "News", href: "/news", icon: "newspaper" },
@@ -52,8 +86,10 @@ export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: "The lab",
     items: [
-      { label: "Leadership", href: "/leadership" },
+      { label: "Advisory Board", href: "/leadership/advisory-board" },
+      { label: "Board of Directors", href: "/leadership/board-of-directors" },
       { label: "Research areas", href: "/research" },
+      { label: "Facilities & resources", href: "/resources" },
       { label: "Supervisors", href: "/people/teachers" },
       { label: "Publications", href: "/papers" },
       { label: "Achievements", href: "/achievements" },
@@ -62,9 +98,9 @@ export const FOOTER_NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Community",
     items: [
-      { label: "Running students", href: "/people/students" },
-      { label: "Alumni", href: "/people/alumni" },
       { label: "Mentors", href: "/people/mentors" },
+      { label: "Alumni", href: "/people/alumni" },
+      { label: "Running students", href: "/people/students" },
     ],
   },
   {

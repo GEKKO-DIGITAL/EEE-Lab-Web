@@ -97,11 +97,11 @@ function invalidatePerson(person: PersonCacheSnapshot, existing?: PersonCacheSna
   }
   if (leadershipChanged) {
     revalidateTag(CACHE_TAGS.peopleLeadership);
-    revalidatePath("/leadership");
+    revalidatePath("/(public)/leadership", "layout");
   }
   if (labRoleChanged) {
     revalidateTag(CACHE_TAGS.peopleRoles);
-    revalidatePath("/leadership");
+    revalidatePath("/(public)/leadership", "layout");
   }
   if (batchChanged) {
     revalidateTag(CACHE_TAGS.peopleBatches);
