@@ -102,8 +102,28 @@ export function SignUpForm({ firebaseReady }: { firebaseReady: boolean }) {
       />
       <AuthHeading
         title="Create your account"
-        description="For current students and alumni. Teachers and staff receive an invitation link instead."
+        description="For accepted MRSL students and alumni. Faculty and staff receive an invitation link instead."
       />
+      <div className="bg-surface/70 border-border/80 text-muted-foreground rounded-xl border px-4 py-3 text-xs leading-relaxed">
+        <span className="text-foreground font-medium">Looking to join a thesis team first?</span>{" "}
+        Portal sign-up is for members already accepted into MRSL. Prospective IIUC EEE students can
+        review{" "}
+        <Link
+          href="/people/students#join-mrsl"
+          className="text-primary font-medium hover:underline"
+        >
+          prerequisites &amp; onboarding steps
+        </Link>
+        , explore our{" "}
+        <Link href="/resources" className="text-primary font-medium hover:underline">
+          simulation tools
+        </Link>
+        , or{" "}
+        <Link href="/contact?topic=admission" className="text-primary font-medium hover:underline">
+          reach out via Admissions
+        </Link>
+        .
+      </div>
       <AuthError message={auth.error} />
       <Form {...form}>
         <form

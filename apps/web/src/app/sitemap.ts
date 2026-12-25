@@ -16,13 +16,15 @@ const STATIC: Array<{
   priority: number;
 }> = [
   { path: "", changeFrequency: "daily", priority: 1.0 },
-  { path: "/leadership", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/leadership/advisory-board", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/leadership/board-of-directors", changeFrequency: "weekly", priority: 0.9 },
   { path: "/research", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/resources", changeFrequency: "weekly", priority: 0.85 },
   { path: "/papers", changeFrequency: "daily", priority: 0.9 },
   { path: "/people/teachers", changeFrequency: "weekly", priority: 0.8 },
-  { path: "/people/students", changeFrequency: "weekly", priority: 0.8 },
-  { path: "/people/alumni", changeFrequency: "weekly", priority: 0.8 },
   { path: "/people/mentors", changeFrequency: "weekly", priority: 0.8 },
+  { path: "/people/alumni", changeFrequency: "weekly", priority: 0.8 },
+  { path: "/people/students", changeFrequency: "weekly", priority: 0.8 },
   { path: "/achievements", changeFrequency: "weekly", priority: 0.8 },
   { path: "/events", changeFrequency: "daily", priority: 0.8 },
   { path: "/news", changeFrequency: "daily", priority: 0.8 },

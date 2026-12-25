@@ -53,8 +53,8 @@ const KIND_ICON: Record<AchievementKind, typeof Award> = {
 
 const DIRECTORY_SCOPES: { value: PersonType; label: string; placeholder: string }[] = [
   { value: "teacher", label: "Faculty", placeholder: "Search faculty by name" },
-  { value: "student", label: "Students", placeholder: "Search students by name or ID" },
   { value: "alumni", label: "Alumni", placeholder: "Search alumni by name or ID" },
+  { value: "student", label: "Students", placeholder: "Search students by name or ID" },
 ];
 
 const schema = z.object({

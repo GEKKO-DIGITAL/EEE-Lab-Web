@@ -4,6 +4,7 @@ import { PERSON_GENDER_LABEL, type PersonGender, type PersonPublic } from "@eee/
 
 import { MemberTile } from "@/components/cards/member-tile";
 import { PeopleUrlFilterControl } from "@/features/people/components/people-filter-control";
+import { ProspectiveStudentCallout } from "@/features/people/components/prospective-student-callout";
 import { listLabStudents, listStudentSupervisors } from "@/features/people/people.repo";
 
 function byBatchThenName(a: PersonPublic, b: PersonPublic) {
@@ -80,6 +81,10 @@ export async function LabStudents({
           <Link href="/people/students?view=search" className="text-primary font-medium underline">
             Open the searchable list
           </Link>
+          . Prospective EEE student?{" "}
+          <a href="#join-mrsl" className="text-primary font-medium underline">
+            How to join a thesis team
+          </a>
           .
         </p>
         <PeopleUrlFilterControl
@@ -111,6 +116,8 @@ export async function LabStudents({
           ))}
         </div>
       )}
+
+      <ProspectiveStudentCallout />
     </div>
   );
 }
