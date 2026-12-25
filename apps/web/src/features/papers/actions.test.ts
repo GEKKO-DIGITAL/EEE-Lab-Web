@@ -9,12 +9,15 @@ const NOW = "2026-08-01T00:00:00.000Z";
 
 let currentActor: User | null = null;
 const revalidatedPaths: string[] = [];
+const revalidatedTags: string[] = [];
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn((p: string) => {
     revalidatedPaths.push(p);
   }),
-  revalidateTag: vi.fn(),
+  revalidateTag: vi.fn((t: string) => {
+    revalidatedTags.push(t);
+  }),
   unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
 }));
 
@@ -162,6 +165,7 @@ describe("admin papers actions", () => {
     db = await getDb();
     currentActor = mkUser({ role: "admin" });
     revalidatedPaths.length = 0;
+    revalidatedTags.length = 0;
     await db.collection<Person>(COLLECTIONS.people).set("p-1", mkPerson("p-1", "dr-a", "Dr A"));
     await db.collection<Person>(COLLECTIONS.people).set("p-2", mkPerson("p-2", "dr-b", "Dr B"));
     await db
@@ -229,6 +233,44 @@ describe("admin papers actions", () => {
     const deleted = await deletePaperAction(created.data.id);
     expect(deleted.ok).toBe(true);
     expect(await db.collection<Paper>(COLLECTIONS.papers).get(created.data.id)).toBeNull();
+  });
+
+  it("refreshes research area pages when a published paper changes, but not for drafts", async () => {
+    const data = {
+      title: "Half-Heusler Band Structure",
+      year: 2026,
+      venue: "RSC Advances",
+      type: "journal" as const,
+      authors: [{ personId: "p-1", name: "Dr A", external: false, corresponding: true }],
+      researchAreaIds: [] as string[],
+      tags: [],
+      featured: false,
+    };
+    const areas = db.collection<ResearchArea>(COLLECTIONS.researchAreas);
+
+    const draft = await savePaperAction({ status: "draft", data });
+    expect(draft.ok).toBe(true);
+    if (!draft.ok) return;
+    expect(revalidatedTags).not.toContain("research");
+
+    const published = await savePaperAction({ id: draft.data.id, status: "published", data });
+    expect(published.ok).toBe(true);
+    revalidatedTags.length = 0;
+
+    // Linking an area on a paper that is already published.
+    const linked = await savePaperAction({
+      id: draft.data.id,
+      status: "published",
+      data: { ...data, researchAreaIds: ["area-1"] },
+    });
+    expect(linked.ok).toBe(true);
+    expect((await areas.get("area-1"))?.paperCount).toBe(1);
+    expect(revalidatedTags).toContain("research");
+
+    revalidatedTags.length = 0;
+    expect((await deletePaperAction(draft.data.id)).ok).toBe(true);
+    expect((await areas.get("area-1"))?.paperCount).toBe(0);
+    expect(revalidatedTags).toContain("research");
   });
 
   it("requires admin approval for student and alumni papers, blocks direct publish & IDOR, and updates counters on approve/resubmit/delete", async () => {

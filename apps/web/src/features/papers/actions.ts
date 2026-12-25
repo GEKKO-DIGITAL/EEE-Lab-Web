@@ -162,6 +162,8 @@ function invalidatePapers(opts: {
   if (opts.affectsYears) revalidateTag(CACHE_TAGS.papersYears);
   // Always refresh stats when a public paper is created, published, edited (e.g. quartile/year), or deleted.
   revalidateTag(CACHE_TAGS.stats);
+  // Research area pages show paper counts and recent papers, so they refresh with every public paper change.
+  revalidateTag(CACHE_TAGS.research);
 
   revalidatePath("/");
   revalidatePath("/papers");
