@@ -95,18 +95,25 @@ export const DEFAULT_RESOURCES: {
     {
       name: "VESTA & XCrySDen",
       category: "Crystal Visualization",
-      license: "open-source",
+      license: "academic",
       description:
         "3D visualization of crystal structures, volumetric charge densities, electron localization functions (ELF), and Fermi surfaces.",
       url: "https://jp-minerals.org/vesta/en/",
     },
     {
-      name: "Python, MATLAB & OriginPro",
+      name: "Python (NumPy, SciPy, pymatgen)",
       category: "Data & Plotting",
       license: "open-source",
       description:
-        "Post-processing scripts (NumPy, SciPy, pymatgen, Matplotlib) and publication-ready figure generation for manuscripts and theses.",
+        "Post-processing scripts for simulation output, with Matplotlib figures for manuscripts and theses.",
       url: "https://pymatgen.org/",
+    },
+    {
+      name: "MATLAB & OriginPro",
+      category: "Data & Plotting",
+      license: "licensed",
+      description: "Numerical analysis and publication-ready figures for manuscripts and theses.",
+      url: "https://www.mathworks.com/products/matlab.html",
     },
   ],
   hardware: [
