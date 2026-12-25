@@ -17,9 +17,17 @@ export function personRole(p: Pick<PersonPublic, "type" | "leadershipGroup" | "m
   backLabel: string;
 } {
   if (p.leadershipGroup === "advisory")
-    return { label: "Advisory Board", backHref: "/leadership", backLabel: "Leadership" };
+    return {
+      label: "Advisory Board",
+      backHref: "/leadership/advisory-board",
+      backLabel: "Advisory Board",
+    };
   if (p.leadershipGroup === "joint-director")
-    return { label: "Joint Director", backHref: "/leadership", backLabel: "Leadership" };
+    return {
+      label: "Joint Director",
+      backHref: "/leadership/board-of-directors",
+      backLabel: "Board of Directors",
+    };
   if (p.type === "teacher")
     return { label: "Supervisor", backHref: "/people/teachers", backLabel: "Supervisors" };
   if (p.type === "staff") return { label: "Advisor", backHref: "/people", backLabel: "People" };

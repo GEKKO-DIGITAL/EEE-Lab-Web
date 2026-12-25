@@ -456,8 +456,9 @@ function MemberTileSkeleton() {
 }
 
 /**
- * The People section: header, the Supervisors / Students / Alumni tabs, then the body each tab
- * actually renders (a searchable table, supervisor groups, or country groups with stat tiles).
+ * The People section: header, the Supervisors / Mentors / Alumni / Students tabs, then the body
+ * each tab actually renders (a searchable table, supervisor groups, or country groups with stat
+ * tiles).
  */
 export function PeopleSectionSkeleton({
   variant,
@@ -468,7 +469,7 @@ export function PeopleSectionSkeleton({
     <Container className={PUBLIC_WRAP}>
       <PageHeaderSkeleton />
       <div className="flex gap-4 border-b pb-3">
-        {Array.from({ length: 3 }, (_, i) => (
+        {Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} className="h-4 w-20" />
         ))}
       </div>

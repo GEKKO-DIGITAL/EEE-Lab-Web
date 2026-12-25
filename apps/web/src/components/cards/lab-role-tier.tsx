@@ -6,7 +6,7 @@ import { PersonPhoto } from "@/components/shared/person-photo";
 import { cn } from "@/lib/utils";
 
 /**
- * One tier of the MRSL structure below the Executive Leadership (coordination or research
+ * One tier of the MRSL structure below the Joint Directors (coordination or research
  * personnel). Every position is listed in the order of the lab's charter, so the structure reads
  * the same before anyone is appointed; holders appear as small linked chips once assigned.
  */

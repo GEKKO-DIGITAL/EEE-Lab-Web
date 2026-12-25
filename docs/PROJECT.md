@@ -123,8 +123,9 @@ filled with real content from the dashboard to test it end to end.
     (`components/shared/scroll-reveal.tsx`, Web Animations API, hydration-safe).
   - The hero stats count up.
   - Cards get a cursor spotlight (`.glow-card`).
-- **Organizational structure** (`/leadership`): A. Advisory Board (VC chairs, the rest are
-  members), B. Executive Leadership (the two Joint Directors, with staff IDs), C. Research
+- **Organizational structure.** `/leadership/advisory-board` shows A. Advisory Board (VC chairs, the
+  rest are members). `/leadership/board-of-directors` shows B. the two Joint Directors (with staff
+  IDs), C. Research
   Management and Coordination and D. Research Personnel. C and D list every position from
   `LAB_ROLE_TIERS` in `@eee/schemas`; an admin assigns one per person (Admin → People → "MRSL
   position"), and empty positions read "To be announced".

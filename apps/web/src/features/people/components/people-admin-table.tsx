@@ -29,7 +29,7 @@ const VIS_TONE: Record<string, string> = {
   hidden: "archived",
 };
 
-const ADMIN_TYPE_FILTERS = ["student", "alumni", "mentor", "teacher", "staff"] as const;
+const ADMIN_TYPE_FILTERS = ["teacher", "mentor", "alumni", "student", "staff"] as const;
 type AdminTypeFilter = (typeof ADMIN_TYPE_FILTERS)[number];
 
 const ADMIN_TYPE_FILTER_LABEL: Record<AdminTypeFilter, string> = {

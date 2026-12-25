@@ -28,6 +28,8 @@ const DEFAULTS: SiteSettings = {
   features: { publicSignUp: true, opportunities: true, gallery: true, projectsShowcase: true },
   about: { title: "", body: "", established: "", tools: [] },
   partners: [],
+  onboarding: { enabled: true, heading: "", summary: "", steps: [], prerequisites: [] },
+  resources: { intro: "", software: [], hardware: [], guides: [] },
 };
 
 export default async function SettingsPage() {

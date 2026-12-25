@@ -583,7 +583,7 @@ export function PersonForm({
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {personType.options.map((t) => (
+                          {(["teacher", "alumni", "student", "staff"] as const).map((t) => (
                             <SelectItem key={t} value={t}>
                               {PERSON_TYPE_LABEL[t]}
                             </SelectItem>
@@ -748,7 +748,7 @@ export function PersonForm({
                           </SelectContent>
                         </Select>
                         <FormDescription className="text-xs">
-                          Coordination or research personnel role, listed on /leadership.
+                          Coordination or research personnel role, listed on Board of Directors.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -765,7 +765,7 @@ export function PersonForm({
                             <Input className="num w-full" placeholder="2487" {...field} />
                           </FormControl>
                           <FormDescription className="text-xs">
-                            University employee ID, shown on /leadership.
+                            University employee ID, shown on Leadership pages.
                           </FormDescription>
                           <FormMessage />
                         </FormItem>
@@ -797,7 +797,9 @@ export function PersonForm({
                             ))}
                           </SelectContent>
                         </Select>
-                        <FormDescription className="text-xs">Shown on /leadership.</FormDescription>
+                        <FormDescription className="text-xs">
+                          Shown on Advisory Board or Board of Directors.
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
